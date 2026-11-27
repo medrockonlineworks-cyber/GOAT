@@ -72,6 +72,9 @@ import com.example.localization.LocalStrings
 import com.example.notifications.GoatNotificationHelper
 import com.example.notifications.GoatWorkScheduler
 import com.example.ui.components.LanguageTogglePill
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import com.example.ui.screens.AppUpdatePromptDialog
 import com.example.ui.screens.GamesScreen
 import com.example.ui.screens.LeaderboardScreen
 import com.example.ui.screens.SettingsScreen
@@ -79,6 +82,8 @@ import com.example.ui.screens.TapArenaScreen
 import com.example.ui.screens.TasksLevelsScreen
 import com.example.ui.screens.WalletScreen
 import com.example.ui.theme.LocalBirrTapColors
+import com.example.update.AppUpdateChecker
+import com.example.update.AppUpdateStatus
 
 object BirrTapRoutes {
     const val TAP = "tap_arena"
@@ -157,6 +162,24 @@ fun BirrTapApp(
                 enabled = uiState.preferences.dailyRemindersEnabled,
                 reminderHour = uiState.preferences.reminderHour,
             )
+        }
+    }
+
+    // Automatically check GitHub Releases for a newer GOAT APK on launch when configured
+    var hasAutoCheckedUpdates by remember { mutableStateOf(false) }
+    LaunchedEffect(
+        uiState.isLoaded,
+        uiState.preferences.autoCheckUpdates,
+        uiState.preferences.updateRepoSlug,
+    ) {
+        if (
+            uiState.isLoaded &&
+            !hasAutoCheckedUpdates &&
+            uiState.preferences.autoCheckUpdates &&
+            uiState.preferences.updateRepoSlug.isNotBlank()
+        ) {
+            hasAutoCheckedUpdates = true
+            viewModel.checkForAppUpdate(isAutoCheck = true)
         }
     }
 
@@ -281,6 +304,7 @@ fun BirrTapApp(
                             modifier = Modifier.padding(end = 4.dp),
                         )
                         if (!isSettingsRoute) {
+                            val hasAvailableUpdate = uiState.updateStatus is AppUpdateStatus.UpdateAvailable
                             IconButton(
                                 onClick = {
                                     navController.navigate(BirrTapRoutes.SETTINGS) {
@@ -292,11 +316,21 @@ fun BirrTapApp(
                                     .padding(end = 4.dp)
                                     .testTag("open_settings_button"),
                             ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Settings,
-                                    contentDescription = strings.navSettings,
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
+                                Box(contentAlignment = Alignment.TopEnd) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Settings,
+                                        contentDescription = strings.navSettings,
+                                        tint = if (hasAvailableUpdate) extended.gold else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                    if (hasAvailableUpdate) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(9.dp)
+                                                .clip(CircleShape)
+                                                .background(extended.gold),
+                                        )
+                                    }
+                                }
                             }
                         }
                     },
@@ -383,6 +417,18 @@ fun BirrTapApp(
                     modifier = Modifier.weight(1f),
                 )
             }
+        }
+
+        val pendingUpdate = uiState.updateStatus as? AppUpdateStatus.UpdateAvailable
+        if (uiState.showStartupUpdateDialog && pendingUpdate != null) {
+            AppUpdatePromptDialog(
+                update = pendingUpdate,
+                onDismissLater = { viewModel.dismissUpdateDialog(pendingUpdate.latestVersion) },
+                onDownloadClick = {
+                    AppUpdateChecker.openSafeUpdateUrl(context, pendingUpdate.downloadUrl)
+                    viewModel.dismissUpdateDialog(null)
+                },
+            )
         }
     }
 }
@@ -475,6 +521,9 @@ private fun BirrTapNavHost(
                     }
                     viewModel.sendTestDailyReminder()
                 },
+                onSaveUpdateRepoSlug = viewModel::saveUpdateRepoSlug,
+                onToggleAutoCheckUpdates = viewModel::setAutoCheckUpdates,
+                onCheckForUpdates = { viewModel.checkForAppUpdate(isAutoCheck = false) },
                 onUpdateProfile = viewModel::updateProfile,
                 onDeleteSavedAccount = viewModel::deleteSavedAccount,
             )

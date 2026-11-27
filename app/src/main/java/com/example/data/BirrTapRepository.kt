@@ -301,6 +301,18 @@ class BirrTapRepository(
         GoatWorkScheduler.triggerTestDailyReminder(appContext)
     }
 
+    suspend fun setUpdateRepoSlug(slug: String) {
+        preferencesRepository.setUpdateRepoSlug(slug)
+    }
+
+    suspend fun setAutoCheckUpdates(enabled: Boolean) {
+        preferencesRepository.setAutoCheckUpdates(enabled)
+    }
+
+    suspend fun setDismissedUpdateVersion(version: String) {
+        preferencesRepository.setDismissedUpdateVersion(version)
+    }
+
     fun currentDayKey(): String {
         val sdf = SimpleDateFormat("yyyy-MM-dd", Locale.US)
         return sdf.format(Date())

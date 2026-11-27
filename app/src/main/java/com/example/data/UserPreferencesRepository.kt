@@ -26,6 +26,9 @@ data class UserPreferences(
     val dailyRemindersEnabled: Boolean = true,
     val transactionAlertsEnabled: Boolean = true,
     val reminderHour: Int = 18,
+    val updateRepoSlug: String = "",
+    val autoCheckUpdates: Boolean = true,
+    val dismissedUpdateVersion: String = "",
 )
 
 class UserPreferencesRepository(private val context: Context) {
@@ -37,6 +40,9 @@ class UserPreferencesRepository(private val context: Context) {
         val DAILY_REMINDERS = booleanPreferencesKey("daily_reminders_enabled")
         val TRANSACTION_ALERTS = booleanPreferencesKey("transaction_alerts_enabled")
         val REMINDER_HOUR = intPreferencesKey("reminder_hour")
+        val UPDATE_REPO_SLUG = stringPreferencesKey("update_repo_slug")
+        val AUTO_CHECK_UPDATES = booleanPreferencesKey("auto_check_updates")
+        val DISMISSED_UPDATE_VERSION = stringPreferencesKey("dismissed_update_version")
     }
 
     private val detectedIso: String by lazy {
@@ -59,6 +65,9 @@ class UserPreferencesRepository(private val context: Context) {
             dailyRemindersEnabled = prefs[Keys.DAILY_REMINDERS] ?: true,
             transactionAlertsEnabled = prefs[Keys.TRANSACTION_ALERTS] ?: true,
             reminderHour = prefs[Keys.REMINDER_HOUR] ?: 18,
+            updateRepoSlug = prefs[Keys.UPDATE_REPO_SLUG].orEmpty(),
+            autoCheckUpdates = prefs[Keys.AUTO_CHECK_UPDATES] ?: true,
+            dismissedUpdateVersion = prefs[Keys.DISMISSED_UPDATE_VERSION].orEmpty(),
         )
     }
 
@@ -105,6 +114,28 @@ class UserPreferencesRepository(private val context: Context) {
     suspend fun setReminderHour(hour: Int) {
         context.goatDataStore.edit { prefs ->
             prefs[Keys.REMINDER_HOUR] = hour.coerceIn(0, 23)
+        }
+    }
+
+    suspend fun setUpdateRepoSlug(slug: String) {
+        context.goatDataStore.edit { prefs ->
+            if (slug.isBlank()) {
+                prefs.remove(Keys.UPDATE_REPO_SLUG)
+            } else {
+                prefs[Keys.UPDATE_REPO_SLUG] = slug.trim()
+            }
+        }
+    }
+
+    suspend fun setAutoCheckUpdates(enabled: Boolean) {
+        context.goatDataStore.edit { prefs ->
+            prefs[Keys.AUTO_CHECK_UPDATES] = enabled
+        }
+    }
+
+    suspend fun setDismissedUpdateVersion(version: String) {
+        context.goatDataStore.edit { prefs ->
+            prefs[Keys.DISMISSED_UPDATE_VERSION] = version.trim()
         }
     }
 }

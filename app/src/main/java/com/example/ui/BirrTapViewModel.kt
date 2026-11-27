@@ -12,7 +12,10 @@ import com.example.data.WalletTransactionEntity
 import com.example.domain.CountryRegistry
 import com.example.domain.PaymentProvider
 import com.example.domain.SupportedCountry
+import com.example.BuildConfig
 import com.example.localization.AppLanguage
+import com.example.update.AppUpdateChecker
+import com.example.update.AppUpdateStatus
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -51,6 +54,8 @@ data class BirrTapUiState(
     val coinEarnedEventCount: Int = 0,
     val lastCoinsMintedBatch: Int = 1,
     val latestTransactionReceipt: WalletTransactionEntity? = null,
+    val updateStatus: AppUpdateStatus = AppUpdateStatus.Idle,
+    val showStartupUpdateDialog: Boolean = false,
     val isLoaded: Boolean = false,
 )
 
@@ -61,6 +66,8 @@ class BirrTapViewModel(
     private val leaderboardFilterFlow = MutableStateFlow(LeaderboardFilter.ALL_TIME)
     private val coinEarnedEventFlow = MutableStateFlow(0 to 1)
     private val latestReceiptFlow = MutableStateFlow<WalletTransactionEntity?>(null)
+    private val updateStatusFlow = MutableStateFlow<AppUpdateStatus>(AppUpdateStatus.Idle)
+    private val showStartupUpdateDialogFlow = MutableStateFlow(false)
     private val tapChannel = Channel<Int>(Channel.UNLIMITED)
 
     private val coreDataFlow = combine(
@@ -78,8 +85,18 @@ class BirrTapViewModel(
         leaderboardFilterFlow,
         coinEarnedEventFlow,
         latestReceiptFlow,
-    ) { claimedKeys, filter, coinEvent, latestReceipt ->
-        ExtrasBundle(claimedKeys.toSet(), filter, coinEvent, latestReceipt)
+        combine(updateStatusFlow, showStartupUpdateDialogFlow) { status, showDialog ->
+            status to showDialog
+        },
+    ) { claimedKeys, filter, coinEvent, latestReceipt, updateBundle ->
+        ExtrasBundle(
+            claimedKeys = claimedKeys.toSet(),
+            filter = filter,
+            coinEvent = coinEvent,
+            latestReceipt = latestReceipt,
+            updateStatus = updateBundle.first,
+            showStartupUpdateDialog = updateBundle.second,
+        )
     }
 
     val uiState: StateFlow<BirrTapUiState> = combine(
@@ -114,6 +131,8 @@ class BirrTapViewModel(
             coinEarnedEventCount = extras.coinEvent.first,
             lastCoinsMintedBatch = extras.coinEvent.second,
             latestTransactionReceipt = extras.latestReceipt,
+            updateStatus = extras.updateStatus,
+            showStartupUpdateDialog = extras.showStartupUpdateDialog,
             isLoaded = core.profile != null,
         )
     }.stateIn(
@@ -200,6 +219,68 @@ class BirrTapViewModel(
 
     fun sendTestDailyReminder() {
         repository.sendTestDailyReminder()
+    }
+
+    fun saveUpdateRepoSlug(rawInput: String): Boolean {
+        val trimmed = rawInput.trim()
+        if (trimmed.isEmpty()) {
+            viewModelScope.launch {
+                repository.setUpdateRepoSlug("")
+                updateStatusFlow.value = AppUpdateStatus.NoRepoConfigured
+                showStartupUpdateDialogFlow.value = false
+            }
+            return true
+        }
+        val normalized = AppUpdateChecker.normalizeGitHubRepoSlug(trimmed) ?: return false
+        viewModelScope.launch {
+            repository.setUpdateRepoSlug(normalized)
+            checkForAppUpdateInternal(repoSlug = normalized, isAutoCheck = false)
+        }
+        return true
+    }
+
+    fun setAutoCheckUpdates(enabled: Boolean) {
+        viewModelScope.launch {
+            repository.setAutoCheckUpdates(enabled)
+        }
+    }
+
+    fun checkForAppUpdate(isAutoCheck: Boolean = false) {
+        val slug = uiState.value.preferences.updateRepoSlug
+        if (slug.isBlank()) {
+            if (!isAutoCheck) {
+                updateStatusFlow.value = AppUpdateStatus.NoRepoConfigured
+            }
+            return
+        }
+        viewModelScope.launch {
+            checkForAppUpdateInternal(repoSlug = slug, isAutoCheck = isAutoCheck)
+        }
+    }
+
+    private suspend fun checkForAppUpdateInternal(repoSlug: String, isAutoCheck: Boolean) {
+        if (updateStatusFlow.value is AppUpdateStatus.Checking) return
+        updateStatusFlow.value = AppUpdateStatus.Checking
+        val result = AppUpdateChecker.checkLatestRelease(
+            rawRepoSlug = repoSlug,
+            currentVersion = BuildConfig.VERSION_NAME,
+        )
+        updateStatusFlow.value = result
+        if (result is AppUpdateStatus.UpdateAvailable) {
+            val dismissed = uiState.value.preferences.dismissedUpdateVersion
+            if (!isAutoCheck || dismissed != result.latestVersion) {
+                showStartupUpdateDialogFlow.value = true
+            }
+        }
+    }
+
+    fun dismissUpdateDialog(versionToSnooze: String?) {
+        showStartupUpdateDialogFlow.value = false
+        if (!versionToSnooze.isNullOrBlank()) {
+            viewModelScope.launch {
+                repository.setDismissedUpdateVersion(versionToSnooze)
+            }
+        }
     }
 
     fun updateProfile(displayName: String, avatarColorLong: Long) {
@@ -402,6 +483,8 @@ class BirrTapViewModel(
         val filter: LeaderboardFilter,
         val coinEvent: Pair<Int, Int>,
         val latestReceipt: WalletTransactionEntity?,
+        val updateStatus: AppUpdateStatus,
+        val showStartupUpdateDialog: Boolean,
     )
 
     companion object {

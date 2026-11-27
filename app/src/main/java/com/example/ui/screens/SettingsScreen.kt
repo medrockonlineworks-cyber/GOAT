@@ -96,6 +96,9 @@ fun SettingsScreen(
     onToggleTransactionAlerts: (Boolean) -> Unit,
     onSelectReminderHour: (Int) -> Unit,
     onSendTestReminder: () -> Unit,
+    onSaveUpdateRepoSlug: (String) -> Boolean,
+    onToggleAutoCheckUpdates: (Boolean) -> Unit,
+    onCheckForUpdates: () -> Unit,
     onUpdateProfile: (String, Long) -> Unit,
     onDeleteSavedAccount: (Int) -> Unit,
     modifier: Modifier = Modifier,
@@ -528,6 +531,20 @@ fun SettingsScreen(
                         }
                     }
                 }
+            }
+
+            // App Updates & GitHub APK Download Card
+            item(key = "app_updates_card") {
+                SectionHeader(title = strings.appUpdatesSection)
+                Spacer(modifier = Modifier.height(8.dp))
+                AppUpdateSettingsCard(
+                    savedRepoSlug = prefs.updateRepoSlug,
+                    autoCheckUpdates = prefs.autoCheckUpdates,
+                    updateStatus = uiState.updateStatus,
+                    onSaveRepoSlug = onSaveUpdateRepoSlug,
+                    onToggleAutoCheckUpdates = onToggleAutoCheckUpdates,
+                    onCheckForUpdates = onCheckForUpdates,
+                )
             }
 
             // Saved Bank & Online Accounts Manager
