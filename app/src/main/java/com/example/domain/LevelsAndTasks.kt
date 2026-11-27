@@ -1,0 +1,376 @@
+package com.example.domain
+
+import androidx.compose.ui.graphics.Color
+import com.example.localization.AppLanguage
+
+enum class LevelChallengeType {
+    TRIVIA,
+    MATH_SPRINT,
+    MEMORY_CODE,
+    AUDIT_CHECK,
+    ACTION_CLAIM,
+}
+
+data class LevelTaskSpec(
+    val id: String,
+    val requiredLevel: Int,
+    val titleEn: String,
+    val titleAm: String,
+    val descEn: String,
+    val descAm: String,
+    val baseCoins: Int,
+    val challengeType: LevelChallengeType,
+    val promptEn: String = "",
+    val promptAm: String = "",
+    val options: List<String> = emptyList(),
+    val correctOptionIndex: Int = 0,
+) {
+    fun title(lang: AppLanguage): String = if (lang == AppLanguage.AMHARIC) titleAm else titleEn
+    fun description(lang: AppLanguage): String = if (lang == AppLanguage.AMHARIC) descAm else descEn
+    fun prompt(lang: AppLanguage): String = if (lang == AppLanguage.AMHARIC) promptAm else promptEn
+}
+
+/**
+ * All GOAT platform purchases (including VIP Levels) are strictly priced in GOAT Coins.
+ */
+data class VipLevelSpec(
+    val level: Int,
+    val nameEn: String,
+    val nameAm: String,
+    val badgeColor: Color,
+    val priceCoins: Int,
+    val coinsPer50Taps: Int,
+    val rewardMultiplier: Double,
+    val dailySpinsAllowance: Int,
+    val perkEn: String,
+    val perkAm: String,
+    val exclusiveTasks: List<LevelTaskSpec>,
+) {
+    fun localizedName(lang: AppLanguage): String = if (lang == AppLanguage.AMHARIC) nameAm else nameEn
+    fun localizedPerk(lang: AppLanguage): String = if (lang == AppLanguage.AMHARIC) perkAm else perkEn
+}
+
+enum class DailyMissionType {
+    LOGIN_BONUS,
+    TAPS_50,
+    PLAY_GAME,
+    EXCHANGE_COINS,
+    DAILY_GOAL_250,
+}
+
+data class DailyTaskSpec(
+    val id: String,
+    val type: DailyMissionType,
+    val titleEn: String,
+    val titleAm: String,
+    val descEn: String,
+    val descAm: String,
+    val baseCoins: Int,
+    val targetValue: Int,
+) {
+    fun title(lang: AppLanguage): String = if (lang == AppLanguage.AMHARIC) titleAm else titleEn
+    fun description(lang: AppLanguage): String = if (lang == AppLanguage.AMHARIC) descAm else descEn
+}
+
+object LevelCatalog {
+    val levels: List<VipLevelSpec> = listOf(
+        VipLevelSpec(
+            level = 0,
+            nameEn = "Starter",
+            nameAm = "ጀማሪ",
+            badgeColor = Color(0xFF78909C),
+            priceCoins = 0,
+            coinsPer50Taps = 1,
+            rewardMultiplier = 1.0,
+            dailySpinsAllowance = 5,
+            perkEn = "50 Taps = 1 Coin • 5 daily spins",
+            perkAm = "50 ንክኪ = 1 ሳንቲም • 5 የዕለት ሽክርክሪት",
+            exclusiveTasks = listOf(
+                LevelTaskSpec(
+                    id = "lv0_heritage_quiz",
+                    requiredLevel = 0,
+                    titleEn = "Ethiopian Heritage Quiz",
+                    titleAm = "የኢትዮጵያ ቅርስ ጥያቄ",
+                    descEn = "Answer a quick culture question to claim GOAT Coins",
+                    descAm = "ሳንቲም ለማግኘት አጭር የባህል ጥያቄ ይመልሱ",
+                    baseCoins = 3,
+                    challengeType = LevelChallengeType.TRIVIA,
+                    promptEn = "Which historic Ethiopian city is famous for its rock-hewn churches?",
+                    promptAm = "በአለት ተፈልፍለው በተሠሩ አብያተ ክርስቲያናት የምትታወቀው የኢትዮጵያ ከተማ የትኛዋ ናት?",
+                    options = listOf("Lalibela / ላሊበላ", "Dire Dawa / ድሬዳዋ", "Hawassa / ሀዋሳ"),
+                    correctOptionIndex = 0,
+                ),
+                LevelTaskSpec(
+                    id = "lv0_rate_check",
+                    requiredLevel = 0,
+                    titleEn = "Daily Rate Check-In",
+                    titleAm = "የዕለት ምንዛሪ ፍተሻ",
+                    descEn = "Confirm today's GOAT Coin exchange rate",
+                    descAm = "የዛሬውን የGOAT ሳንቲም ምንዛሪ ዋጋ ያረጋግጡ",
+                    baseCoins = 2,
+                    challengeType = LevelChallengeType.ACTION_CLAIM,
+                ),
+            ),
+        ),
+        VipLevelSpec(
+            level = 1,
+            nameEn = "Bronze Axum",
+            nameAm = "ነሐስ አክሱም",
+            badgeColor = Color(0xFFCD7F32),
+            priceCoins = 10,
+            coinsPer50Taps = 2,
+            rewardMultiplier = 1.25,
+            dailySpinsAllowance = 7,
+            perkEn = "50 Taps = 2 Coins • 1.25x Task & Game Boost",
+            perkAm = "50 ንክኪ = 2 ሳንቲም • 1.25x የጨዋታና ተግባር ጭማሪ",
+            exclusiveTasks = listOf(
+                LevelTaskSpec(
+                    id = "lv1_coffee_quiz",
+                    requiredLevel = 1,
+                    titleEn = "Buna Origin Challenge",
+                    titleAm = "የቡና መገኛ ጥያቄ",
+                    descEn = "Test your Ethiopian coffee knowledge",
+                    descAm = "ስለ ኢትዮጵያ ቡና ያለዎትን እውቀት ይፈትሹ",
+                    baseCoins = 6,
+                    challengeType = LevelChallengeType.TRIVIA,
+                    promptEn = "Which Ethiopian region is widely known as the birthplace of Arabica coffee?",
+                    promptAm = "የአረቢካ ቡና መገኛ ተብሎ የሚታወቀው የኢትዮጵያ ክልል/አካባቢ የቱ ነው?",
+                    options = listOf("Kaffa / ካፋ", "Afar / አፋር", "Gambela / ጋምቤላ"),
+                    correctOptionIndex = 0,
+                ),
+                LevelTaskSpec(
+                    id = "lv1_coin_math",
+                    requiredLevel = 1,
+                    titleEn = "Fast Coin Calculation",
+                    titleAm = "ፈጣን የሳንቲም ስሌት",
+                    descEn = "Solve a quick coin conversion challenge",
+                    descAm = "ፈጣን የሳንቲም ስሌት ይመልሱ",
+                    baseCoins = 5,
+                    challengeType = LevelChallengeType.MATH_SPRINT,
+                    promptEn = "If 50 taps = 2 Coins at Bronze level, how many Coins do 150 taps earn?",
+                    promptAm = "በነሐስ ደረጃ 50 ንክኪ = 2 ሳንቲም ከሆነ፣ 150 ንክኪ ስንት ሳንቲም ያስገኛል?",
+                    options = listOf("4 Coins", "6 Coins", "8 Coins"),
+                    correctOptionIndex = 1,
+                ),
+            ),
+        ),
+        VipLevelSpec(
+            level = 2,
+            nameEn = "Silver Lalibela",
+            nameAm = "ብር ላሊበላ",
+            badgeColor = Color(0xFFB0BEC5),
+            priceCoins = 25,
+            coinsPer50Taps = 3,
+            rewardMultiplier = 1.5,
+            dailySpinsAllowance = 9,
+            perkEn = "50 Taps = 3 Coins • 1.5x Task & Game Boost",
+            perkAm = "50 ንክኪ = 3 ሳንቲም • 1.5x የጨዋታና ተግባር ጭማሪ",
+            exclusiveTasks = listOf(
+                LevelTaskSpec(
+                    id = "lv2_bank_verify",
+                    requiredLevel = 2,
+                    titleEn = "Wallet Audit Check",
+                    titleAm = "የቦርሳ ሂሳብ ማረጋገጫ",
+                    descEn = "Verify a GOAT Coin exchange balance",
+                    descAm = "የሳንቲም ምንዛሪ ሂሳብን በትክክል ያረጋግጡ",
+                    baseCoins = 10,
+                    challengeType = LevelChallengeType.AUDIT_CHECK,
+                    promptEn = "An earner has 45 GOAT Coins and exchanges 20 Coins. How many Coins remain?",
+                    promptAm = "አንድ ተጠቃሚ 45 የGOAT ሳንቲም ኖሮት 20 ሳንቲም ቢቀይር ስንት ሳንቲም ይቀረዋል?",
+                    options = listOf("20 Coins", "25 Coins", "30 Coins"),
+                    correctOptionIndex = 1,
+                ),
+                LevelTaskSpec(
+                    id = "lv2_memory_code",
+                    requiredLevel = 2,
+                    titleEn = "Lalibela Vault Sequence",
+                    titleAm = "የላሊበላ ቁልፍ ኮድ",
+                    descEn = "Match the GOAT security pattern",
+                    descAm = "ትክክለኛውን የደህንነት ቁጥር ይምረጡ",
+                    baseCoins = 9,
+                    challengeType = LevelChallengeType.MEMORY_CODE,
+                    promptEn = "Select the matching security code: GOAT-251-884",
+                    promptAm = "ተመሳሳዩን የደህንነት ኮድ ይምረጡ: GOAT-251-884",
+                    options = listOf("GOAT-251-848", "GOAT-251-884", "GOAT-521-884"),
+                    correctOptionIndex = 1,
+                ),
+            ),
+        ),
+        VipLevelSpec(
+            level = 3,
+            nameEn = "Gold Gondar",
+            nameAm = "ወርቅ ጎንደር",
+            badgeColor = Color(0xFFF5B700),
+            priceCoins = 50,
+            coinsPer50Taps = 5,
+            rewardMultiplier = 2.0,
+            dailySpinsAllowance = 12,
+            perkEn = "50 Taps = 5 Coins • 2.0x Task & Game Boost",
+            perkAm = "50 ንክኪ = 5 ሳንቲም • 2.0x የጨዋታና ተግባር ጭማሪ",
+            exclusiveTasks = listOf(
+                LevelTaskSpec(
+                    id = "lv3_gondar_trivia",
+                    requiredLevel = 3,
+                    titleEn = "Royal Castle Trivia",
+                    titleAm = "የፋሲል ግንብ ጥያቄ",
+                    descEn = "Answer a Gold-tier heritage question",
+                    descAm = "የወርቅ ደረጃ ታሪካዊ ጥያቄ ይመልሱ",
+                    baseCoins = 16,
+                    challengeType = LevelChallengeType.TRIVIA,
+                    promptEn = "Fasil Ghebbi (Royal Enclosure) is a UNESCO heritage site located in which city?",
+                    promptAm = "ፋሲል ግንብ በየትኛው የኢትዮጵያ ከተማ ይገኛል?",
+                    options = listOf("Axum / አክሱም", "Gondar / ጎንደር", "Harar / ሐረር"),
+                    correctOptionIndex = 1,
+                ),
+                LevelTaskSpec(
+                    id = "lv3_fx_sprint",
+                    requiredLevel = 3,
+                    titleEn = "Exchange Desk Sprint",
+                    titleAm = "የምንዛሪ ጠረጴዛ ፈተና",
+                    descEn = "Calculate GOAT Coin yield quickly",
+                    descAm = "የGOAT ሳንቲም ገቢን በፍጥነት ያስሉ",
+                    baseCoins = 14,
+                    challengeType = LevelChallengeType.MATH_SPRINT,
+                    promptEn = "At Gold tier (5 Coins per 50 taps), how many Coins do 300 taps earn?",
+                    promptAm = "በወርቅ ደረጃ (50 ንክኪ = 5 ሳንቲም)፣ 300 ንክኪ ስንት ሳንቲም ያስገኛል?",
+                    options = listOf("30 Coins", "25 Coins", "35 Coins"),
+                    correctOptionIndex = 0,
+                ),
+            ),
+        ),
+        VipLevelSpec(
+            level = 4,
+            nameEn = "Emerald Tana",
+            nameAm = "ኤመራልድ ጣና",
+            badgeColor = Color(0xFF00B876),
+            priceCoins = 100,
+            coinsPer50Taps = 8,
+            rewardMultiplier = 2.5,
+            dailySpinsAllowance = 15,
+            perkEn = "50 Taps = 8 Coins • 2.5x Task & Game Boost",
+            perkAm = "50 ንክኪ = 8 ሳንቲም • 2.5x የጨዋታና ተግባር ጭማሪ",
+            exclusiveTasks = listOf(
+                LevelTaskSpec(
+                    id = "lv4_tana_audit",
+                    requiredLevel = 4,
+                    titleEn = "Merchant Settlement Check",
+                    titleAm = "የነጋዴ ክፍያ ማረጋገጫ",
+                    descEn = "Complete an Emerald-tier treasury verification",
+                    descAm = "የኤመራልድ ደረጃ የክፍያ ማረጋገጫ ያጠናቅቁ",
+                    baseCoins = 26,
+                    challengeType = LevelChallengeType.AUDIT_CHECK,
+                    promptEn = "If you earn 8 Coins per 50 taps, how many Coins do 250 taps earn?",
+                    promptAm = "በ50 ንክኪ 8 ሳንቲም ካገኙ፣ በ250 ንክኪ ስንት ሳንቲም ያገኛሉ?",
+                    options = listOf("32 Coins", "40 Coins", "48 Coins"),
+                    correctOptionIndex = 1,
+                ),
+                LevelTaskSpec(
+                    id = "lv4_dividend",
+                    requiredLevel = 4,
+                    titleEn = "Emerald Daily Bonus",
+                    titleAm = "የኤመራልድ የዕለት ጉርሻ",
+                    descEn = "Claim your daily Emerald member yield",
+                    descAm = "የኤመራልድ አባልነት የዕለት ጉርሻዎን ይውሰዱ",
+                    baseCoins = 22,
+                    challengeType = LevelChallengeType.ACTION_CLAIM,
+                ),
+            ),
+        ),
+        VipLevelSpec(
+            level = 5,
+            nameEn = "GOAT Legend",
+            nameAm = "የGOAT ንጉሥ",
+            badgeColor = Color(0xFFE0484A),
+            priceCoins = 200,
+            coinsPer50Taps = 12,
+            rewardMultiplier = 3.5,
+            dailySpinsAllowance = 20,
+            perkEn = "50 Taps = 12 Coins • 3.5x Task & Game Boost",
+            perkAm = "50 ንክኪ = 12 ሳንቲም • 3.5x የጨዋታና ተግባር ጭማሪ",
+            exclusiveTasks = listOf(
+                LevelTaskSpec(
+                    id = "lv5_royal_vault",
+                    requiredLevel = 5,
+                    titleEn = "GOAT Vault Cipher",
+                    titleAm = "የGOAT ግምጃ ቤት ኮድ",
+                    descEn = "Solve the elite GOAT Legend cipher",
+                    descAm = "የGOAT ንጉሥ ደረጃ ልዩ ኮድ ይፍቱ",
+                    baseCoins = 50,
+                    challengeType = LevelChallengeType.MEMORY_CODE,
+                    promptEn = "A GOAT Legend earns 120 Coins from tasks and 80 Coins from games. Total Coins?",
+                    promptAm = "አንድ የGOAT ንጉሥ ከተግባር 120 ሳንቲም ከጨዋታ 80 ሳንቲም ቢያገኝ ጠቅላላ ሳንቲሙ ስንት ነው?",
+                    options = listOf("180 Coins", "200 Coins", "220 Coins"),
+                    correctOptionIndex = 1,
+                ),
+                LevelTaskSpec(
+                    id = "lv5_royal_dividend",
+                    requiredLevel = 5,
+                    titleEn = "GOAT Executive Dividend",
+                    titleAm = "የGOAT ልዩ የዕለት ድርሻ",
+                    descEn = "Claim your exclusive GOAT Legend daily Coins",
+                    descAm = "ልዩ የGOAT ንጉሥ የዕለት ሳንቲም ጉርሻዎን ይቀበሉ",
+                    baseCoins = 45,
+                    challengeType = LevelChallengeType.ACTION_CLAIM,
+                ),
+            ),
+        ),
+    )
+
+    fun forLevel(level: Int): VipLevelSpec =
+        levels.firstOrNull { it.level == level } ?: levels.first()
+
+    val dailyCheckInRewards: List<Int> = listOf(2, 3, 5, 7, 10, 15, 25)
+
+    val dailyTasks: List<DailyTaskSpec> = listOf(
+        DailyTaskSpec(
+            id = "daily_login",
+            type = DailyMissionType.LOGIN_BONUS,
+            titleEn = "Daily Login Bonus",
+            titleAm = "የዕለት መግቢያ ጉርሻ",
+            descEn = "Open GOAT today and claim free Coins",
+            descAm = "ዛሬ GOATን ስለከፈቱ ነፃ ሳንቲም ይቀበሉ",
+            baseCoins = 2,
+            targetValue = 1,
+        ),
+        DailyTaskSpec(
+            id = "daily_taps_50",
+            type = DailyMissionType.TAPS_50,
+            titleEn = "Warm-Up 50 Taps",
+            titleAm = "50 ንክኪ ያጠናቅቁ",
+            descEn = "Tap the coin 50 times today",
+            descAm = "ዛሬ ሳንቲሙን 50 ጊዜ ይንኩ",
+            baseCoins = 3,
+            targetValue = 50,
+        ),
+        DailyTaskSpec(
+            id = "daily_play_game",
+            type = DailyMissionType.PLAY_GAME,
+            titleEn = "Play a Mini-Game",
+            titleAm = "ጨዋታ ይጫወቱ",
+            descEn = "Complete 1 round of Spin Wheel or Coin Catcher",
+            descAm = "የዕድል መንኮራኩር ወይም ሳንቲም መያዣ 1 ዙር ይጫወቱ",
+            baseCoins = 4,
+            targetValue = 1,
+        ),
+        DailyTaskSpec(
+            id = "daily_exchange",
+            type = DailyMissionType.EXCHANGE_COINS,
+            titleEn = "Currency Coin Exchange",
+            titleAm = "የሳንቲም ምንዛሪ ያድርጉ",
+            descEn = "Exchange Coins with your local currency in Wallet",
+            descAm = "ዛሬ ሳንቲም ከአገርዎ ገንዘብ ጋር በቦርሳ ውስጥ ይቀይሩ",
+            baseCoins = 5,
+            targetValue = 1,
+        ),
+        DailyTaskSpec(
+            id = "daily_goal_250",
+            type = DailyMissionType.DAILY_GOAL_250,
+            titleEn = "Champion 250 Taps",
+            titleAm = "250 ንክኪ የዕለት ግብ",
+            descEn = "Reach 250 taps today for a bonus chest",
+            descAm = "ልዩ ጉርሻ ለማግኘት ዛሬ 250 ንክኪ ይሙሉ",
+            baseCoins = 8,
+            targetValue = 250,
+        ),
+    )
+}

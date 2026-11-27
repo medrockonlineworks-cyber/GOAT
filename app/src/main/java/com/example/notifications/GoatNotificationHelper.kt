@@ -1,0 +1,199 @@
+package com.example.notifications
+
+import android.Manifest
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.ContextCompat
+import com.example.MainActivity
+import com.example.R
+import com.example.localization.AppLanguage
+import com.example.ui.BirrTapRoutes
+
+object GoatNotificationHelper {
+    const val CHANNEL_DAILY_TASKS = "goat_daily_tasks_channel"
+    const val CHANNEL_TRANSACTIONS = "goat_transactions_channel"
+    const val EXTRA_NAV_ROUTE = "goat_nav_route"
+
+    private const val DAILY_REMINDER_NOTIFICATION_ID = 1001
+
+    fun ensureChannels(context: Context) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
+            ?: return
+
+        val tasksChannel = NotificationChannel(
+            CHANNEL_DAILY_TASKS,
+            "Daily Task Reminders",
+            NotificationManager.IMPORTANCE_DEFAULT,
+        ).apply {
+            description = "Daily reminders to claim your GOAT check-in streak and daily coin tasks."
+        }
+
+        val transactionsChannel = NotificationChannel(
+            CHANNEL_TRANSACTIONS,
+            "Exchange & Transfer Alerts",
+            NotificationManager.IMPORTANCE_HIGH,
+        ).apply {
+            description = "Instant updates when your GOAT Coin exchanges, recharges, or bank transfers are processed."
+        }
+
+        manager.createNotificationChannel(tasksChannel)
+        manager.createNotificationChannel(transactionsChannel)
+    }
+
+    fun hasNotificationPermission(context: Context): Boolean {
+        val runtimeGranted = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.POST_NOTIFICATIONS,
+            ) == PackageManager.PERMISSION_GRANTED
+        } else {
+            true
+        }
+        return runtimeGranted && NotificationManagerCompat.from(context).areNotificationsEnabled()
+    }
+
+    fun showDailyTaskReminder(
+        context: Context,
+        language: AppLanguage,
+        unclaimedCount: Int,
+        streakDays: Int,
+    ) {
+        if (!hasNotificationPermission(context)) return
+        ensureChannels(context)
+
+        val isAmharic = language == AppLanguage.AMHARIC
+        val title = if (isAmharic) {
+            "GOAT • የዕለት ተግባራትዎን ያጠናቅቁ!"
+        } else {
+            "GOAT • Daily Tasks Ready to Claim!"
+        }
+        val body = if (isAmharic) {
+            if (unclaimedCount > 0) {
+                "ዛሬ $unclaimedCount ያልተቀበሏቸው ተግባራት አሉ። የ$streakDays ቀን ተከታታይ ጉርሻዎን እና የGOAT ሳንቲምዎን አሁን ይቀበሉ!"
+            } else {
+                "የዕለት ተግባራትዎ ተጠናቅቀዋል! ተጨማሪ የGOAT ሳንቲም ለማግኘት ይንኩ ወይም ይጫወቱ።"
+            }
+        } else {
+            if (unclaimedCount > 0) {
+                "You have $unclaimedCount daily task${if (unclaimedCount == 1) "" else "s"} waiting! Keep your $streakDays-day streak alive and claim bonus GOAT Coins."
+            } else {
+                "All daily tasks completed! Jump back into GOAT to tap, spin, or climb the leaderboard."
+            }
+        }
+
+        val pendingIntent = buildLaunchPendingIntent(
+            context = context,
+            route = BirrTapRoutes.TASKS,
+            requestCode = DAILY_REMINDER_NOTIFICATION_ID,
+        )
+
+        val notification = NotificationCompat.Builder(context, CHANNEL_DAILY_TASKS)
+            .setSmallIcon(R.drawable.ic_notification_coin)
+            .setContentTitle(title)
+            .setContentText(body)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+            .setAutoCancel(true)
+            .setContentIntent(pendingIntent)
+            .build()
+
+        try {
+            NotificationManagerCompat.from(context).notify(DAILY_REMINDER_NOTIFICATION_ID, notification)
+        } catch (_: SecurityException) {
+            // Permission revoked between check and notify
+        }
+    }
+
+    fun showTransactionProcessed(
+        context: Context,
+        language: AppLanguage,
+        txId: Int,
+        txType: String,
+        referenceCode: String,
+        methodLabel: String,
+        amountSummary: String,
+    ) {
+        if (!hasNotificationPermission(context)) return
+        ensureChannels(context)
+
+        val isAmharic = language == AppLanguage.AMHARIC
+        val (title, body) = when (txType) {
+            "EXCHANGE_SELL", "EXCHANGE_BUY" -> {
+                if (isAmharic) {
+                    "GOAT • የሳንቲም ምንዛሪ ተጠናቋል" to
+                        "$amountSummary በተሳካ ሁኔታ ተቀይሯል። ማጣቀሻ፡ $referenceCode"
+                } else {
+                    "GOAT • Coin Exchange Processed" to
+                        "Your exchange ($amountSummary) is complete. Ref: $referenceCode"
+                }
+            }
+            "RECHARGE" -> {
+                if (isAmharic) {
+                    "GOAT • ገንዘብ ወደ ቦርሳዎ ገብቷል" to
+                        "በ$methodLabel የተጨመረው $amountSummary ተረጋግጧል። ማጣቀሻ፡ $referenceCode"
+                } else {
+                    "GOAT • Wallet Recharge Processed" to
+                        "$amountSummary via $methodLabel has been credited to your wallet. Ref: $referenceCode"
+                }
+            }
+            else -> {
+                // WITHDRAWAL (Bank / Universal transfer processed)
+                if (isAmharic) {
+                    "GOAT • የባንክ ዝውውርዎ ተፈጽሟል" to
+                        "ወደ $methodLabel የተጠየቀው $amountSummary ዝውውር ተጠናቋል። ማጣቀሻ፡ $referenceCode"
+                } else {
+                    "GOAT • Bank Transfer Processed" to
+                        "Your payout of $amountSummary via $methodLabel is now completed. Ref: $referenceCode"
+                }
+            }
+        }
+
+        val notificationId = 2000 + (txId.coerceAtLeast(1) % 10000)
+        val pendingIntent = buildLaunchPendingIntent(
+            context = context,
+            route = BirrTapRoutes.WALLET,
+            requestCode = notificationId,
+        )
+
+        val notification = NotificationCompat.Builder(context, CHANNEL_TRANSACTIONS)
+            .setSmallIcon(R.drawable.ic_notification_coin)
+            .setContentTitle(title)
+            .setContentText(body)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setAutoCancel(true)
+            .setContentIntent(pendingIntent)
+            .build()
+
+        try {
+            NotificationManagerCompat.from(context).notify(notificationId, notification)
+        } catch (_: SecurityException) {
+            // Permission revoked between check and notify
+        }
+    }
+
+    private fun buildLaunchPendingIntent(
+        context: Context,
+        route: String,
+        requestCode: Int,
+    ): PendingIntent {
+        val intent = Intent(context, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            putExtra(EXTRA_NAV_ROUTE, route)
+        }
+        return PendingIntent.getActivity(
+            context,
+            requestCode,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+    }
+}

@@ -1,0 +1,481 @@
+package com.example.ui
+
+import android.Manifest
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.outlined.AccountBalanceWallet
+import androidx.compose.material.icons.outlined.EmojiEvents
+import androidx.compose.material.icons.outlined.SportsEsports
+import androidx.compose.material.icons.outlined.TaskAlt
+import androidx.compose.material.icons.outlined.TouchApp
+import androidx.compose.material.icons.rounded.AccountBalanceWallet
+import androidx.compose.material.icons.rounded.EmojiEvents
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.SportsEsports
+import androidx.compose.material.icons.rounded.TaskAlt
+import androidx.compose.material.icons.rounded.TouchApp
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.NavigationRail
+import androidx.compose.material3.NavigationRailItem
+import androidx.compose.material3.NavigationRailItemDefaults
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.navigation.NavDestination.Companion.hierarchy
+import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.NavHostController
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
+import com.example.R
+import com.example.localization.LocalStrings
+import com.example.notifications.GoatNotificationHelper
+import com.example.notifications.GoatWorkScheduler
+import com.example.ui.components.LanguageTogglePill
+import com.example.ui.screens.GamesScreen
+import com.example.ui.screens.LeaderboardScreen
+import com.example.ui.screens.SettingsScreen
+import com.example.ui.screens.TapArenaScreen
+import com.example.ui.screens.TasksLevelsScreen
+import com.example.ui.screens.WalletScreen
+import com.example.ui.theme.LocalBirrTapColors
+
+object BirrTapRoutes {
+    const val TAP = "tap_arena"
+    const val GAMES = "games"
+    const val TASKS = "tasks_levels"
+    const val WALLET = "wallet"
+    const val LEADERBOARD = "leaderboard"
+    const val SETTINGS = "settings"
+}
+
+private data class NavDestinationItem(
+    val route: String,
+    val label: String,
+    val selectedIcon: ImageVector,
+    val unselectedIcon: ImageVector,
+    val testTag: String,
+)
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun BirrTapApp(
+    uiState: BirrTapUiState,
+    viewModel: BirrTapViewModel,
+    pendingNavRoute: String? = null,
+    onConsumedNavRoute: () -> Unit = {},
+    modifier: Modifier = Modifier,
+) {
+    val navController = rememberNavController()
+    val context = LocalContext.current
+    val strings = LocalStrings.current
+    val extended = LocalBirrTapColors.current
+
+    var hasNotificationPermission by remember {
+        mutableStateOf(GoatNotificationHelper.hasNotificationPermission(context))
+    }
+    var hasAutoRequestedPermission by remember { mutableStateOf(false) }
+
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        hasNotificationPermission = granted || GoatNotificationHelper.hasNotificationPermission(context)
+    }
+
+    val requestNotificationPermission: () -> Unit = {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        } else {
+            hasNotificationPermission = GoatNotificationHelper.hasNotificationPermission(context)
+        }
+    }
+
+    // Request POST_NOTIFICATIONS runtime permission once on Android 13+ when notifications are enabled
+    LaunchedEffect(uiState.isLoaded) {
+        if (uiState.isLoaded && !hasAutoRequestedPermission) {
+            hasAutoRequestedPermission = true
+            hasNotificationPermission = GoatNotificationHelper.hasNotificationPermission(context)
+            if (
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                !hasNotificationPermission &&
+                (uiState.preferences.dailyRemindersEnabled || uiState.preferences.transactionAlertsEnabled)
+            ) {
+                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            }
+        }
+    }
+
+    // Keep WorkManager periodic daily task reminder synchronized with saved user preferences
+    LaunchedEffect(
+        uiState.isLoaded,
+        uiState.preferences.dailyRemindersEnabled,
+        uiState.preferences.reminderHour,
+    ) {
+        if (uiState.isLoaded) {
+            GoatWorkScheduler.syncDailyTaskReminder(
+                context = context,
+                enabled = uiState.preferences.dailyRemindersEnabled,
+                reminderHour = uiState.preferences.reminderHour,
+            )
+        }
+    }
+
+    val navItems = listOf(
+        NavDestinationItem(
+            route = BirrTapRoutes.TAP,
+            label = strings.navTap,
+            selectedIcon = Icons.Rounded.TouchApp,
+            unselectedIcon = Icons.Outlined.TouchApp,
+            testTag = "nav_tab_tap",
+        ),
+        NavDestinationItem(
+            route = BirrTapRoutes.GAMES,
+            label = strings.navGames,
+            selectedIcon = Icons.Rounded.SportsEsports,
+            unselectedIcon = Icons.Outlined.SportsEsports,
+            testTag = "nav_tab_games",
+        ),
+        NavDestinationItem(
+            route = BirrTapRoutes.TASKS,
+            label = strings.navTasks,
+            selectedIcon = Icons.Rounded.TaskAlt,
+            unselectedIcon = Icons.Outlined.TaskAlt,
+            testTag = "nav_tab_tasks",
+        ),
+        NavDestinationItem(
+            route = BirrTapRoutes.WALLET,
+            label = strings.navWallet,
+            selectedIcon = Icons.Rounded.AccountBalanceWallet,
+            unselectedIcon = Icons.Outlined.AccountBalanceWallet,
+            testTag = "nav_tab_wallet",
+        ),
+        NavDestinationItem(
+            route = BirrTapRoutes.LEADERBOARD,
+            label = strings.navLeaderboard,
+            selectedIcon = Icons.Rounded.EmojiEvents,
+            unselectedIcon = Icons.Outlined.EmojiEvents,
+            testTag = "nav_tab_leaderboard",
+        ),
+    )
+
+    val navBackStackEntry by navController.currentBackStackEntryAsState()
+    val currentDestination = navBackStackEntry?.destination
+    val isSettingsRoute = currentDestination?.route == BirrTapRoutes.SETTINGS
+
+    val navigateToTab: (String) -> Unit = { route ->
+        navController.navigate(route) {
+            popUpTo(navController.graph.findStartDestination().id) {
+                saveState = true
+            }
+            launchSingleTop = true
+            restoreState = true
+        }
+    }
+
+    // Navigate directly to Tasks or Wallet when the user taps a WorkManager notification
+    LaunchedEffect(pendingNavRoute) {
+        val target = pendingNavRoute
+        if (!target.isNullOrBlank()) {
+            navigateToTab(target)
+            onConsumedNavRoute()
+        }
+    }
+
+    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
+        val useNavRail = maxWidth >= 600.dp
+
+        Scaffold(
+            modifier = Modifier.fillMaxSize(),
+            containerColor = MaterialTheme.colorScheme.background,
+            topBar = {
+                TopAppBar(
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = MaterialTheme.colorScheme.background,
+                        titleContentColor = MaterialTheme.colorScheme.onBackground,
+                    ),
+                    navigationIcon = {
+                        if (isSettingsRoute) {
+                            IconButton(
+                                onClick = { navController.popBackStack() },
+                                modifier = Modifier
+                                    .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                                    .testTag("settings_back_button"),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                                    contentDescription = strings.backContentDesc,
+                                )
+                            }
+                        }
+                    },
+                    title = {
+                        if (isSettingsRoute) {
+                            Text(
+                                text = strings.settingsTitle,
+                                style = MaterialTheme.typography.titleLarge,
+                                fontWeight = FontWeight.Bold,
+                            )
+                        } else {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Image(
+                                    painter = painterResource(id = R.drawable.img_launcher_coin),
+                                    contentDescription = strings.appName,
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier
+                                        .size(34.dp)
+                                        .clip(CircleShape),
+                                )
+                                Spacer(modifier = Modifier.width(10.dp))
+                                Text(
+                                    text = strings.appName,
+                                    style = MaterialTheme.typography.titleLarge,
+                                    fontWeight = FontWeight.ExtraBold,
+                                )
+                            }
+                        }
+                    },
+                    actions = {
+                        LanguageTogglePill(
+                            currentLanguage = uiState.preferences.language,
+                            onToggle = viewModel::toggleLanguage,
+                            modifier = Modifier.padding(end = 4.dp),
+                        )
+                        if (!isSettingsRoute) {
+                            IconButton(
+                                onClick = {
+                                    navController.navigate(BirrTapRoutes.SETTINGS) {
+                                        launchSingleTop = true
+                                    }
+                                },
+                                modifier = Modifier
+                                    .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                                    .padding(end = 4.dp)
+                                    .testTag("open_settings_button"),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Settings,
+                                    contentDescription = strings.navSettings,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    },
+                )
+            },
+            bottomBar = {
+                if (!useNavRail && !isSettingsRoute) {
+                    NavigationBar(
+                        containerColor = MaterialTheme.colorScheme.surface,
+                        windowInsets = WindowInsets.navigationBars,
+                    ) {
+                        navItems.forEach { item ->
+                            val selected = currentDestination?.hierarchy?.any { it.route == item.route } == true
+                            NavigationBarItem(
+                                selected = selected,
+                                onClick = { navigateToTab(item.route) },
+                                icon = {
+                                    Icon(
+                                        imageVector = if (selected) item.selectedIcon else item.unselectedIcon,
+                                        contentDescription = item.label,
+                                    )
+                                },
+                                label = {
+                                    Text(
+                                        text = item.label,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                        maxLines = 1,
+                                    )
+                                },
+                                colors = NavigationBarItemDefaults.colors(
+                                    selectedIconColor = Color(0xFF1A1200),
+                                    selectedTextColor = extended.gold,
+                                    indicatorColor = extended.gold,
+                                    unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                ),
+                                modifier = Modifier.testTag(item.testTag),
+                            )
+                        }
+                    }
+                }
+            },
+        ) { innerPadding ->
+            Row(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding),
+            ) {
+                if (useNavRail && !isSettingsRoute) {
+                    NavigationRail(
+                        containerColor = MaterialTheme.colorScheme.surface,
+                    ) {
+                        navItems.forEach { item ->
+                            val selected = currentDestination?.hierarchy?.any { it.route == item.route } == true
+                            NavigationRailItem(
+                                selected = selected,
+                                onClick = { navigateToTab(item.route) },
+                                icon = {
+                                    Icon(
+                                        imageVector = if (selected) item.selectedIcon else item.unselectedIcon,
+                                        contentDescription = item.label,
+                                    )
+                                },
+                                label = { Text(item.label, maxLines = 1) },
+                                colors = NavigationRailItemDefaults.colors(
+                                    selectedIconColor = Color(0xFF1A1200),
+                                    selectedTextColor = extended.gold,
+                                    indicatorColor = extended.gold,
+                                ),
+                                modifier = Modifier.testTag(item.testTag),
+                            )
+                        }
+                    }
+                }
+
+                BirrTapNavHost(
+                    navController = navController,
+                    uiState = uiState,
+                    viewModel = viewModel,
+                    hasNotificationPermission = hasNotificationPermission,
+                    onRequestNotificationPermission = requestNotificationPermission,
+                    onNavigateToTab = navigateToTab,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun BirrTapNavHost(
+    navController: NavHostController,
+    uiState: BirrTapUiState,
+    viewModel: BirrTapViewModel,
+    hasNotificationPermission: Boolean,
+    onRequestNotificationPermission: () -> Unit,
+    onNavigateToTab: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    NavHost(
+        navController = navController,
+        startDestination = BirrTapRoutes.TAP,
+        modifier = modifier,
+    ) {
+        composable(BirrTapRoutes.TAP) {
+            TapArenaScreen(
+                uiState = uiState,
+                onTapCoin = viewModel::onCoinTapped,
+                onNavigateToWallet = { onNavigateToTab(BirrTapRoutes.WALLET) },
+                onNavigateToTasksLevels = { onNavigateToTab(BirrTapRoutes.TASKS) },
+                onNavigateToLeaderboard = { onNavigateToTab(BirrTapRoutes.LEADERBOARD) },
+            )
+        }
+        composable(BirrTapRoutes.GAMES) {
+            GamesScreen(
+                uiState = uiState,
+                onRecordGameReward = viewModel::recordGameReward,
+            )
+        }
+        composable(BirrTapRoutes.TASKS) {
+            TasksLevelsScreen(
+                uiState = uiState,
+                onClaimTask = { key, coins, isCheckIn, title ->
+                    viewModel.claimTask(key, coins, isCheckIn, title)
+                },
+                onPurchaseLevel = viewModel::purchaseLevelWithCoins,
+                onNavigateToWallet = { onNavigateToTab(BirrTapRoutes.WALLET) },
+                onDismissReceipt = viewModel::dismissTransactionReceipt,
+            )
+        }
+        composable(BirrTapRoutes.WALLET) {
+            WalletScreen(
+                uiState = uiState,
+                onSelectCountryOverride = viewModel::setCountryOverride,
+                onSubmitRecharge = viewModel::submitRecharge,
+                onExchangeCoinsToCurrency = viewModel::exchangeCoinsToCurrency,
+                onExchangeCurrencyToCoins = viewModel::exchangeCurrencyToCoins,
+                onSubmitCurrencyWithdrawal = viewModel::submitCurrencyWithdrawal,
+                onDismissReceipt = viewModel::dismissTransactionReceipt,
+            )
+        }
+        composable(BirrTapRoutes.LEADERBOARD) {
+            LeaderboardScreen(
+                uiState = uiState,
+                onSelectFilter = viewModel::setLeaderboardFilter,
+            )
+        }
+        composable(BirrTapRoutes.SETTINGS) {
+            SettingsScreen(
+                uiState = uiState,
+                hasNotificationPermission = hasNotificationPermission,
+                onRequestNotificationPermission = onRequestNotificationPermission,
+                onSelectLanguage = viewModel::setLanguage,
+                onSelectCountryOverride = viewModel::setCountryOverride,
+                onToggleDarkTheme = viewModel::setDarkTheme,
+                onToggleHaptics = viewModel::setHapticsEnabled,
+                onToggleDailyReminders = { enabled ->
+                    viewModel.setDailyRemindersEnabled(enabled)
+                    if (enabled && !hasNotificationPermission) {
+                        onRequestNotificationPermission()
+                    }
+                },
+                onToggleTransactionAlerts = { enabled ->
+                    viewModel.setTransactionAlertsEnabled(enabled)
+                    if (enabled && !hasNotificationPermission) {
+                        onRequestNotificationPermission()
+                    }
+                },
+                onSelectReminderHour = viewModel::setReminderHour,
+                onSendTestReminder = {
+                    if (!hasNotificationPermission) {
+                        onRequestNotificationPermission()
+                    }
+                    viewModel.sendTestDailyReminder()
+                },
+                onUpdateProfile = viewModel::updateProfile,
+                onDeleteSavedAccount = viewModel::deleteSavedAccount,
+            )
+        }
+    }
+}

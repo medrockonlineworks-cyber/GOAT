@@ -1,0 +1,369 @@
+package com.example.data
+
+import androidx.room.Dao
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
+import androidx.room.Query
+import androidx.room.Transaction
+import com.example.domain.BirrTapConfig
+import com.example.domain.LevelCatalog
+import com.example.domain.SupportedCountry
+import kotlinx.coroutines.flow.Flow
+import kotlin.math.max
+
+@Dao
+interface BirrTapDao {
+    @Query("SELECT * FROM user_profile WHERE id = 1")
+    fun observeProfile(): Flow<UserProfileEntity?>
+
+    @Query("SELECT * FROM user_profile WHERE id = 1")
+    suspend fun getProfileOnce(): UserProfileEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertProfile(profile: UserProfileEntity)
+
+    @Query("SELECT * FROM saved_payout_accounts ORDER BY createdAt DESC")
+    fun observeSavedAccounts(): Flow<List<SavedPayoutAccountEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertSavedAccount(account: SavedPayoutAccountEntity)
+
+    @Query("DELETE FROM saved_payout_accounts WHERE id = :id")
+    suspend fun deleteSavedAccount(id: Int)
+
+    @Query("SELECT * FROM saved_payout_accounts WHERE providerId = :providerId AND accountIdentifier = :identifier LIMIT 1")
+    suspend fun findSavedAccount(providerId: String, identifier: String): SavedPayoutAccountEntity?
+
+    @Query("SELECT * FROM wallet_transactions ORDER BY createdAt DESC")
+    fun observeWalletTransactions(): Flow<List<WalletTransactionEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertWalletTransaction(tx: WalletTransactionEntity): Long
+
+    @Query("UPDATE wallet_transactions SET status = :status WHERE id = :txId")
+    suspend fun updateTransactionStatus(txId: Int, status: String)
+
+    @Query("SELECT taskKey FROM task_claims WHERE dayKey = :dayKey")
+    fun observeClaimedTaskKeysForDay(dayKey: String): Flow<List<String>>
+
+    @Query("SELECT taskKey FROM task_claims WHERE dayKey = :dayKey")
+    suspend fun getClaimedTaskKeysForDayOnce(dayKey: String): List<String>
+
+    @Query("SELECT COUNT(*) FROM task_claims WHERE taskKey = :taskKey AND dayKey = :dayKey")
+    suspend fun countTaskClaim(taskKey: String, dayKey: String): Int
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertTaskClaim(claim: TaskClaimEntity)
+
+    @Query("SELECT * FROM leaderboard_peers ORDER BY allTimeCoins DESC")
+    fun observeLeaderboardPeers(): Flow<List<LeaderboardPeerEntity>>
+
+    @Query("SELECT COUNT(*) FROM leaderboard_peers")
+    suspend fun countLeaderboardPeers(): Int
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertLeaderboardPeers(peers: List<LeaderboardPeerEntity>)
+
+    private fun resetDailyIfNeeded(profile: UserProfileEntity, todayKey: String): UserProfileEntity {
+        return if (profile.lastTapDayKey == todayKey) {
+            profile
+        } else {
+            profile.copy(
+                dailyTaps = 0,
+                dailyCoinsEarned = 0,
+                dailySpinsUsed = 0,
+                dailyGamesPlayed = 0,
+                dailyExchangesDone = 0,
+                lastTapDayKey = todayKey,
+            )
+        }
+    }
+
+    @Transaction
+    suspend fun applyTapsTransaction(tapDelta: Int, todayKey: String): Int {
+        val base = resetDailyIfNeeded(getProfileOnce() ?: UserProfileEntity(lastTapDayKey = todayKey), todayKey)
+        val levelSpec = LevelCatalog.forLevel(base.currentLevel)
+
+        val totalProgress = base.currentTapProgress + tapDelta
+        val batchesCompleted = totalProgress / BirrTapConfig.TAPS_PER_COIN
+        val remainderProgress = totalProgress % BirrTapConfig.TAPS_PER_COIN
+        val coinsEarned = batchesCompleted * levelSpec.coinsPer50Taps
+
+        upsertProfile(
+            base.copy(
+                totalTaps = base.totalTaps + tapDelta,
+                currentTapProgress = remainderProgress,
+                coinBalance = base.coinBalance + coinsEarned,
+                lifetimeCoinsEarned = base.lifetimeCoinsEarned + coinsEarned,
+                dailyTaps = base.dailyTaps + tapDelta,
+                dailyCoinsEarned = base.dailyCoinsEarned + coinsEarned,
+                lastTapDayKey = todayKey,
+            )
+        )
+        return coinsEarned
+    }
+
+    /**
+     * Recharge adds local currency (stored canonically in USD) into the user's Cash Wallet.
+     */
+    @Transaction
+    suspend fun rechargeWalletTransaction(
+        tx: WalletTransactionEntity,
+        usdToAdd: Double,
+        todayKey: String,
+    ): WalletTransactionEntity {
+        val base = resetDailyIfNeeded(getProfileOnce() ?: UserProfileEntity(lastTapDayKey = todayKey), todayKey)
+        upsertProfile(
+            base.copy(
+                walletFiatUsd = base.walletFiatUsd + usdToAdd,
+            )
+        )
+        val insertedId = insertWalletTransaction(tx)
+        return tx.copy(id = insertedId.toInt())
+    }
+
+    /**
+     * Exchange GOAT Coins -> User's Local Currency Cash Wallet (required before withdrawing).
+     */
+    @Transaction
+    suspend fun exchangeCoinsToCurrencyTransaction(
+        coinsToSell: Int,
+        country: SupportedCountry,
+        referenceCode: String,
+        todayKey: String,
+    ): WalletTransactionEntity? {
+        val base = resetDailyIfNeeded(getProfileOnce() ?: UserProfileEntity(lastTapDayKey = todayKey), todayKey)
+        if (coinsToSell <= 0 || base.coinBalance < coinsToSell) return null
+
+        val usdGained = coinsToSell * BirrTapConfig.USD_PER_COIN
+        val localGained = coinsToSell * country.currencyPerCoin
+        upsertProfile(
+            base.copy(
+                coinBalance = base.coinBalance - coinsToSell,
+                walletFiatUsd = base.walletFiatUsd + usdGained,
+                dailyExchangesDone = base.dailyExchangesDone + 1,
+            )
+        )
+        val tx = WalletTransactionEntity(
+            referenceCode = referenceCode,
+            type = "EXCHANGE_SELL",
+            providerId = "goat_exchange",
+            title = "GOAT Exchange",
+            accountHolderName = base.displayName,
+            accountIdentifier = "$coinsToSell Coins → ${country.formatAmount(localGained)}",
+            coinsDelta = -coinsToSell,
+            localAmountDelta = localGained,
+            currencyCode = country.currencyCode,
+            usdEquivalent = usdGained,
+            status = "COMPLETED",
+        )
+        val insertedId = insertWalletTransaction(tx)
+        return tx.copy(id = insertedId.toInt())
+    }
+
+    /**
+     * Exchange User's Local Currency Cash Wallet -> GOAT Coins (required to purchase VIP levels on platform).
+     */
+    @Transaction
+    suspend fun exchangeCurrencyToCoinsTransaction(
+        localAmountToSpend: Double,
+        country: SupportedCountry,
+        referenceCode: String,
+        todayKey: String,
+    ): WalletTransactionEntity? {
+        val base = resetDailyIfNeeded(getProfileOnce() ?: UserProfileEntity(lastTapDayKey = todayKey), todayKey)
+        val coinsGained = (localAmountToSpend / country.currencyPerCoin).toInt()
+        if (coinsGained <= 0) return null
+
+        val exactLocalCost = coinsGained * country.currencyPerCoin
+        val exactUsdCost = coinsGained * BirrTapConfig.USD_PER_COIN
+        if (base.walletFiatUsd + 0.0005 < exactUsdCost) return null
+
+        upsertProfile(
+            base.copy(
+                coinBalance = base.coinBalance + coinsGained,
+                walletFiatUsd = (base.walletFiatUsd - exactUsdCost).coerceAtLeast(0.0),
+                dailyExchangesDone = base.dailyExchangesDone + 1,
+            )
+        )
+        val tx = WalletTransactionEntity(
+            referenceCode = referenceCode,
+            type = "EXCHANGE_BUY",
+            providerId = "goat_exchange",
+            title = "GOAT Exchange",
+            accountHolderName = base.displayName,
+            accountIdentifier = "${country.formatAmount(exactLocalCost)} → $coinsGained Coins",
+            coinsDelta = coinsGained,
+            localAmountDelta = -exactLocalCost,
+            currencyCode = country.currencyCode,
+            usdEquivalent = exactUsdCost,
+            status = "COMPLETED",
+        )
+        val insertedId = insertWalletTransaction(tx)
+        return tx.copy(id = insertedId.toInt())
+    }
+
+    /**
+     * Withdraw strictly deducts from the user's Local Currency Cash Wallet (walletFiatUsd).
+     * Users must exchange GOAT Coins into their local currency before withdrawing.
+     */
+    @Transaction
+    suspend fun executeCurrencyWithdrawalTransaction(
+        tx: WalletTransactionEntity,
+        usdToDeduct: Double,
+        saveAccount: Boolean,
+        todayKey: String,
+    ): WalletTransactionEntity? {
+        val base = resetDailyIfNeeded(getProfileOnce() ?: UserProfileEntity(lastTapDayKey = todayKey), todayKey)
+        if (usdToDeduct <= 0.0 || base.walletFiatUsd + 0.0005 < usdToDeduct) return null
+
+        upsertProfile(
+            base.copy(
+                walletFiatUsd = (base.walletFiatUsd - usdToDeduct).coerceAtLeast(0.0),
+            )
+        )
+        val insertedId = insertWalletTransaction(tx)
+
+        if (saveAccount) {
+            val existing = findSavedAccount(tx.providerId, tx.accountIdentifier)
+            if (existing == null) {
+                insertSavedAccount(
+                    SavedPayoutAccountEntity(
+                        providerId = tx.providerId,
+                        accountHolderName = tx.accountHolderName,
+                        accountIdentifier = tx.accountIdentifier,
+                    )
+                )
+            }
+        }
+        return tx.copy(id = insertedId.toInt())
+    }
+
+    /**
+     * All platform purchases (VIP Levels) strictly deduct GOAT Coins.
+     */
+    @Transaction
+    suspend fun purchaseLevelWithCoinsTransaction(
+        targetLevel: Int,
+        referenceCode: String,
+        todayKey: String,
+    ): WalletTransactionEntity? {
+        val base = resetDailyIfNeeded(getProfileOnce() ?: UserProfileEntity(lastTapDayKey = todayKey), todayKey)
+        if (targetLevel <= base.currentLevel) return null
+        val spec = LevelCatalog.forLevel(targetLevel)
+        if (base.coinBalance < spec.priceCoins) return null
+
+        upsertProfile(
+            base.copy(
+                coinBalance = base.coinBalance - spec.priceCoins,
+                currentLevel = targetLevel,
+            )
+        )
+        val tx = WalletTransactionEntity(
+            referenceCode = referenceCode,
+            type = "LEVEL_PURCHASE",
+            providerId = "vip_level",
+            title = "Lv.${spec.level} ${spec.nameEn}",
+            accountHolderName = base.displayName,
+            accountIdentifier = "${spec.priceCoins} GOAT Coins",
+            coinsDelta = -spec.priceCoins,
+            localAmountDelta = 0.0,
+            currencyCode = "COINS",
+            usdEquivalent = spec.priceCoins * BirrTapConfig.USD_PER_COIN,
+            status = "COMPLETED",
+        )
+        val insertedId = insertWalletTransaction(tx)
+        return tx.copy(id = insertedId.toInt())
+    }
+
+    @Transaction
+    suspend fun claimTaskTransaction(
+        taskKey: String,
+        dayKey: String,
+        coinsAwarded: Int,
+        isCheckIn: Boolean,
+        taskTitle: String,
+        referenceCode: String,
+    ): Boolean {
+        if (countTaskClaim(taskKey, dayKey) > 0) return false
+        val base = resetDailyIfNeeded(getProfileOnce() ?: UserProfileEntity(lastTapDayKey = dayKey), dayKey)
+        val newStreak = if (isCheckIn) (base.checkInStreak % 7) + 1 else base.checkInStreak
+        upsertProfile(
+            base.copy(
+                coinBalance = base.coinBalance + coinsAwarded,
+                lifetimeCoinsEarned = base.lifetimeCoinsEarned + coinsAwarded,
+                dailyCoinsEarned = base.dailyCoinsEarned + coinsAwarded,
+                checkInStreak = newStreak,
+                lastCheckInDayKey = if (isCheckIn) dayKey else base.lastCheckInDayKey,
+            )
+        )
+        insertTaskClaim(
+            TaskClaimEntity(
+                taskKey = taskKey,
+                dayKey = dayKey,
+                coinsAwarded = coinsAwarded,
+            )
+        )
+        insertWalletTransaction(
+            WalletTransactionEntity(
+                referenceCode = referenceCode,
+                type = "TASK_REWARD",
+                providerId = "task_reward",
+                title = taskTitle,
+                accountHolderName = base.displayName,
+                accountIdentifier = "+$coinsAwarded GOAT Coins",
+                coinsDelta = coinsAwarded,
+                localAmountDelta = 0.0,
+                currencyCode = "COINS",
+                usdEquivalent = coinsAwarded * BirrTapConfig.USD_PER_COIN,
+                status = "COMPLETED",
+            )
+        )
+        return true
+    }
+
+    @Transaction
+    suspend fun recordGameRewardTransaction(
+        gameTitle: String,
+        coinsWon: Int,
+        isSpinWheel: Boolean,
+        catcherScore: Int,
+        todayKey: String,
+        referenceCode: String,
+    ): Boolean {
+        val base = resetDailyIfNeeded(getProfileOnce() ?: UserProfileEntity(lastTapDayKey = todayKey), todayKey)
+        val levelSpec = LevelCatalog.forLevel(base.currentLevel)
+        if (isSpinWheel && base.dailySpinsUsed >= levelSpec.dailySpinsAllowance) {
+            return false
+        }
+        val safeCoins = coinsWon.coerceAtLeast(0)
+        upsertProfile(
+            base.copy(
+                coinBalance = base.coinBalance + safeCoins,
+                lifetimeCoinsEarned = base.lifetimeCoinsEarned + safeCoins,
+                dailyCoinsEarned = base.dailyCoinsEarned + safeCoins,
+                dailyGamesPlayed = base.dailyGamesPlayed + 1,
+                dailySpinsUsed = if (isSpinWheel) base.dailySpinsUsed + 1 else base.dailySpinsUsed,
+                bestCatcherScore = max(base.bestCatcherScore, catcherScore),
+            )
+        )
+        if (safeCoins > 0) {
+            insertWalletTransaction(
+                WalletTransactionEntity(
+                    referenceCode = referenceCode,
+                    type = "GAME_REWARD",
+                    providerId = "game_reward",
+                    title = gameTitle,
+                    accountHolderName = base.displayName,
+                    accountIdentifier = "+$safeCoins GOAT Coins",
+                    coinsDelta = safeCoins,
+                    localAmountDelta = 0.0,
+                    currencyCode = "COINS",
+                    usdEquivalent = safeCoins * BirrTapConfig.USD_PER_COIN,
+                    status = "COMPLETED",
+                )
+            )
+        }
+        return true
+    }
+}
