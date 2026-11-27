@@ -414,7 +414,9 @@ private fun BirrTapNavHost(
         composable(BirrTapRoutes.GAMES) {
             GamesScreen(
                 uiState = uiState,
-                onRecordGameReward = viewModel::recordGameReward,
+                onPlaceGameBet = viewModel::placeGameBet,
+                onSettleGameBet = viewModel::settleGameBet,
+                onNavigateToWallet = { onNavigateToTab(BirrTapRoutes.WALLET) },
             )
         }
         composable(BirrTapRoutes.TASKS) {

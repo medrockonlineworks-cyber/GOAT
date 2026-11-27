@@ -43,6 +43,21 @@ interface BirrTapDao {
     @Query("UPDATE wallet_transactions SET status = :status WHERE id = :txId")
     suspend fun updateTransactionStatus(txId: Int, status: String)
 
+    @Query(
+        "UPDATE wallet_transactions " +
+            "SET type = :type, accountIdentifier = :accountIdentifier, coinsDelta = :coinsDelta, " +
+            "usdEquivalent = :usdEquivalent, status = :status " +
+            "WHERE id = :txId"
+    )
+    suspend fun updateGameBetSettlement(
+        txId: Int,
+        type: String,
+        accountIdentifier: String,
+        coinsDelta: Int,
+        usdEquivalent: Double,
+        status: String,
+    )
+
     @Query("SELECT taskKey FROM task_claims WHERE dayKey = :dayKey")
     fun observeClaimedTaskKeysForDay(dayKey: String): Flow<List<String>>
 
@@ -322,48 +337,89 @@ interface BirrTapDao {
         return true
     }
 
+    /**
+     * Atomically places a GOAT Coin bet before a game round starts.
+     * Deducts stakeCoins immediately so players can genuinely lose their wager.
+     * Returns the inserted transaction ID (> 0) on success, or -1L if balance is insufficient.
+     */
     @Transaction
-    suspend fun recordGameRewardTransaction(
+    suspend fun placeGameBetTransaction(
         gameTitle: String,
-        coinsWon: Int,
+        stakeCoins: Int,
         isSpinWheel: Boolean,
-        catcherScore: Int,
         todayKey: String,
         referenceCode: String,
-    ): Boolean {
+    ): Long {
+        if (stakeCoins <= 0) return -1L
         val base = resetDailyIfNeeded(getProfileOnce() ?: UserProfileEntity(lastTapDayKey = todayKey), todayKey)
-        val levelSpec = LevelCatalog.forLevel(base.currentLevel)
-        if (isSpinWheel && base.dailySpinsUsed >= levelSpec.dailySpinsAllowance) {
-            return false
-        }
-        val safeCoins = coinsWon.coerceAtLeast(0)
+        if (base.coinBalance < stakeCoins) return -1L
+
         upsertProfile(
             base.copy(
-                coinBalance = base.coinBalance + safeCoins,
-                lifetimeCoinsEarned = base.lifetimeCoinsEarned + safeCoins,
-                dailyCoinsEarned = base.dailyCoinsEarned + safeCoins,
+                coinBalance = base.coinBalance - stakeCoins,
                 dailyGamesPlayed = base.dailyGamesPlayed + 1,
                 dailySpinsUsed = if (isSpinWheel) base.dailySpinsUsed + 1 else base.dailySpinsUsed,
+            )
+        )
+        return insertWalletTransaction(
+            WalletTransactionEntity(
+                referenceCode = referenceCode,
+                type = "GAME_BET",
+                providerId = "game_bet",
+                title = gameTitle,
+                accountHolderName = base.displayName,
+                accountIdentifier = "Staked $stakeCoins GOAT Coins",
+                coinsDelta = -stakeCoins,
+                localAmountDelta = 0.0,
+                currencyCode = "COINS",
+                usdEquivalent = stakeCoins * BirrTapConfig.USD_PER_COIN,
+                status = "PROCESSING",
+            )
+        )
+    }
+
+    /**
+     * Settles a previously placed GOAT Coin bet after the round concludes.
+     * Credits payoutCoins (0 on full loss, >0 on partial return or win) and updates the wallet ledger.
+     */
+    @Transaction
+    suspend fun settleGameBetTransaction(
+        txId: Int,
+        stakeCoins: Int,
+        payoutCoins: Int,
+        catcherScore: Int,
+        todayKey: String,
+    ) {
+        val base = resetDailyIfNeeded(getProfileOnce() ?: UserProfileEntity(lastTapDayKey = todayKey), todayKey)
+        val safePayout = payoutCoins.coerceAtLeast(0)
+        val netDelta = safePayout - stakeCoins
+        val netProfit = netDelta.coerceAtLeast(0)
+
+        upsertProfile(
+            base.copy(
+                coinBalance = base.coinBalance + safePayout,
+                lifetimeCoinsEarned = base.lifetimeCoinsEarned + netProfit,
+                dailyCoinsEarned = base.dailyCoinsEarned + netProfit,
                 bestCatcherScore = max(base.bestCatcherScore, catcherScore),
             )
         )
-        if (safeCoins > 0) {
-            insertWalletTransaction(
-                WalletTransactionEntity(
-                    referenceCode = referenceCode,
-                    type = "GAME_REWARD",
-                    providerId = "game_reward",
-                    title = gameTitle,
-                    accountHolderName = base.displayName,
-                    accountIdentifier = "+$safeCoins GOAT Coins",
-                    coinsDelta = safeCoins,
-                    localAmountDelta = 0.0,
-                    currencyCode = "COINS",
-                    usdEquivalent = safeCoins * BirrTapConfig.USD_PER_COIN,
-                    status = "COMPLETED",
-                )
+
+        if (txId > 0) {
+            val isLoss = safePayout < stakeCoins
+            val txType = if (isLoss) "GAME_LOSS" else "GAME_REWARD"
+            val summary = when {
+                safePayout == 0 -> "Bet $stakeCoins → Lost"
+                isLoss -> "Bet $stakeCoins → Returned $safePayout Coins"
+                else -> "Bet $stakeCoins → Won $safePayout Coins"
+            }
+            updateGameBetSettlement(
+                txId = txId,
+                type = txType,
+                accountIdentifier = summary,
+                coinsDelta = netDelta,
+                usdEquivalent = kotlin.math.abs(netDelta) * BirrTapConfig.USD_PER_COIN,
+                status = "COMPLETED",
             )
         }
-        return true
     }
 }

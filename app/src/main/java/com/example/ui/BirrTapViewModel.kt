@@ -306,17 +306,33 @@ class BirrTapViewModel(
         }
     }
 
-    fun recordGameReward(
+    fun placeGameBet(
         gameTitle: String,
-        coinsWon: Int,
+        stakeCoins: Int,
         isSpinWheel: Boolean,
+        onResult: (Long) -> Unit,
+    ) {
+        viewModelScope.launch {
+            val txId = repository.placeGameBet(
+                gameTitle = gameTitle,
+                stakeCoins = stakeCoins,
+                isSpinWheel = isSpinWheel,
+            )
+            onResult(txId)
+        }
+    }
+
+    fun settleGameBet(
+        txId: Int,
+        stakeCoins: Int,
+        payoutCoins: Int,
         catcherScore: Int = 0,
     ) {
         viewModelScope.launch {
-            repository.recordGameReward(
-                gameTitle = gameTitle,
-                coinsWon = coinsWon,
-                isSpinWheel = isSpinWheel,
+            repository.settleGameBet(
+                txId = txId,
+                stakeCoins = stakeCoins,
+                payoutCoins = payoutCoins,
                 catcherScore = catcherScore,
             )
         }

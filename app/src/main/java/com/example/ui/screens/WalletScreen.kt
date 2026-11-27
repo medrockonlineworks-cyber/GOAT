@@ -1235,19 +1235,24 @@ private fun WalletTransactionRowCard(
         "WITHDRAWAL" -> strings.txTypeWithdrawal
         "LEVEL_PURCHASE" -> strings.txTypeLevelPurchase
         "GAME_REWARD" -> strings.txTypeGameReward
+        "GAME_LOSS" -> strings.txTypeGameLoss
+        "GAME_BET" -> strings.txTypeGameBet
         "TASK_REWARD" -> strings.txTypeTaskReward
         else -> tx.type
     }
     val badgeColor = when (tx.type) {
         "RECHARGE", "GAME_REWARD", "TASK_REWARD" -> extended.emerald
-        "EXCHANGE_SELL", "EXCHANGE_BUY" -> extended.gold
+        "EXCHANGE_SELL", "EXCHANGE_BUY", "GAME_BET" -> extended.gold
         "LEVEL_PURCHASE" -> Color(0xFF9C27B0)
+        "GAME_LOSS" -> extended.crimson
         else -> provider?.brandColor ?: extended.crimson
     }
     val shortCode = provider?.shortCode ?: when (tx.type) {
         "EXCHANGE_SELL", "EXCHANGE_BUY" -> "FX"
         "LEVEL_PURCHASE" -> "VIP"
-        "GAME_REWARD" -> "GM"
+        "GAME_REWARD" -> "WIN"
+        "GAME_LOSS" -> "LS"
+        "GAME_BET" -> "BET"
         "TASK_REWARD" -> "TSK"
         else -> "PAY"
     }

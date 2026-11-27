@@ -232,19 +232,32 @@ class BirrTapRepository(
         )
     }
 
-    suspend fun recordGameReward(
+    suspend fun placeGameBet(
         gameTitle: String,
-        coinsWon: Int,
+        stakeCoins: Int,
         isSpinWheel: Boolean,
-        catcherScore: Int = 0,
-    ): Boolean {
-        return dao.recordGameRewardTransaction(
+    ): Long {
+        return dao.placeGameBetTransaction(
             gameTitle = gameTitle,
-            coinsWon = coinsWon,
+            stakeCoins = stakeCoins,
             isSpinWheel = isSpinWheel,
+            todayKey = currentDayKey(),
+            referenceCode = buildReferenceCode("BET"),
+        )
+    }
+
+    suspend fun settleGameBet(
+        txId: Int,
+        stakeCoins: Int,
+        payoutCoins: Int,
+        catcherScore: Int = 0,
+    ) {
+        dao.settleGameBetTransaction(
+            txId = txId,
+            stakeCoins = stakeCoins,
+            payoutCoins = payoutCoins,
             catcherScore = catcherScore,
             todayKey = currentDayKey(),
-            referenceCode = buildReferenceCode("GM"),
         )
     }
 
