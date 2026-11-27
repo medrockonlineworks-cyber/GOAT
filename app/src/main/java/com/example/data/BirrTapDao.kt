@@ -37,6 +37,16 @@ interface BirrTapDao {
     @Query("SELECT * FROM wallet_transactions ORDER BY createdAt DESC")
     fun observeWalletTransactions(): Flow<List<WalletTransactionEntity>>
 
+    @Query("SELECT * FROM wallet_transactions WHERE id = :txId LIMIT 1")
+    suspend fun getTransactionById(txId: Int): WalletTransactionEntity?
+
+    @Query(
+        "SELECT COUNT(*) FROM wallet_transactions " +
+            "WHERE type = 'RECHARGE' AND LOWER(accountIdentifier) = LOWER(:txRef) " +
+            "AND status IN ('PENDING_APPROVAL', 'APPROVED', 'COMPLETED')"
+    )
+    suspend fun countActiveRechargeReference(txRef: String): Int
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertWalletTransaction(tx: WalletTransactionEntity): Long
 
@@ -119,22 +129,53 @@ interface BirrTapDao {
     }
 
     /**
-     * Recharge adds local currency (stored canonically in USD) into the user's Cash Wallet.
+     * Submits a recharge deposit proof with status = PENDING_APPROVAL.
+     * Does NOT credit walletFiatUsd until an operator/system approves the transaction.
+     * Returns null if the same bank transaction/reference ID is already pending or approved.
      */
     @Transaction
-    suspend fun rechargeWalletTransaction(
+    suspend fun submitPendingRechargeTransaction(
         tx: WalletTransactionEntity,
-        usdToAdd: Double,
+    ): WalletTransactionEntity? {
+        if (countActiveRechargeReference(tx.accountIdentifier) > 0) return null
+        val pendingTx = tx.copy(status = "PENDING_APPROVAL")
+        val insertedId = insertWalletTransaction(pendingTx)
+        return pendingTx.copy(id = insertedId.toInt())
+    }
+
+    /**
+     * Operator/System approval: atomically verifies the recharge is still PENDING_APPROVAL,
+     * marks it APPROVED, and credits walletFiatUsd once.
+     */
+    @Transaction
+    suspend fun approveRechargeTransaction(
+        txId: Int,
         todayKey: String,
-    ): WalletTransactionEntity {
+    ): WalletTransactionEntity? {
+        val existing = getTransactionById(txId) ?: return null
+        if (existing.type != "RECHARGE" || existing.status != "PENDING_APPROVAL") return null
         val base = resetDailyIfNeeded(getProfileOnce() ?: UserProfileEntity(lastTapDayKey = todayKey), todayKey)
         upsertProfile(
             base.copy(
-                walletFiatUsd = base.walletFiatUsd + usdToAdd,
+                walletFiatUsd = base.walletFiatUsd + existing.usdEquivalent,
             )
         )
-        val insertedId = insertWalletTransaction(tx)
-        return tx.copy(id = insertedId.toInt())
+        updateTransactionStatus(txId = txId, status = "APPROVED")
+        return existing.copy(status = "APPROVED")
+    }
+
+    /**
+     * Operator/System rejection: atomically marks a PENDING_APPROVAL recharge as REJECTED
+     * without crediting any funds to the user's wallet.
+     */
+    @Transaction
+    suspend fun rejectRechargeTransaction(
+        txId: Int,
+    ): WalletTransactionEntity? {
+        val existing = getTransactionById(txId) ?: return null
+        if (existing.type != "RECHARGE" || existing.status != "PENDING_APPROVAL") return null
+        updateTransactionStatus(txId = txId, status = "REJECTED")
+        return existing.copy(status = "REJECTED")
     }
 
     /**

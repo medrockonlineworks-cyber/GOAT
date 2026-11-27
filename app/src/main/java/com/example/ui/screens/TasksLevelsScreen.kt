@@ -279,7 +279,7 @@ fun TasksLevelsScreen(
                                         text = "${strings.currentLevelLabel}: ${strings.levelBadgeShort(profile.currentLevel)} ${currentLevelSpec.localizedName(language)}",
                                         style = MaterialTheme.typography.titleSmall,
                                         fontWeight = FontWeight.Bold,
-                                        color = extended.gold,
+                                        color = extended.goldText,
                                     )
                                     Spacer(modifier = Modifier.height(3.dp))
                                     Text(
@@ -291,12 +291,13 @@ fun TasksLevelsScreen(
                                         text = strings.coinOnlyPlatformRule,
                                         style = MaterialTheme.typography.labelSmall,
                                         fontWeight = FontWeight.SemiBold,
-                                        color = extended.gold,
+                                        color = extended.goldText,
                                     )
                                     Text(
                                         text = strings.needMoreCoinsHint(country.currencyCode),
                                         style = MaterialTheme.typography.labelSmall,
-                                        color = extended.emerald,
+                                        fontWeight = FontWeight.Medium,
+                                        color = extended.emeraldText,
                                     )
                                 }
                                 Spacer(modifier = Modifier.width(8.dp))
@@ -521,7 +522,7 @@ private fun DailyCheckInCard(
                                     text = "+$boosted",
                                     style = MaterialTheme.typography.labelMedium,
                                     fontWeight = FontWeight.ExtraBold,
-                                    color = if (isCurrent) extended.gold else MaterialTheme.colorScheme.onSurface,
+                                    color = if (isCurrent) extended.goldText else MaterialTheme.colorScheme.onSurface,
                                 )
                             }
                         }
@@ -725,7 +726,8 @@ private fun VipLevelCard(
                         Text(
                             text = levelSpec.localizedPerk(language),
                             style = MaterialTheme.typography.bodySmall,
-                            color = extended.emerald,
+                            fontWeight = FontWeight.Medium,
+                            color = extended.emeraldText,
                         )
                     }
                 }

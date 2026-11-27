@@ -508,7 +508,7 @@ fun SettingsScreen(
                                 testReminderSent = true
                             },
                             shape = RoundedCornerShape(14.dp),
-                            border = BorderStroke(1.dp, extended.emerald),
+                            border = BorderStroke(1.5.dp, extended.emeraldText),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .defaultMinSize(minHeight = 48.dp)
@@ -517,7 +517,7 @@ fun SettingsScreen(
                             Icon(
                                 imageVector = Icons.Rounded.NotificationsActive,
                                 contentDescription = null,
-                                tint = extended.emerald,
+                                tint = extended.emeraldText,
                                 modifier = Modifier.size(18.dp),
                             )
                             Spacer(modifier = Modifier.width(8.dp))
@@ -525,7 +525,7 @@ fun SettingsScreen(
                                 text = if (testReminderSent) strings.testNotificationSentToast else strings.testNotificationCta,
                                 style = MaterialTheme.typography.labelLarge,
                                 fontWeight = FontWeight.Bold,
-                                color = extended.emerald,
+                                color = extended.emeraldText,
                             )
                         }
                     }
@@ -789,7 +789,7 @@ private fun SettingSwitchRow(
         Icon(
             imageVector = icon,
             contentDescription = null,
-            tint = extended.gold,
+            tint = extended.goldText,
             modifier = Modifier.size(22.dp),
         )
         Spacer(modifier = Modifier.width(12.dp))

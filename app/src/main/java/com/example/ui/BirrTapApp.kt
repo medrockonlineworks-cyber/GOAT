@@ -360,8 +360,8 @@ fun BirrTapApp(
                                     )
                                 },
                                 colors = NavigationBarItemDefaults.colors(
-                                    selectedIconColor = Color(0xFF1A1200),
-                                    selectedTextColor = extended.gold,
+                                    selectedIconColor = extended.onGold,
+                                    selectedTextColor = extended.goldText,
                                     indicatorColor = extended.gold,
                                     unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
                                     unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -395,9 +395,11 @@ fun BirrTapApp(
                                 },
                                 label = { Text(item.label, maxLines = 1) },
                                 colors = NavigationRailItemDefaults.colors(
-                                    selectedIconColor = Color(0xFF1A1200),
-                                    selectedTextColor = extended.gold,
+                                    selectedIconColor = extended.onGold,
+                                    selectedTextColor = extended.goldText,
                                     indicatorColor = extended.gold,
+                                    unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
                                 ),
                                 modifier = Modifier.testTag(item.testTag),
                             )
@@ -479,6 +481,8 @@ private fun BirrTapNavHost(
                 uiState = uiState,
                 onSelectCountryOverride = viewModel::setCountryOverride,
                 onSubmitRecharge = viewModel::submitRecharge,
+                onApproveRecharge = viewModel::approveRecharge,
+                onRejectRecharge = viewModel::rejectRecharge,
                 onExchangeCoinsToCurrency = viewModel::exchangeCoinsToCurrency,
                 onExchangeCurrencyToCoins = viewModel::exchangeCurrencyToCoins,
                 onSubmitCurrencyWithdrawal = viewModel::submitCurrencyWithdrawal,

@@ -29,9 +29,13 @@ import androidx.compose.material.icons.rounded.AccountBalance
 import androidx.compose.material.icons.rounded.AccountBalanceWallet
 import androidx.compose.material.icons.rounded.AddCard
 import androidx.compose.material.icons.rounded.Bookmark
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.CurrencyExchange
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.HourglassTop
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.MonetizationOn
 import androidx.compose.material.icons.rounded.Outbox
@@ -39,10 +43,12 @@ import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.ReceiptLong
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.SwapHoriz
+import androidx.compose.material.icons.rounded.VerifiedUser
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -50,6 +56,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -63,10 +70,13 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.delay
 import com.example.R
 import com.example.data.SavedPayoutAccountEntity
 import com.example.data.WalletTransactionEntity
@@ -96,7 +106,16 @@ private enum class WalletMode {
 fun WalletScreen(
     uiState: BirrTapUiState,
     onSelectCountryOverride: (String?) -> Unit,
-    onSubmitRecharge: (provider: PaymentProvider, localAmount: Double, senderRef: String, onError: (String) -> Unit) -> Unit,
+    onSubmitRecharge: (
+        provider: PaymentProvider,
+        localAmount: Double,
+        transactionRef: String,
+        senderName: String,
+        onSuccess: () -> Unit,
+        onError: (String) -> Unit,
+    ) -> Unit,
+    onApproveRecharge: (txId: Int, onCompleted: (WalletTransactionEntity?) -> Unit) -> Unit,
+    onRejectRecharge: (txId: Int, onCompleted: (WalletTransactionEntity?) -> Unit) -> Unit,
     onExchangeCoinsToCurrency: (coins: Int, onError: (String) -> Unit) -> Unit,
     onExchangeCurrencyToCoins: (localAmount: Double, onError: (String) -> Unit) -> Unit,
     onSubmitCurrencyWithdrawal: (
@@ -124,11 +143,39 @@ fun WalletScreen(
     var activeWithdrawProvider by remember { mutableStateOf<PaymentProvider?>(null) }
     var prefillAccount by remember { mutableStateOf<SavedPayoutAccountEntity?>(null) }
     var activeRechargeProvider by remember { mutableStateOf<PaymentProvider?>(null) }
+    var operatorFeedbackBanner by remember { mutableStateOf<Pair<String, Boolean>?>(null) }
+
+    LaunchedEffect(operatorFeedbackBanner) {
+        if (operatorFeedbackBanner != null) {
+            delay(3_500L)
+            operatorFeedbackBanner = null
+        }
+    }
 
     val providers = remember(selectedCategory, country.isoCode) {
         when (selectedCategory) {
             PaymentCategory.LOCAL_COUNTRY -> PaymentCatalog.localProvidersForCountry(country.isoCode)
             PaymentCategory.UNIVERSAL_GLOBAL -> PaymentCatalog.universalProviders
+        }
+    }
+
+    val pendingRecharges = remember(uiState.walletTransactions) {
+        uiState.walletTransactions.filter { it.type == "RECHARGE" && it.status == "PENDING_APPROVAL" }
+    }
+
+    val handleApprove: (Int) -> Unit = { txId ->
+        onApproveRecharge(txId) { approved ->
+            if (approved != null) {
+                val amtStr = formatRecordedCurrency(abs(approved.localAmountDelta), approved.currencyCode)
+                operatorFeedbackBanner = strings.depositApprovedToast(amtStr) to true
+            }
+        }
+    }
+    val handleReject: (Int) -> Unit = { txId ->
+        onRejectRecharge(txId) { rejected ->
+            if (rejected != null) {
+                operatorFeedbackBanner = strings.depositRejectedToast to false
+            }
         }
     }
 
@@ -361,6 +408,13 @@ fun WalletScreen(
                     )
                 }
 
+                if (operatorFeedbackBanner != null) {
+                    val (msg, isApproved) = operatorFeedbackBanner!!
+                    item(key = "history_operator_feedback") {
+                        OperatorFeedbackBanner(message = msg, isApproved = isApproved)
+                    }
+                }
+
                 if (uiState.walletTransactions.isEmpty()) {
                     item(key = "empty_history") {
                         Card(
@@ -399,7 +453,12 @@ fun WalletScreen(
                     }
                 } else {
                     items(uiState.walletTransactions, key = { "tx_${it.id}" }) { tx ->
-                        WalletTransactionRowCard(tx = tx, language = language)
+                        WalletTransactionRowCard(
+                            tx = tx,
+                            language = language,
+                            onApproveRecharge = handleApprove,
+                            onRejectRecharge = handleReject,
+                        )
                     }
                 }
             } else {
@@ -486,7 +545,7 @@ fun WalletScreen(
                                         Icon(
                                             imageVector = Icons.Rounded.SwapHoriz,
                                             contentDescription = null,
-                                            tint = extended.gold,
+                                            tint = extended.goldText,
                                             modifier = Modifier.size(20.dp),
                                         )
                                         Spacer(modifier = Modifier.width(8.dp))
@@ -504,7 +563,7 @@ fun WalletScreen(
                                     OutlinedButton(
                                         onClick = { walletMode = WalletMode.EXCHANGE },
                                         shape = RoundedCornerShape(10.dp),
-                                        border = BorderStroke(1.dp, extended.gold),
+                                        border = BorderStroke(1.5.dp, extended.goldText),
                                         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
                                         modifier = Modifier
                                             .defaultMinSize(minHeight = 44.dp)
@@ -514,10 +573,30 @@ fun WalletScreen(
                                             text = strings.goToExchangeCta,
                                             style = MaterialTheme.typography.labelSmall,
                                             fontWeight = FontWeight.Bold,
-                                            color = extended.gold,
+                                            color = extended.goldText,
                                         )
                                     }
                                 }
+                            }
+                        }
+
+                        // Operator Feedback Banner (Approved / Rejected toast card)
+                        if (!isWithdraw && operatorFeedbackBanner != null) {
+                            val (msg, isApproved) = operatorFeedbackBanner!!
+                            item(key = "recharge_operator_feedback") {
+                                OperatorFeedbackBanner(message = msg, isApproved = isApproved)
+                            }
+                        }
+
+                        // Pending Recharge Approvals Queue (Operator / System Verification)
+                        if (!isWithdraw && pendingRecharges.isNotEmpty()) {
+                            item(key = "pending_recharges_review_section") {
+                                PendingRechargesReviewSection(
+                                    pendingRecharges = pendingRecharges,
+                                    language = language,
+                                    onApprove = handleApprove,
+                                    onReject = handleReject,
+                                )
                             }
                         }
 
@@ -625,9 +704,15 @@ fun WalletScreen(
             country = country,
             language = language,
             onDismiss = { activeRechargeProvider = null },
-            onConfirm = { localAmount, senderRef, onError ->
-                onSubmitRecharge(provider, localAmount, senderRef, onError)
-                activeRechargeProvider = null
+            onConfirm = { localAmount, transactionRef, senderName, onError ->
+                onSubmitRecharge(
+                    provider,
+                    localAmount,
+                    transactionRef,
+                    senderName,
+                    { activeRechargeProvider = null },
+                    onError,
+                )
             },
         )
     }
@@ -1137,6 +1222,260 @@ private fun CategoryPillButton(
 }
 
 @Composable
+private fun OperatorFeedbackBanner(
+    message: String,
+    isApproved: Boolean,
+) {
+    val extended = LocalBirrTapColors.current
+    val accent = if (isApproved) extended.emeraldText else extended.crimsonText
+    val bg = if (isApproved) extended.emeraldContainer else MaterialTheme.colorScheme.errorContainer
+    Surface(
+        shape = RoundedCornerShape(14.dp),
+        color = bg,
+        border = BorderStroke(1.dp, accent.copy(alpha = 0.5f)),
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("operator_feedback_banner"),
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                imageVector = if (isApproved) Icons.Rounded.CheckCircle else Icons.Rounded.Close,
+                contentDescription = null,
+                tint = accent,
+                modifier = Modifier.size(20.dp),
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(
+                text = message,
+                style = MaterialTheme.typography.bodySmall,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+        }
+    }
+}
+
+@Composable
+private fun PendingRechargesReviewSection(
+    pendingRecharges: List<WalletTransactionEntity>,
+    language: AppLanguage,
+    onApprove: (Int) -> Unit,
+    onReject: (Int) -> Unit,
+) {
+    val strings = LocalStrings.current
+    val extended = LocalBirrTapColors.current
+
+    Card(
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        ),
+        border = BorderStroke(1.5.dp, extended.gold.copy(alpha = 0.65f)),
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("operator_pending_recharges_card"),
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.VerifiedUser,
+                        contentDescription = null,
+                        tint = extended.goldText,
+                        modifier = Modifier.size(20.dp),
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = strings.operatorReviewTitle,
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                }
+                Surface(
+                    shape = RoundedCornerShape(50),
+                    color = extended.gold.copy(alpha = 0.18f),
+                    border = BorderStroke(1.dp, extended.gold.copy(alpha = 0.55f)),
+                ) {
+                    Text(
+                        text = strings.pendingCountBadge(pendingRecharges.size),
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = extended.goldText,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                    )
+                }
+            }
+
+            Text(
+                text = strings.operatorReviewSub,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+
+            pendingRecharges.forEachIndexed { index, tx ->
+                if (index > 0) {
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                }
+                val provider = PaymentCatalog.findById(tx.providerId)
+                val formattedDate = remember(tx.createdAt) {
+                    SimpleDateFormat("MMM d, HH:mm", Locale.US).format(Date(tx.createdAt))
+                }
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = MaterialTheme.colorScheme.surface,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(
+                        modifier = Modifier.padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.weight(1f),
+                            ) {
+                                ProviderMonogramBadge(
+                                    shortCode = provider?.shortCode ?: "RCH",
+                                    brandColor = provider?.brandColor ?: extended.gold,
+                                    size = 38.dp,
+                                )
+                                Spacer(modifier = Modifier.width(10.dp))
+                                Column {
+                                    Text(
+                                        text = provider?.localizedName(language) ?: tx.title,
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    Text(
+                                        text = "${tx.accountHolderName} • $formattedDate",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                            }
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = "+${formatRecordedCurrency(abs(tx.localAmountDelta), tx.currencyCode)}",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = extended.goldText,
+                            )
+                        }
+
+                        // Submitted Bank Reference / Transaction ID Pill
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = extended.gold.copy(alpha = 0.12f),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 10.dp, vertical = 7.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    text = strings.txIdPrefix,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                                Text(
+                                    text = tx.accountIdentifier,
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontFamily = FontFamily.Monospace,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                )
+                            }
+                        }
+
+                        // Operator Action Buttons: Reject | Approve
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            OutlinedButton(
+                                onClick = { onReject(tx.id) },
+                                shape = RoundedCornerShape(12.dp),
+                                border = BorderStroke(1.5.dp, extended.crimsonText),
+                                colors = ButtonDefaults.outlinedButtonColors(
+                                    contentColor = extended.crimsonText,
+                                ),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .defaultMinSize(minHeight = 48.dp)
+                                    .testTag("reject_recharge_${tx.id}"),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Close,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp),
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = strings.rejectDepositCta,
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                            }
+                            Button(
+                                onClick = { onApprove(tx.id) },
+                                shape = RoundedCornerShape(12.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = extended.emerald,
+                                    contentColor = Color(0xFF002114),
+                                ),
+                                modifier = Modifier
+                                    .weight(1.25f)
+                                    .defaultMinSize(minHeight = 48.dp)
+                                    .testTag("approve_recharge_${tx.id}"),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Check,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp),
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = strings.approveDepositCta,
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun WalletProviderCard(
     provider: PaymentProvider,
     country: SupportedCountry,
@@ -1150,6 +1489,9 @@ private fun WalletProviderCard(
         country.minCashTransactionLocal
     } else {
         provider.minCoinsEquivalent * country.currencyPerCoin
+    }
+    val depositPreview = remember(provider.id, isRecharge) {
+        if (isRecharge) PaymentCatalog.depositAccountFor(provider) else null
     }
 
     Card(
@@ -1184,6 +1526,18 @@ private fun WalletProviderCard(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
+                if (depositPreview != null) {
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = "${strings.rechargeAccountPreviewPrefix}: ${depositPreview.accountNumber}",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontFamily = FontFamily.Monospace,
+                        fontWeight = FontWeight.SemiBold,
+                        color = extended.goldText,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
                 Spacer(modifier = Modifier.height(4.dp))
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -1193,14 +1547,14 @@ private fun WalletProviderCard(
                         Icon(
                             imageVector = Icons.Rounded.Schedule,
                             contentDescription = null,
-                            tint = extended.emerald,
+                            tint = extended.emeraldText,
                             modifier = Modifier.size(13.dp),
                         )
                         Spacer(modifier = Modifier.width(3.dp))
                         Text(
                             text = provider.processingLabel(strings),
                             style = MaterialTheme.typography.bodySmall,
-                            color = extended.emerald,
+                            color = extended.emeraldText,
                         )
                     }
                     Text(
@@ -1224,10 +1578,15 @@ private fun WalletProviderCard(
 private fun WalletTransactionRowCard(
     tx: WalletTransactionEntity,
     language: AppLanguage,
+    onApproveRecharge: (Int) -> Unit,
+    onRejectRecharge: (Int) -> Unit,
 ) {
     val strings = LocalStrings.current
     val extended = LocalBirrTapColors.current
     val provider = PaymentCatalog.findById(tx.providerId)
+    val isPendingRecharge = tx.type == "RECHARGE" && tx.status == "PENDING_APPROVAL"
+    val isRejected = tx.status == "REJECTED"
+
     val typeLabel = when (tx.type) {
         "RECHARGE" -> strings.txTypeRecharge
         "EXCHANGE_SELL" -> strings.txTypeExchangeSell
@@ -1240,11 +1599,13 @@ private fun WalletTransactionRowCard(
         "TASK_REWARD" -> strings.txTypeTaskReward
         else -> tx.type
     }
-    val badgeColor = when (tx.type) {
-        "RECHARGE", "GAME_REWARD", "TASK_REWARD" -> extended.emerald
-        "EXCHANGE_SELL", "EXCHANGE_BUY", "GAME_BET" -> extended.gold
-        "LEVEL_PURCHASE" -> Color(0xFF9C27B0)
-        "GAME_LOSS" -> extended.crimson
+    val badgeColor = when {
+        isPendingRecharge -> extended.gold
+        isRejected -> extended.crimson
+        tx.type in listOf("RECHARGE", "GAME_REWARD", "TASK_REWARD") -> extended.emerald
+        tx.type in listOf("EXCHANGE_SELL", "EXCHANGE_BUY", "GAME_BET") -> extended.gold
+        tx.type == "LEVEL_PURCHASE" -> Color(0xFF9C27B0)
+        tx.type == "GAME_LOSS" -> extended.crimson
         else -> provider?.brandColor ?: extended.crimson
     }
     val shortCode = provider?.shortCode ?: when (tx.type) {
@@ -1260,74 +1621,171 @@ private fun WalletTransactionRowCard(
         SimpleDateFormat("MMM d, HH:mm", Locale.US).format(Date(tx.createdAt))
     }
 
+    val statusChipInfo: Pair<String, Color>? = when (tx.status) {
+        "PENDING_APPROVAL" -> strings.statusPendingApproval to extended.goldText
+        "APPROVED" -> strings.statusApproved to extended.emeraldText
+        "REJECTED" -> strings.statusRejected to extended.crimsonText
+        "PROCESSING" -> strings.statusProcessing to extended.goldText
+        "PENDING" -> strings.statusPending to extended.goldText
+        else -> if (tx.type == "RECHARGE") strings.statusCompleted to extended.emeraldText else null
+    }
+
     Card(
         shape = RoundedCornerShape(18.dp),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         ),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        border = BorderStroke(
+            width = if (isPendingRecharge) 1.5.dp else 1.dp,
+            color = if (isPendingRecharge) extended.gold.copy(alpha = 0.6f) else MaterialTheme.colorScheme.outlineVariant,
+        ),
         modifier = Modifier.fillMaxWidth(),
     ) {
-        Row(
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(14.dp),
-            verticalAlignment = Alignment.CenterVertically,
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            ProviderMonogramBadge(
-                shortCode = shortCode,
-                brandColor = badgeColor,
-                size = 42.dp,
-            )
-            Spacer(modifier = Modifier.width(12.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = typeLabel,
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                ProviderMonogramBadge(
+                    shortCode = shortCode,
+                    brandColor = badgeColor,
+                    size = 42.dp,
                 )
-                Text(
-                    text = "${provider?.localizedName(language) ?: tx.title} • ${tx.accountIdentifier}",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                    text = "${tx.referenceCode} • $formattedDate",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            Column(horizontalAlignment = Alignment.End) {
-                if (tx.localAmountDelta != 0.0) {
-                    val sign = if (tx.localAmountDelta > 0) "+" else "-"
+                Spacer(modifier = Modifier.width(12.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Text(
+                            text = typeLabel,
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false),
+                        )
+                        if (statusChipInfo != null) {
+                            Surface(
+                                shape = RoundedCornerShape(50),
+                                color = statusChipInfo.second.copy(alpha = 0.14f),
+                            ) {
+                                Text(
+                                    text = statusChipInfo.first,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = statusChipInfo.second,
+                                    maxLines = 1,
+                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
+                                )
+                            }
+                        }
+                    }
                     Text(
-                        text = "$sign${formatRecordedCurrency(abs(tx.localAmountDelta), tx.currencyCode)}",
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = if (tx.localAmountDelta > 0) extended.emerald else extended.crimson,
+                        text = if (tx.type == "RECHARGE") {
+                            "${provider?.localizedName(language) ?: tx.title} • ${strings.txIdPrefix}: ${tx.accountIdentifier}"
+                        } else {
+                            "${provider?.localizedName(language) ?: tx.title} • ${tx.accountIdentifier}"
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        text = "${tx.referenceCode} • $formattedDate",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                if (tx.coinsDelta != 0) {
-                    val sign = if (tx.coinsDelta > 0) "+" else "-"
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            imageVector = Icons.Rounded.MonetizationOn,
-                            contentDescription = null,
-                            tint = extended.gold,
-                            modifier = Modifier.size(13.dp),
-                        )
-                        Spacer(modifier = Modifier.width(2.dp))
+                Spacer(modifier = Modifier.width(8.dp))
+                Column(horizontalAlignment = Alignment.End) {
+                    if (tx.localAmountDelta != 0.0) {
+                        val sign = if (tx.localAmountDelta > 0) "+" else "-"
                         Text(
-                            text = "$sign${abs(tx.coinsDelta)}",
-                            style = MaterialTheme.typography.labelMedium,
+                            text = "$sign${formatRecordedCurrency(abs(tx.localAmountDelta), tx.currencyCode)}",
+                            style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.Bold,
-                            color = if (tx.coinsDelta > 0) extended.gold else MaterialTheme.colorScheme.onSurfaceVariant,
+                            textDecoration = if (isRejected) TextDecoration.LineThrough else TextDecoration.None,
+                            color = when {
+                                isRejected -> extended.crimsonText
+                                isPendingRecharge -> extended.goldText
+                                tx.localAmountDelta > 0 -> extended.emeraldText
+                                else -> extended.crimsonText
+                            },
                         )
+                    }
+                    if (tx.coinsDelta != 0) {
+                        val sign = if (tx.coinsDelta > 0) "+" else "-"
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                imageVector = Icons.Rounded.MonetizationOn,
+                                contentDescription = null,
+                                tint = extended.goldText,
+                                modifier = Modifier.size(13.dp),
+                            )
+                            Spacer(modifier = Modifier.width(2.dp))
+                            Text(
+                                text = "$sign${abs(tx.coinsDelta)}",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = if (tx.coinsDelta > 0) extended.goldText else MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
+            }
+
+            if (isPendingRecharge) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    OutlinedButton(
+                        onClick = { onRejectRecharge(tx.id) },
+                        shape = RoundedCornerShape(10.dp),
+                        border = BorderStroke(1.5.dp, extended.crimsonText),
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            contentColor = extended.crimsonText,
+                        ),
+                        modifier = Modifier
+                            .weight(1f)
+                            .defaultMinSize(minHeight = 48.dp)
+                            .testTag("history_reject_recharge_${tx.id}"),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Close,
+                            contentDescription = null,
+                            modifier = Modifier.size(15.dp),
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(strings.rejectDepositCta, fontWeight = FontWeight.Bold)
+                    }
+                    Button(
+                        onClick = { onApproveRecharge(tx.id) },
+                        shape = RoundedCornerShape(10.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = extended.emerald,
+                            contentColor = Color(0xFF002114),
+                        ),
+                        modifier = Modifier
+                            .weight(1.2f)
+                            .defaultMinSize(minHeight = 48.dp)
+                            .testTag("history_approve_recharge_${tx.id}"),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Check,
+                            contentDescription = null,
+                            modifier = Modifier.size(15.dp),
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(strings.approveDepositCta, fontWeight = FontWeight.Bold)
                     }
                 }
             }

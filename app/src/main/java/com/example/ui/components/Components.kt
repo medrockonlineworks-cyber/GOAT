@@ -47,8 +47,8 @@ fun LanguageTogglePill(
     val extended = LocalBirrTapColors.current
     Surface(
         shape = RoundedCornerShape(50),
-        color = MaterialTheme.colorScheme.surfaceVariant,
-        border = BorderStroke(1.dp, extended.gold.copy(alpha = 0.45f)),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        border = BorderStroke(1.2.dp, extended.goldText.copy(alpha = 0.55f)),
         modifier = modifier
             .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
             .clip(RoundedCornerShape(50))
@@ -64,7 +64,7 @@ fun LanguageTogglePill(
             Icon(
                 imageVector = Icons.Rounded.Language,
                 contentDescription = null,
-                tint = extended.gold,
+                tint = extended.goldText,
                 modifier = Modifier.size(16.dp),
             )
             Spacer(modifier = Modifier.width(6.dp))

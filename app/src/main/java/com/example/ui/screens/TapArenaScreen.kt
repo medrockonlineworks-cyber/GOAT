@@ -253,7 +253,8 @@ fun TapArenaScreen(
                             Text(
                                 text = strings.coinsUnit,
                                 style = MaterialTheme.typography.titleSmall,
-                                color = extended.gold,
+                                fontWeight = FontWeight.Bold,
+                                color = extended.goldText,
                                 modifier = Modifier.padding(bottom = 5.dp),
                             )
                         }
@@ -261,8 +262,8 @@ fun TapArenaScreen(
                         Text(
                             text = "${country.flagEmoji} ${strings.currencyWalletLabel}: ${country.formatAmount(uiState.walletLocalBalance)}  •  ≈ ${country.formatAmount(coinLocalValue)}",
                             style = MaterialTheme.typography.bodySmall,
-                            fontWeight = FontWeight.Medium,
-                            color = extended.emerald,
+                            fontWeight = FontWeight.SemiBold,
+                            color = extended.emeraldText,
                         )
                     }
 
@@ -525,7 +526,7 @@ fun TapArenaScreen(
                             Icon(
                                 imageVector = Icons.Rounded.TouchApp,
                                 contentDescription = null,
-                                tint = extended.gold,
+                                tint = extended.goldText,
                                 modifier = Modifier.size(18.dp),
                             )
                             Spacer(modifier = Modifier.width(6.dp))
@@ -539,7 +540,7 @@ fun TapArenaScreen(
                             text = "$currentProgress / ${BirrTapConfig.TAPS_PER_COIN}",
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
-                            color = extended.gold,
+                            color = extended.goldText,
                             modifier = Modifier.testTag("tap_progress_text"),
                         )
                     }
@@ -573,14 +574,14 @@ fun TapArenaScreen(
                     label = strings.todayTapsLabel,
                     value = formatWholeNumber(profile.dailyTaps.toLong()),
                     subtext = "${(dailyGoalFraction * 100).roundToInt()}% ${strings.dailyGoalLabel}",
-                    accentColor = extended.emerald,
+                    accentColor = extended.emeraldText,
                     modifier = Modifier.weight(1f),
                 )
                 StatMiniCard(
                     label = strings.lifetimeCoinsLabel,
                     value = formatWholeNumber(profile.lifetimeCoinsEarned.toLong()),
                     subtext = "${formatWholeNumber(profile.totalTaps)} ${strings.navTap}",
-                    accentColor = extended.gold,
+                    accentColor = extended.goldText,
                     modifier = Modifier.weight(1f),
                 )
                 Card(

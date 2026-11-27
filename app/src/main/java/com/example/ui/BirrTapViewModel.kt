@@ -268,14 +268,45 @@ class BirrTapViewModel(
     fun submitRecharge(
         provider: PaymentProvider,
         localAmount: Double,
-        senderReference: String,
+        transactionReference: String,
+        senderName: String,
+        onSuccess: () -> Unit,
         onError: (String) -> Unit,
     ) {
         val country = uiState.value.activeCountry
         viewModelScope.launch {
-            repository.rechargeWallet(provider, country, localAmount, senderReference)
-                .onSuccess { receipt -> latestReceiptFlow.value = receipt }
+            repository.rechargeWallet(
+                provider = provider,
+                country = country,
+                localAmount = localAmount,
+                transactionReference = transactionReference,
+                senderName = senderName,
+            )
+                .onSuccess { receipt ->
+                    latestReceiptFlow.value = receipt
+                    onSuccess()
+                }
                 .onFailure { err -> onError(err.message ?: "Recharge failed") }
+        }
+    }
+
+    fun approveRecharge(
+        txId: Int,
+        onCompleted: (WalletTransactionEntity?) -> Unit = {},
+    ) {
+        viewModelScope.launch {
+            val result = repository.approveRecharge(txId)
+            onCompleted(result.getOrNull())
+        }
+    }
+
+    fun rejectRecharge(
+        txId: Int,
+        onCompleted: (WalletTransactionEntity?) -> Unit = {},
+    ) {
+        viewModelScope.launch {
+            val result = repository.rejectRecharge(txId)
+            onCompleted(result.getOrNull())
         }
     }
 

@@ -1,6 +1,8 @@
 package com.example.data
 
 import android.content.Context
+import com.example.domain.CountryRegistry
+import com.example.domain.PaymentCatalog
 import com.example.domain.PaymentProvider
 import com.example.domain.ProcessingTier
 import com.example.domain.SupportedCountry
@@ -64,12 +66,17 @@ class BirrTapRepository(
         provider: PaymentProvider,
         country: SupportedCountry,
         localAmount: Double,
-        senderReference: String,
+        transactionReference: String,
+        senderName: String,
     ): Result<WalletTransactionEntity> {
         if (localAmount + 0.001 < country.minCashTransactionLocal) {
             return Result.failure(
                 IllegalArgumentException("Minimum recharge is ${country.formatAmount(country.minCashTransactionLocal)}")
             )
+        }
+        val cleanTxRef = transactionReference.trim().uppercase(Locale.US)
+        if (!PaymentCatalog.validateTransactionReference(cleanTxRef)) {
+            return Result.failure(IllegalArgumentException("INVALID_TX_REF"))
         }
         val usdToAdd = country.localToUsd(localAmount)
         val tx = WalletTransactionEntity(
@@ -77,27 +84,58 @@ class BirrTapRepository(
             type = "RECHARGE",
             providerId = provider.id,
             title = provider.nameEn,
-            accountHolderName = senderReference.trim().ifEmpty { "Self Deposit" },
-            accountIdentifier = senderReference.trim().ifEmpty { "${country.currencyCode} • ${provider.shortCode}" },
+            accountHolderName = senderName.trim().ifEmpty { "Bank Transfer Proof" },
+            accountIdentifier = cleanTxRef,
             coinsDelta = 0,
             localAmountDelta = localAmount,
             currencyCode = country.currencyCode,
             usdEquivalent = usdToAdd,
-            status = "COMPLETED",
+            status = "PENDING_APPROVAL",
             createdAt = System.currentTimeMillis(),
         )
-        val saved = dao.rechargeWalletTransaction(tx, usdToAdd, currentDayKey())
+        val saved = dao.submitPendingRechargeTransaction(tx)
+            ?: return Result.failure(IllegalStateException("DUPLICATE_TX_REF"))
+        return Result.success(saved)
+    }
+
+    suspend fun approveRecharge(txId: Int): Result<WalletTransactionEntity> {
+        val approved = dao.approveRechargeTransaction(txId = txId, todayKey = currentDayKey())
+            ?: return Result.failure(IllegalStateException("Recharge is no longer pending"))
+        val amountFormatted = formatTxLocalAmount(approved.localAmountDelta, approved.currencyCode)
         GoatWorkScheduler.enqueueTransactionNotification(
             context = appContext,
-            txId = saved.id,
-            txType = saved.type,
-            referenceCode = saved.referenceCode,
-            methodLabel = provider.nameEn,
-            amountSummary = country.formatAmount(localAmount),
-            delaySeconds = 2L,
+            txId = approved.id,
+            txType = "RECHARGE_APPROVED",
+            referenceCode = approved.accountIdentifier,
+            methodLabel = approved.title,
+            amountSummary = amountFormatted,
+            delaySeconds = 1L,
             markCompleted = false,
         )
-        return Result.success(saved)
+        return Result.success(approved)
+    }
+
+    suspend fun rejectRecharge(txId: Int): Result<WalletTransactionEntity> {
+        val rejected = dao.rejectRechargeTransaction(txId = txId)
+            ?: return Result.failure(IllegalStateException("Recharge is no longer pending"))
+        val amountFormatted = formatTxLocalAmount(rejected.localAmountDelta, rejected.currencyCode)
+        GoatWorkScheduler.enqueueTransactionNotification(
+            context = appContext,
+            txId = rejected.id,
+            txType = "RECHARGE_REJECTED",
+            referenceCode = rejected.accountIdentifier,
+            methodLabel = rejected.title,
+            amountSummary = amountFormatted,
+            delaySeconds = 1L,
+            markCompleted = false,
+        )
+        return Result.success(rejected)
+    }
+
+    private fun formatTxLocalAmount(amount: Double, currencyCode: String): String {
+        val match = CountryRegistry.countries.firstOrNull { it.currencyCode == currencyCode }
+        return match?.formatAmount(amount)
+            ?: String.format(Locale.US, "%,.2f %s", amount, currencyCode)
     }
 
     suspend fun exchangeCoinsToCurrency(

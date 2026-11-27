@@ -89,7 +89,7 @@ fun AppUpdateSettingsCard(
                     Icon(
                         imageVector = Icons.Rounded.SystemUpdate,
                         contentDescription = null,
-                        tint = extended.gold,
+                        tint = extended.goldText,
                         modifier = Modifier.size(22.dp),
                     )
                     Spacer(modifier = Modifier.width(10.dp))
@@ -120,7 +120,7 @@ fun AppUpdateSettingsCard(
                             text = strings.updateReadyBadge(updateStatus.latestVersion),
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.ExtraBold,
-                            color = Color(0xFF1A1200),
+                            color = extended.onGold,
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                         )
                     }
@@ -231,7 +231,7 @@ fun AppUpdateSettingsCard(
                                 ),
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.ExtraBold,
-                                color = extended.gold,
+                                color = extended.goldText,
                             )
                             Text(
                                 text = updateStatus.releaseNotes.ifBlank { strings.updateDialogDefaultNotes },
@@ -247,7 +247,7 @@ fun AppUpdateSettingsCard(
                                 shape = RoundedCornerShape(14.dp),
                                 colors = ButtonDefaults.buttonColors(
                                     containerColor = extended.gold,
-                                    contentColor = Color(0xFF1A1200),
+                                    contentColor = extended.onGold,
                                 ),
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -302,7 +302,7 @@ fun AppUpdateSettingsCard(
                 onClick = onCheckForUpdates,
                 enabled = updateStatus !is AppUpdateStatus.Checking,
                 shape = RoundedCornerShape(14.dp),
-                border = BorderStroke(1.dp, extended.gold),
+                border = BorderStroke(1.5.dp, extended.goldText),
                 modifier = Modifier
                     .fillMaxWidth()
                     .defaultMinSize(minHeight = 48.dp)
@@ -311,7 +311,7 @@ fun AppUpdateSettingsCard(
                 Icon(
                     imageVector = Icons.Rounded.Refresh,
                     contentDescription = null,
-                    tint = extended.gold,
+                    tint = extended.goldText,
                     modifier = Modifier.size(18.dp),
                 )
                 Spacer(modifier = Modifier.width(6.dp))
@@ -319,7 +319,7 @@ fun AppUpdateSettingsCard(
                     text = strings.checkUpdatesCta,
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.Bold,
-                    color = extended.gold,
+                    color = extended.goldText,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -367,7 +367,7 @@ fun AppUpdatePromptDialog(
                         ),
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.Bold,
-                        color = extended.gold,
+                        color = extended.goldText,
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
                     )
                 }
@@ -401,7 +401,7 @@ fun AppUpdatePromptDialog(
                 onClick = onDownloadClick,
                 colors = ButtonDefaults.buttonColors(
                     containerColor = extended.gold,
-                    contentColor = Color(0xFF1A1200),
+                    contentColor = extended.onGold,
                 ),
                 modifier = Modifier
                     .defaultMinSize(minHeight = 48.dp)

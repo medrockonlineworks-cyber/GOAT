@@ -135,13 +135,22 @@ object GoatNotificationHelper {
                         "Your exchange ($amountSummary) is complete. Ref: $referenceCode"
                 }
             }
-            "RECHARGE" -> {
+            "RECHARGE", "RECHARGE_APPROVED" -> {
                 if (isAmharic) {
-                    "GOAT • ገንዘብ ወደ ቦርሳዎ ገብቷል" to
-                        "በ$methodLabel የተጨመረው $amountSummary ተረጋግጧል። ማጣቀሻ፡ $referenceCode"
+                    "GOAT • የገንዘብ መጨመር ጥያቄዎ ጸድቋል!" to
+                        "በ${methodLabel} የላኩት $amountSummary ጸድቆ ወደ ቦርሳዎ ገብቷል። ማጣቀሻ፡ $referenceCode"
                 } else {
-                    "GOAT • Wallet Recharge Processed" to
-                        "$amountSummary via $methodLabel has been credited to your wallet. Ref: $referenceCode"
+                    "GOAT • Recharge Approved!" to
+                        "Your deposit of $amountSummary via $methodLabel was approved and credited to your wallet. Ref: $referenceCode"
+                }
+            }
+            "RECHARGE_REJECTED" -> {
+                if (isAmharic) {
+                    "GOAT • የገንዘብ መጨመር ጥያቄዎ ውድቅ ተደርጓል" to
+                        "በ${methodLabel} የላኩት $amountSummary ማጣቀሻ ስላልተረጋገጠ ውድቅ ተደርጓል። ማጣቀሻ፡ $referenceCode"
+                } else {
+                    "GOAT • Recharge Rejected" to
+                        "Your deposit of $amountSummary via $methodLabel could not be verified and was rejected. Ref: $referenceCode"
                 }
             }
             else -> {

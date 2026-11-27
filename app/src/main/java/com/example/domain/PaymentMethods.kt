@@ -295,4 +295,99 @@ object PaymentCatalog {
             }
         }
     }
+
+    fun validateTransactionReference(rawRef: String): Boolean {
+        val trimmed = rawRef.trim()
+        if (trimmed.length !in 6..42) return false
+        val allowed = trimmed.all { it.isLetterOrDigit() || it == '-' || it == '_' || it == '/' || it == ' ' }
+        val alnumCount = trimmed.count { it.isLetterOrDigit() }
+        return allowed && alnumCount >= 6
+    }
+
+    fun depositAccountFor(provider: PaymentProvider): DepositAccountDetails {
+        explicitDepositAccounts[provider.id]?.let { return it }
+        val digitsSeed = (provider.id.hashCode().toLong() and 0x7FFFFFFFL)
+        val suffix8 = (10_000_000L + (digitsSeed % 89_999_999L)).toString()
+        val holder = "GOAT Digital Platform Ltd"
+        return when (provider.inputType) {
+            PayoutInputType.BANK_ACCOUNT -> DepositAccountDetails(
+                accountHolderName = holder,
+                accountNumber = "1000$suffix8",
+                branchOrNetwork = "${provider.nameEn} • Corporate Settlement",
+            )
+            PayoutInputType.MOBILE_PHONE -> DepositAccountDetails(
+                accountHolderName = holder,
+                accountNumber = "+2547${suffix8.take(8)}",
+                branchOrNetwork = "${provider.nameEn} • Merchant Deposit",
+            )
+            PayoutInputType.EMAIL -> DepositAccountDetails(
+                accountHolderName = holder,
+                accountNumber = "deposits.${provider.id}@goatplatform.app",
+                branchOrNetwork = "${provider.nameEn} • Instant Pay",
+            )
+            PayoutInputType.CRYPTO_TRC20 -> DepositAccountDetails(
+                accountHolderName = "GOAT Treasury Wallet",
+                accountNumber = "TG7xK9mP4vQ2rL8wN5sB3cJ6hF1dY9aE2u",
+                branchOrNetwork = "TRON Network (TRC-20 Only)",
+            )
+            PayoutInputType.CARD_NUMBER -> DepositAccountDetails(
+                accountHolderName = holder,
+                accountNumber = "GOAT-CARD-MERCHANT-${provider.shortCode}",
+                branchOrNetwork = "Visa / Mastercard Deposit Gateway",
+            )
+            PayoutInputType.IBAN_OR_SWIFT -> DepositAccountDetails(
+                accountHolderName = holder,
+                accountNumber = "${provider.countryIso}44GOAT0001$suffix8",
+                branchOrNetwork = "${provider.nameEn} • IBAN / SWIFT",
+            )
+        }
+    }
+
+    private val explicitDepositAccounts: Map<String, DepositAccountDetails> = mapOf(
+        // Ethiopia Local Banks & Mobile Money
+        "cbe" to DepositAccountDetails("GOAT Digital Platform PLC", "1000548291734", "Addis Ababa Main Branch"),
+        "telebirr" to DepositAccountDetails("GOAT Digital Platform PLC", "0911884422", "Telebirr SuperApp Merchant"),
+        "awash" to DepositAccountDetails("GOAT Digital Platform PLC", "01320489125600", "Bole Medhanialem Branch"),
+        "boa" to DepositAccountDetails("GOAT Digital Platform PLC", "108452916", "Abyssinia Head Office"),
+        "dashen" to DepositAccountDetails("GOAT Digital Platform PLC", "5018923476011", "Dashen Addis Main Branch"),
+        "cbebirr" to DepositAccountDetails("GOAT Digital Platform PLC", "0911884422", "CBE Birr Merchant Wallet"),
+        "mpesa_et" to DepositAccountDetails("GOAT Digital Platform PLC", "0712884422", "M-Pesa Safaricom Ethiopia"),
+        "coop" to DepositAccountDetails("GOAT Digital Platform PLC", "1000084521936", "Finfinne Corporate Branch"),
+        "amole" to DepositAccountDetails("GOAT Digital Platform PLC", "0911884422", "Amole Merchant Wallet"),
+        "chapa" to DepositAccountDetails("GOAT Digital Platform PLC", "deposits@goatplatform.et", "Chapa Merchant Pay"),
+        "wegagen" to DepositAccountDetails("GOAT Digital Platform PLC", "004589231047", "Addis Ababa Main Branch"),
+        "hibret" to DepositAccountDetails("GOAT Digital Platform PLC", "108045912834", "Hibret Tower Branch"),
+        "zemen" to DepositAccountDetails("GOAT Digital Platform PLC", "1032410089452011", "Kazanchis Main Branch"),
+        "nib" to DepositAccountDetails("GOAT Digital Platform PLC", "7000048291563", "Nib Head Office Branch"),
+        "abay" to DepositAccountDetails("GOAT Digital Platform PLC", "1234890561278", "Bole Corporate Branch"),
+        // Universal Global Providers
+        "visa_mc" to DepositAccountDetails("GOAT Digital Platform Ltd", "GOAT-POS-45328841", "Visa / Mastercard Merchant Deposit"),
+        "paypal" to DepositAccountDetails("GOAT Digital Platform Ltd", "deposits@goatplatform.app", "PayPal Instant Merchant"),
+        "wise" to DepositAccountDetails("GOAT Digital Platform Ltd", "treasury@goatplatform.app", "Wise Multi-Currency Account"),
+        "payoneer" to DepositAccountDetails("GOAT Digital Platform Ltd", "billing@goatplatform.app", "Payoneer Global Receiving"),
+        "skrill" to DepositAccountDetails("GOAT Digital Platform Ltd", "skrill@goatplatform.app", "Skrill Instant Wallet"),
+        "google_apple_pay" to DepositAccountDetails("GOAT Digital Platform Ltd", "pay@goatplatform.app", "Google Pay / Apple Pay"),
+        "binance_pay" to DepositAccountDetails("GOAT Digital Platform Ltd", "GOAT-PAY-8841920", "Binance Pay ID (Zero Fee)"),
+        "usdt" to DepositAccountDetails("GOAT Treasury Wallet", "TG7xK9mP4vQ2rL8wN5sB3cJ6hF1dY9aE2u", "TRON Network (TRC-20 Only)"),
+        "swift_wire" to DepositAccountDetails("GOAT Digital Platform Ltd", "GB82WEST12345698765432", "SWIFT/BIC: GOATGB2L"),
+        // Kenya
+        "mpesa_ke" to DepositAccountDetails("GOAT Digital Kenya Ltd", "0712884422", "M-Pesa Paybill / Till 548291"),
+        "airtel_ke" to DepositAccountDetails("GOAT Digital Kenya Ltd", "0733884422", "Airtel Money Kenya Merchant"),
+        // Nigeria
+        "opay_ng" to DepositAccountDetails("GOAT Digital Nigeria Ltd", "8012884422", "OPay Business Account"),
+        // US / UK / EU / UAE / SA / IN / CA
+        "zelle_us" to DepositAccountDetails("GOAT Digital Platform LLC", "zelle@goatplatform.app", "Zelle Instant US Transfer"),
+        "cashapp_us" to DepositAccountDetails("GOAT Digital Platform LLC", "\$GOATDeposits", "Cash App Cashtag"),
+        "upi_in" to DepositAccountDetails("GOAT Digital India", "goatdeposits@upi", "UPI Instant Transfer"),
+        "interac_ca" to DepositAccountDetails("GOAT Digital Canada", "interac@goatplatform.app", "Interac e-Transfer Auto-Deposit"),
+        "stcpay_sa" to DepositAccountDetails("GOAT Digital MENA", "+966508844221", "STC Pay Merchant"),
+        "eand_ae" to DepositAccountDetails("GOAT Digital MENA", "+971508844221", "e& money UAE Merchant"),
+    )
 }
+
+data class DepositAccountDetails(
+    val accountHolderName: String,
+    val accountNumber: String,
+    val branchOrNetwork: String,
+)
+

@@ -709,22 +709,28 @@ private fun FortuneBetWheelCard(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceEvenly,
             ) {
-                listOf("0x" to extended.crimson, "0.5x" to Color(0xFF8E6BFF), "1.5x" to Color(0xFF4C8BF5), "2x" to extended.emerald, "3x" to extended.gold, "5x" to Color(0xFF00E699))
-                    .forEach { (txt, tint) ->
-                        Surface(
-                            shape = RoundedCornerShape(50),
-                            color = tint.copy(alpha = 0.16f),
-                            border = BorderStroke(1.dp, tint.copy(alpha = 0.55f)),
-                        ) {
-                            Text(
-                                text = txt,
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.Bold,
-                                color = tint,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-                            )
-                        }
+                listOf(
+                    "0x" to extended.crimsonText,
+                    "0.5x" to Color(0xFF7B52E8),
+                    "1.5x" to Color(0xFF2B6FE0),
+                    "2x" to extended.emeraldText,
+                    "3x" to extended.goldText,
+                    "5x" to extended.emeraldText,
+                ).forEach { (txt, tint) ->
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = tint.copy(alpha = 0.14f),
+                        border = BorderStroke(1.dp, tint.copy(alpha = 0.55f)),
+                    ) {
+                        Text(
+                            text = txt,
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = tint,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                        )
                     }
+                }
             }
 
             Spacer(modifier = Modifier.height(14.dp))

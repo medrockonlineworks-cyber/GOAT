@@ -209,7 +209,7 @@ fun LeaderboardScreen(
                                 text = "#${userEntry.rank}",
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.ExtraBold,
-                                color = extended.gold,
+                                color = extended.goldText,
                             )
                         }
                         Spacer(modifier = Modifier.width(12.dp))
@@ -232,7 +232,8 @@ fun LeaderboardScreen(
                             Text(
                                 text = hintText,
                                 style = MaterialTheme.typography.bodySmall,
-                                color = extended.emerald,
+                                fontWeight = FontWeight.Medium,
+                                color = extended.emeraldText,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
@@ -243,7 +244,7 @@ fun LeaderboardScreen(
                                 text = "${formatWholeNumber(userEntry.coins.toLong())} ${strings.coinsUnit}",
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.Bold,
-                                color = extended.gold,
+                                color = extended.goldText,
                             )
                             Text(
                                 text = country.formatAmount(userEntry.coins * country.currencyPerCoin),
@@ -489,7 +490,7 @@ private fun LeaderboardRowCard(
                 text = "#${entry.rank}",
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.ExtraBold,
-                color = if (entry.isCurrentUser) extended.gold else MaterialTheme.colorScheme.onSurfaceVariant,
+                color = if (entry.isCurrentUser) extended.goldText else MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.width(34.dp),
             )
             UserAvatarCircle(

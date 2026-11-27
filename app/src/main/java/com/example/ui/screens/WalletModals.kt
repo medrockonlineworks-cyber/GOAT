@@ -18,8 +18,13 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AccountBalance
+import androidx.compose.material.icons.rounded.Cancel
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.CurrencyExchange
+import androidx.compose.material.icons.rounded.HourglassTop
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.MyLocation
 import androidx.compose.material.icons.rounded.Public
@@ -39,6 +44,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -47,8 +53,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.example.data.SavedPayoutAccountEntity
@@ -58,6 +68,7 @@ import com.example.domain.PaymentCatalog
 import com.example.domain.PaymentProvider
 import com.example.domain.PayoutInputType
 import com.example.domain.SupportedCountry
+import kotlinx.coroutines.delay
 import com.example.localization.AppLanguage
 import com.example.localization.LocalStrings
 import com.example.ui.components.ProviderMonogramBadge
@@ -99,19 +110,36 @@ fun RechargeModalSheet(
     country: SupportedCountry,
     language: AppLanguage,
     onDismiss: () -> Unit,
-    onConfirm: (localAmount: Double, senderRef: String, onError: (String) -> Unit) -> Unit,
+    onConfirm: (
+        localAmount: Double,
+        transactionRef: String,
+        senderName: String,
+        onError: (String) -> Unit,
+    ) -> Unit,
 ) {
     val strings = LocalStrings.current
     val extended = LocalBirrTapColors.current
+    val clipboardManager = LocalClipboardManager.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
+    val depositAccount = remember(provider.id) { PaymentCatalog.depositAccountFor(provider) }
     val defaultPreset = country.rechargePresetsLocal.getOrElse(1) { country.minCashTransactionLocal }
     val minLocal = country.minCashTransactionLocal
+
     var amountInput by remember(country.isoCode) {
         mutableStateOf(formatNumericInput(defaultPreset, country.decimalPlaces))
     }
-    var senderRef by remember { mutableStateOf("") }
+    var transactionRef by remember { mutableStateOf("") }
+    var senderName by remember { mutableStateOf("") }
+    var copiedAccount by remember { mutableStateOf(false) }
     var errorMsg by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(copiedAccount) {
+        if (copiedAccount) {
+            delay(2_200L)
+            copiedAccount = false
+        }
+    }
 
     val parsedAmount = amountInput.toDoubleOrNull() ?: 0.0
     val allowDecimals = country.decimalPlaces > 0
@@ -129,6 +157,7 @@ fun RechargeModalSheet(
                 .padding(horizontal = 20.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            // Provider Header
             Row(verticalAlignment = Alignment.CenterVertically) {
                 ProviderMonogramBadge(
                     shortCode = provider.shortCode,
@@ -141,6 +170,7 @@ fun RechargeModalSheet(
                         text = strings.rechargeVia(provider.localizedName(language)),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface,
                     )
                     Text(
                         text = "${provider.processingLabel(strings)}  •  ${strings.minLocalTag(country.formatAmount(minLocal))}",
@@ -149,6 +179,148 @@ fun RechargeModalSheet(
                     )
                 }
             }
+
+            // STEP 1: GOAT Receiving Deposit Bank / Wallet Account Card
+            Surface(
+                shape = RoundedCornerShape(18.dp),
+                color = extended.gold.copy(alpha = 0.12f),
+                border = BorderStroke(1.5.dp, extended.gold.copy(alpha = 0.55f)),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("recharge_deposit_account_card"),
+            ) {
+                Column(
+                    modifier = Modifier.padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = Icons.Rounded.AccountBalance,
+                            contentDescription = null,
+                            tint = extended.goldText,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = strings.rechargeStep1Title,
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = extended.goldText,
+                        )
+                    }
+                    Text(
+                        text = strings.rechargeStep1Sub,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    HorizontalDivider(color = extended.gold.copy(alpha = 0.30f))
+
+                    // Account Holder
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Text(
+                            text = strings.depositAccountHolderLabel,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = depositAccount.accountHolderName,
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                    }
+
+                    // Account Number / ID + One-Tap Copy Button
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = MaterialTheme.colorScheme.surface,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(start = 12.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = strings.depositAccountNumberLabel,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                                Text(
+                                    text = depositAccount.accountNumber,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontFamily = FontFamily.Monospace,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.testTag("deposit_account_number_text"),
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Button(
+                                onClick = {
+                                    clipboardManager.setText(AnnotatedString(depositAccount.accountNumber))
+                                    copiedAccount = true
+                                },
+                                shape = RoundedCornerShape(10.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = if (copiedAccount) extended.emerald else extended.gold,
+                                    contentColor = if (copiedAccount) Color(0xFF002114) else extended.onGold,
+                                ),
+                                modifier = Modifier
+                                    .defaultMinSize(minHeight = 48.dp)
+                                    .testTag("copy_deposit_account_button"),
+                            ) {
+                                Icon(
+                                    imageVector = if (copiedAccount) Icons.Rounded.Check else Icons.Rounded.ContentCopy,
+                                    contentDescription = strings.copyAccountCta,
+                                    modifier = Modifier.size(16.dp),
+                                )
+                                Spacer(modifier = Modifier.width(5.dp))
+                                Text(
+                                    text = if (copiedAccount) strings.copiedAccountToast else strings.copyAccountCta,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                            }
+                        }
+                    }
+
+                    // Branch / Network
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Text(
+                            text = strings.depositBranchLabel,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = depositAccount.branchOrNetwork,
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                    }
+                }
+            }
+
+            // STEP 2: Enter Amount & Mandatory Bank Reference / Transaction ID
+            Text(
+                text = strings.rechargeStep2Title,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.ExtraBold,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
 
             OutlinedTextField(
                 value = amountInput,
@@ -196,40 +368,71 @@ fun RechargeModalSheet(
             }
 
             OutlinedTextField(
-                value = senderRef,
-                onValueChange = { senderRef = it },
-                label = { Text(strings.senderReferenceLabel) },
-                placeholder = { Text(strings.senderReferencePlaceholder) },
+                value = transactionRef,
+                onValueChange = {
+                    transactionRef = it.take(42)
+                    errorMsg = null
+                },
+                label = { Text(strings.transactionRefLabel) },
+                placeholder = { Text(strings.transactionRefPlaceholder) },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(
+                    capitalization = KeyboardCapitalization.Characters,
+                    keyboardType = KeyboardType.Ascii,
+                ),
+                shape = RoundedCornerShape(14.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("recharge_tx_ref_input"),
+            )
+
+            OutlinedTextField(
+                value = senderName,
+                onValueChange = { senderName = it.take(40) },
+                label = { Text(strings.senderNameOptionalLabel) },
+                placeholder = { Text(strings.senderNameOptionalPlaceholder) },
                 singleLine = true,
                 shape = RoundedCornerShape(14.dp),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .testTag("recharge_sender_input"),
+                    .testTag("recharge_sender_name_input"),
             )
 
+            // Pending Approval Summary Box
             Surface(
                 shape = RoundedCornerShape(16.dp),
-                color = extended.emeraldContainer,
-                border = BorderStroke(1.dp, extended.emerald.copy(alpha = 0.45f)),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                border = BorderStroke(1.dp, extended.gold.copy(alpha = 0.50f)),
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                Row(
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 14.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = strings.statusPendingApproval,
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = extended.goldText,
+                        )
+                        Text(
+                            text = "+${country.formatAmount(parsedAmount)}",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = extended.emeraldText,
+                        )
+                    }
                     Text(
-                        text = strings.availableCashLabel(country.currencyCode),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onSecondaryContainer,
-                    )
-                    Text(
-                        text = "+${country.formatAmount(parsedAmount)}",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = extended.emerald,
+                        text = strings.pendingApprovalPreviewNote,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }
@@ -253,10 +456,26 @@ fun RechargeModalSheet(
                 }
                 Button(
                     onClick = {
-                        if (parsedAmount < minLocal - 0.001) {
-                            errorMsg = strings.invalidRechargeAmountError(country.formatAmount(minLocal))
-                        } else {
-                            onConfirm(parsedAmount, senderRef.trim()) { err -> errorMsg = err }
+                        when {
+                            parsedAmount < minLocal - 0.001 -> {
+                                errorMsg = strings.invalidRechargeAmountError(country.formatAmount(minLocal))
+                            }
+                            !PaymentCatalog.validateTransactionReference(transactionRef) -> {
+                                errorMsg = strings.invalidTransactionRefError
+                            }
+                            else -> {
+                                onConfirm(
+                                    parsedAmount,
+                                    transactionRef.trim(),
+                                    senderName.trim(),
+                                ) { errCode ->
+                                    errorMsg = when (errCode) {
+                                        "INVALID_TX_REF" -> strings.invalidTransactionRefError
+                                        "DUPLICATE_TX_REF" -> strings.duplicateTransactionRefError
+                                        else -> errCode
+                                    }
+                                }
+                            }
                         }
                     },
                     shape = RoundedCornerShape(14.dp),
@@ -265,7 +484,7 @@ fun RechargeModalSheet(
                         contentColor = Color(0xFF002114),
                     ),
                     modifier = Modifier
-                        .weight(1.4f)
+                        .weight(1.5f)
                         .defaultMinSize(minHeight = 50.dp)
                         .testTag("confirm_recharge_button"),
                 ) {
@@ -803,11 +1022,30 @@ fun WalletReceiptDialog(
     val extended = LocalBirrTapColors.current
     val provider = PaymentCatalog.findById(receipt.providerId)
 
+    val isPendingRecharge = receipt.type == "RECHARGE" && receipt.status == "PENDING_APPROVAL"
+    val isRejectedRecharge = receipt.type == "RECHARGE" && receipt.status == "REJECTED"
+
+    val dialogTitle = when {
+        isPendingRecharge -> strings.rechargeSubmittedTitle
+        else -> strings.transactionSuccessTitle
+    }
     val subtitle = when (receipt.type) {
-        "RECHARGE" -> strings.rechargeSuccessSub
+        "RECHARGE" -> when (receipt.status) {
+            "PENDING_APPROVAL" -> strings.rechargePendingSub
+            "REJECTED" -> strings.depositRejectedToast
+            else -> strings.rechargeSuccessSub
+        }
         "EXCHANGE_SELL", "EXCHANGE_BUY" -> strings.exchangeSuccessSub
         "LEVEL_PURCHASE" -> strings.levelPurchasedSub
         else -> strings.withdrawalSubmittedSub
+    }
+    val statusText = when (receipt.status) {
+        "PENDING_APPROVAL" -> strings.statusPendingApproval
+        "APPROVED" -> strings.statusApproved
+        "REJECTED" -> strings.statusRejected
+        "COMPLETED" -> strings.statusCompleted
+        "PROCESSING" -> strings.statusProcessing
+        else -> strings.statusPending
     }
 
     val amountSummary = buildString {
@@ -826,15 +1064,23 @@ fun WalletReceiptDialog(
         onDismissRequest = onDismiss,
         icon = {
             Icon(
-                imageVector = Icons.Rounded.CheckCircle,
+                imageVector = when {
+                    isPendingRecharge -> Icons.Rounded.HourglassTop
+                    isRejectedRecharge -> Icons.Rounded.Cancel
+                    else -> Icons.Rounded.CheckCircle
+                },
                 contentDescription = null,
-                tint = extended.emerald,
+                tint = when {
+                    isPendingRecharge -> extended.goldText
+                    isRejectedRecharge -> extended.crimsonText
+                    else -> extended.emeraldText
+                },
                 modifier = Modifier.size(44.dp),
             )
         },
         title = {
             Text(
-                text = strings.transactionSuccessTitle,
+                text = dialogTitle,
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold,
             )
@@ -849,16 +1095,12 @@ fun WalletReceiptDialog(
                 HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
                 ReceiptLine(strings.referenceNumberLabel, receipt.referenceCode)
                 ReceiptLine(strings.methodLabel, provider?.localizedName(language) ?: receipt.title)
-                ReceiptLine(strings.recipientLabel, receipt.accountIdentifier)
-                ReceiptLine(strings.amountLabel, amountSummary)
                 ReceiptLine(
-                    strings.statusLabel,
-                    when (receipt.status) {
-                        "COMPLETED" -> strings.statusCompleted
-                        "PROCESSING" -> strings.statusProcessing
-                        else -> strings.statusPending
-                    },
+                    label = if (receipt.type == "RECHARGE") strings.bankTxIdLabel else strings.recipientLabel,
+                    value = receipt.accountIdentifier,
                 )
+                ReceiptLine(strings.amountLabel, amountSummary)
+                ReceiptLine(strings.statusLabel, statusText)
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
                     text = strings.localModeNotice,
@@ -872,7 +1114,7 @@ fun WalletReceiptDialog(
                 onClick = onDismiss,
                 colors = ButtonDefaults.buttonColors(
                     containerColor = extended.gold,
-                    contentColor = Color(0xFF1A1200),
+                    contentColor = extended.onGold,
                 ),
                 modifier = Modifier.testTag("receipt_done_button"),
             ) {
