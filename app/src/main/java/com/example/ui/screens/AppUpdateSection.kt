@@ -3,7 +3,6 @@ package com.example.ui.screens
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
@@ -16,11 +15,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.CloudDownload
-import androidx.compose.material.icons.rounded.ErrorOutline
+import androidx.compose.material.icons.rounded.CloudOff
 import androidx.compose.material.icons.rounded.NewReleases
-import androidx.compose.material.icons.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material.icons.rounded.Save
 import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -32,17 +29,11 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -56,14 +47,11 @@ import com.example.localization.LocalStrings
 import com.example.ui.theme.LocalBirrTapColors
 import com.example.update.AppUpdateChecker
 import com.example.update.AppUpdateStatus
-import com.example.update.UpdateErrorCode
 
 @Composable
 fun AppUpdateSettingsCard(
-    savedRepoSlug: String,
     autoCheckUpdates: Boolean,
     updateStatus: AppUpdateStatus,
-    onSaveRepoSlug: (String) -> Boolean,
     onToggleAutoCheckUpdates: (Boolean) -> Unit,
     onCheckForUpdates: () -> Unit,
     modifier: Modifier = Modifier,
@@ -71,19 +59,7 @@ fun AppUpdateSettingsCard(
     val strings = LocalStrings.current
     val extended = LocalBirrTapColors.current
     val context = LocalContext.current
-
-    var repoInput by remember(savedRepoSlug) { mutableStateOf(savedRepoSlug) }
-    var repoError by remember { mutableStateOf<String?>(null) }
-    var repoJustSaved by remember { mutableStateOf(false) }
-
-    LaunchedEffect(savedRepoSlug) {
-        repoInput = savedRepoSlug
-    }
-
     val isUpdateReady = updateStatus is AppUpdateStatus.UpdateAvailable
-    val releasesPageUrl = remember(savedRepoSlug) {
-        AppUpdateChecker.buildReleasesPageUrl(savedRepoSlug)
-    }
 
     Card(
         shape = RoundedCornerShape(22.dp),
@@ -100,7 +76,7 @@ fun AppUpdateSettingsCard(
             modifier = Modifier.padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            // Header row with installed version & update badge
+            // Version header & ready badge
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -128,7 +104,7 @@ fun AppUpdateSettingsCard(
                             color = MaterialTheme.colorScheme.onSurface,
                         )
                         Text(
-                            text = strings.updateBrowserNote,
+                            text = strings.updateKeepDataNote,
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -141,7 +117,7 @@ fun AppUpdateSettingsCard(
                         color = extended.gold,
                     ) {
                         Text(
-                            text = strings.updateAvailableBadge(updateStatus.latestVersion),
+                            text = strings.updateReadyBadge(updateStatus.latestVersion),
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.ExtraBold,
                             color = Color(0xFF1A1200),
@@ -149,72 +125,6 @@ fun AppUpdateSettingsCard(
                         )
                     }
                 }
-            }
-
-            // GitHub repo slug configuration row
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.Top,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                OutlinedTextField(
-                    value = repoInput,
-                    onValueChange = {
-                        repoInput = it
-                        repoError = null
-                        repoJustSaved = false
-                    },
-                    label = { Text(strings.githubRepoLabel) },
-                    placeholder = { Text(strings.githubRepoPlaceholder) },
-                    singleLine = true,
-                    isError = repoError != null,
-                    shape = RoundedCornerShape(14.dp),
-                    modifier = Modifier
-                        .weight(1f)
-                        .testTag("update_repo_input"),
-                )
-                Button(
-                    onClick = {
-                        val valid = onSaveRepoSlug(repoInput)
-                        if (valid) {
-                            repoError = null
-                            repoJustSaved = repoInput.isNotBlank()
-                        } else {
-                            repoError = strings.githubRepoInvalidError
-                            repoJustSaved = false
-                        }
-                    },
-                    shape = RoundedCornerShape(14.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = extended.gold,
-                        contentColor = Color(0xFF1A1200),
-                    ),
-                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 14.dp),
-                    modifier = Modifier
-                        .padding(top = 6.dp)
-                        .defaultMinSize(minHeight = 52.dp)
-                        .testTag("save_update_repo_button"),
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Save,
-                        contentDescription = strings.saveCta,
-                        modifier = Modifier.size(18.dp),
-                    )
-                }
-            }
-
-            if (repoError != null) {
-                Text(
-                    text = repoError.orEmpty(),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.error,
-                )
-            } else if (repoJustSaved && updateStatus is AppUpdateStatus.Checking) {
-                Text(
-                    text = strings.githubRepoSavedNote,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = extended.emerald,
-                )
             }
 
             // Auto-check toggle
@@ -254,25 +164,9 @@ fun AppUpdateSettingsCard(
 
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
-            // Live status feedback banner
+            // Clean Update Status Banner (Ready to Install vs Not Available)
             when (updateStatus) {
-                AppUpdateStatus.Idle -> {
-                    if (savedRepoSlug.isBlank()) {
-                        Text(
-                            text = strings.updateNoRepoHint,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-
-                AppUpdateStatus.NoRepoConfigured -> {
-                    Text(
-                        text = strings.updateNoRepoHint,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
+                AppUpdateStatus.Idle -> Unit
 
                 AppUpdateStatus.Checking -> {
                     Row(
@@ -292,7 +186,7 @@ fun AppUpdateSettingsCard(
                     }
                 }
 
-                is AppUpdateStatus.UpToDate -> {
+                is AppUpdateStatus.NotAvailable -> {
                     Surface(
                         shape = RoundedCornerShape(14.dp),
                         color = extended.emeraldContainer,
@@ -310,7 +204,7 @@ fun AppUpdateSettingsCard(
                                 modifier = Modifier.size(20.dp),
                             )
                             Text(
-                                text = strings.updateUpToDateBanner(updateStatus.currentVersion),
+                                text = strings.updateNotAvailableBanner(updateStatus.currentVersion),
                                 style = MaterialTheme.typography.bodySmall,
                                 fontWeight = FontWeight.SemiBold,
                                 color = MaterialTheme.colorScheme.onSecondaryContainer,
@@ -376,16 +270,10 @@ fun AppUpdateSettingsCard(
                     }
                 }
 
-                is AppUpdateStatus.Error -> {
-                    val msg = when (updateStatus.code) {
-                        UpdateErrorCode.INVALID_REPO -> strings.githubRepoInvalidError
-                        UpdateErrorCode.NO_RELEASE_FOUND -> strings.updateNoReleaseError
-                        UpdateErrorCode.RATE_LIMITED -> strings.updateRateLimitedError
-                        UpdateErrorCode.NETWORK_ERROR -> strings.updateNetworkError
-                    }
+                AppUpdateStatus.NetworkUnavailable -> {
                     Surface(
                         shape = RoundedCornerShape(14.dp),
-                        color = MaterialTheme.colorScheme.errorContainer,
+                        color = MaterialTheme.colorScheme.surfaceVariant,
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Row(
@@ -394,81 +282,47 @@ fun AppUpdateSettingsCard(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             Icon(
-                                imageVector = Icons.Rounded.ErrorOutline,
+                                imageVector = Icons.Rounded.CloudOff,
                                 contentDescription = null,
-                                tint = MaterialTheme.colorScheme.error,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.size(20.dp),
                             )
                             Text(
-                                text = msg,
+                                text = strings.updateNetworkError,
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onErrorContainer,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
                     }
                 }
             }
 
-            // Action Buttons: Check for Updates + Open GitHub Releases
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            // Single clean Check for Updates button
+            OutlinedButton(
+                onClick = onCheckForUpdates,
+                enabled = updateStatus !is AppUpdateStatus.Checking,
+                shape = RoundedCornerShape(14.dp),
+                border = BorderStroke(1.dp, extended.gold),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .defaultMinSize(minHeight = 48.dp)
+                    .testTag("check_updates_button"),
             ) {
-                OutlinedButton(
-                    onClick = {
-                        if (repoInput.trim() != savedRepoSlug && repoInput.isNotBlank()) {
-                            val ok = onSaveRepoSlug(repoInput)
-                            if (!ok) {
-                                repoError = strings.githubRepoInvalidError
-                            }
-                        } else {
-                            onCheckForUpdates()
-                        }
-                    },
-                    enabled = updateStatus !is AppUpdateStatus.Checking,
-                    shape = RoundedCornerShape(14.dp),
-                    border = BorderStroke(1.dp, extended.gold),
-                    modifier = Modifier
-                        .weight(1f)
-                        .defaultMinSize(minHeight = 48.dp)
-                        .testTag("check_updates_button"),
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Refresh,
-                        contentDescription = null,
-                        tint = extended.gold,
-                        modifier = Modifier.size(18.dp),
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(
-                        text = strings.checkUpdatesCta,
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.Bold,
-                        color = extended.gold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-
-                if (releasesPageUrl != null) {
-                    OutlinedButton(
-                        onClick = {
-                            AppUpdateChecker.openSafeUpdateUrl(context, releasesPageUrl)
-                        },
-                        shape = RoundedCornerShape(14.dp),
-                        border = BorderStroke(1.dp, extended.emerald),
-                        modifier = Modifier
-                            .defaultMinSize(minHeight = 48.dp)
-                            .testTag("open_releases_button"),
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.OpenInNew,
-                            contentDescription = strings.openReleasesCta,
-                            tint = extended.emerald,
-                            modifier = Modifier.size(18.dp),
-                        )
-                    }
-                }
+                Icon(
+                    imageVector = Icons.Rounded.Refresh,
+                    contentDescription = null,
+                    tint = extended.gold,
+                    modifier = Modifier.size(18.dp),
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                    text = strings.checkUpdatesCta,
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = extended.gold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
         }
     }
@@ -526,7 +380,7 @@ fun AppUpdatePromptDialog(
                 )
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
-                    text = strings.updateBrowserNote,
+                    text = strings.updateKeepDataNote,
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

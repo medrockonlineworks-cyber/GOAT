@@ -165,18 +165,16 @@ fun BirrTapApp(
         }
     }
 
-    // Automatically check GitHub Releases for a newer GOAT APK on launch when configured
+    // Automatically check for a newer GOAT update on launch when enabled
     var hasAutoCheckedUpdates by remember { mutableStateOf(false) }
     LaunchedEffect(
         uiState.isLoaded,
         uiState.preferences.autoCheckUpdates,
-        uiState.preferences.updateRepoSlug,
     ) {
         if (
             uiState.isLoaded &&
             !hasAutoCheckedUpdates &&
-            uiState.preferences.autoCheckUpdates &&
-            uiState.preferences.updateRepoSlug.isNotBlank()
+            uiState.preferences.autoCheckUpdates
         ) {
             hasAutoCheckedUpdates = true
             viewModel.checkForAppUpdate(isAutoCheck = true)
@@ -521,7 +519,6 @@ private fun BirrTapNavHost(
                     }
                     viewModel.sendTestDailyReminder()
                 },
-                onSaveUpdateRepoSlug = viewModel::saveUpdateRepoSlug,
                 onToggleAutoCheckUpdates = viewModel::setAutoCheckUpdates,
                 onCheckForUpdates = { viewModel.checkForAppUpdate(isAutoCheck = false) },
                 onUpdateProfile = viewModel::updateProfile,

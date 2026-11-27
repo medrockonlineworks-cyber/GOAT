@@ -301,10 +301,6 @@ class BirrTapRepository(
         GoatWorkScheduler.triggerTestDailyReminder(appContext)
     }
 
-    suspend fun setUpdateRepoSlug(slug: String) {
-        preferencesRepository.setUpdateRepoSlug(slug)
-    }
-
     suspend fun setAutoCheckUpdates(enabled: Boolean) {
         preferencesRepository.setAutoCheckUpdates(enabled)
     }

@@ -221,24 +221,6 @@ class BirrTapViewModel(
         repository.sendTestDailyReminder()
     }
 
-    fun saveUpdateRepoSlug(rawInput: String): Boolean {
-        val trimmed = rawInput.trim()
-        if (trimmed.isEmpty()) {
-            viewModelScope.launch {
-                repository.setUpdateRepoSlug("")
-                updateStatusFlow.value = AppUpdateStatus.NoRepoConfigured
-                showStartupUpdateDialogFlow.value = false
-            }
-            return true
-        }
-        val normalized = AppUpdateChecker.normalizeGitHubRepoSlug(trimmed) ?: return false
-        viewModelScope.launch {
-            repository.setUpdateRepoSlug(normalized)
-            checkForAppUpdateInternal(repoSlug = normalized, isAutoCheck = false)
-        }
-        return true
-    }
-
     fun setAutoCheckUpdates(enabled: Boolean) {
         viewModelScope.launch {
             repository.setAutoCheckUpdates(enabled)
@@ -246,30 +228,18 @@ class BirrTapViewModel(
     }
 
     fun checkForAppUpdate(isAutoCheck: Boolean = false) {
-        val slug = uiState.value.preferences.updateRepoSlug
-        if (slug.isBlank()) {
-            if (!isAutoCheck) {
-                updateStatusFlow.value = AppUpdateStatus.NoRepoConfigured
-            }
-            return
-        }
-        viewModelScope.launch {
-            checkForAppUpdateInternal(repoSlug = slug, isAutoCheck = isAutoCheck)
-        }
-    }
-
-    private suspend fun checkForAppUpdateInternal(repoSlug: String, isAutoCheck: Boolean) {
         if (updateStatusFlow.value is AppUpdateStatus.Checking) return
-        updateStatusFlow.value = AppUpdateStatus.Checking
-        val result = AppUpdateChecker.checkLatestRelease(
-            rawRepoSlug = repoSlug,
-            currentVersion = BuildConfig.VERSION_NAME,
-        )
-        updateStatusFlow.value = result
-        if (result is AppUpdateStatus.UpdateAvailable) {
-            val dismissed = uiState.value.preferences.dismissedUpdateVersion
-            if (!isAutoCheck || dismissed != result.latestVersion) {
-                showStartupUpdateDialogFlow.value = true
+        viewModelScope.launch {
+            updateStatusFlow.value = AppUpdateStatus.Checking
+            val result = AppUpdateChecker.checkLatestRelease(
+                currentVersion = BuildConfig.VERSION_NAME,
+            )
+            updateStatusFlow.value = result
+            if (result is AppUpdateStatus.UpdateAvailable) {
+                val dismissed = uiState.value.preferences.dismissedUpdateVersion
+                if (!isAutoCheck || dismissed != result.latestVersion) {
+                    showStartupUpdateDialogFlow.value = true
+                }
             }
         }
     }

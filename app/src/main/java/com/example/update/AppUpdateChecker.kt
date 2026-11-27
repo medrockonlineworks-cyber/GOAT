@@ -15,11 +15,8 @@ import java.net.URL
 sealed interface AppUpdateStatus {
     data object Idle : AppUpdateStatus
     data object Checking : AppUpdateStatus
-    data object NoRepoConfigured : AppUpdateStatus
-    data class UpToDate(
+    data class NotAvailable(
         val currentVersion: String,
-        val latestVersion: String,
-        val releasePageUrl: String,
     ) : AppUpdateStatus
 
     data class UpdateAvailable(
@@ -28,76 +25,34 @@ sealed interface AppUpdateStatus {
         val releaseName: String,
         val releaseNotes: String,
         val downloadUrl: String,
-        val releasePageUrl: String,
-        val isDirectApkAsset: Boolean,
     ) : AppUpdateStatus
 
-    data class Error(
-        val code: UpdateErrorCode,
-        val detail: String = "",
-    ) : AppUpdateStatus
-}
-
-enum class UpdateErrorCode {
-    INVALID_REPO,
-    NO_RELEASE_FOUND,
-    NETWORK_ERROR,
-    RATE_LIMITED,
+    data object NetworkUnavailable : AppUpdateStatus
 }
 
 object AppUpdateChecker {
-    private val REPO_SLUG_REGEX = Regex("^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
-    private val ALLOWED_GITHUB_HOSTS = setOf(
+    // Internal release feed identifier (never exposed in end-user UI)
+    private const val INTERNAL_RELEASE_FEED = "medrockonlineworks-cyber/GOAT"
+    private val ALLOWED_DOWNLOAD_HOSTS = setOf(
         "github.com",
         "objects.githubusercontent.com",
         "release-assets.githubusercontent.com",
     )
     private const val MAX_RESPONSE_CHARS = 262_144
 
-    /**
-     * Accepts either "owner/repo" or "https://github.com/owner/repo" and returns a clean
-     * validated "owner/repo" slug, or null if invalid.
-     */
-    fun normalizeGitHubRepoSlug(rawInput: String): String? {
-        val trimmed = rawInput.trim().removeSuffix(".git").trimEnd('/')
-        if (trimmed.isEmpty()) return null
-
-        val candidate = if (trimmed.startsWith("https://github.com/", ignoreCase = true) ||
-            trimmed.startsWith("http://github.com/", ignoreCase = true)
-        ) {
-            val uri = Uri.parse(trimmed)
-            if (!uri.host.equals("github.com", ignoreCase = true)) return null
-            val segments = uri.pathSegments
-            if (segments.size < 2) return null
-            "${segments[0]}/${segments[1]}"
-        } else {
-            trimmed
-        }
-
-        if (candidate.contains("..") || !REPO_SLUG_REGEX.matches(candidate)) {
-            return null
-        }
-        return candidate
-    }
-
-    fun buildReleasesPageUrl(repoSlug: String): String? {
-        val normalized = normalizeGitHubRepoSlug(repoSlug) ?: return null
-        return "https://github.com/$normalized/releases"
-    }
-
-    fun isSafeGitHubHttpsUrl(rawUrl: String): Boolean {
+    fun isSafeUpdateUrl(rawUrl: String): Boolean {
         val uri = runCatching { Uri.parse(rawUrl.trim()) }.getOrNull() ?: return false
         if (!uri.scheme.equals("https", ignoreCase = true)) return false
         val host = uri.host?.lowercase() ?: return false
-        return host in ALLOWED_GITHUB_HOSTS
+        return host in ALLOWED_DOWNLOAD_HOSTS
     }
 
     /**
-     * Opens a verified GitHub HTTPS release or APK download URL in the system browser
+     * Opens the verified HTTPS update APK download URL in the system browser
      * using Intent.ACTION_VIEW (no REQUEST_INSTALL_PACKAGES or dynamic code execution).
      */
     fun openSafeUpdateUrl(context: Context, rawUrl: String): Boolean {
-        if (!isSafeGitHubHttpsUrl(rawUrl)) return false
+        if (!isSafeUpdateUrl(rawUrl)) return false
         val intent = Intent(Intent.ACTION_VIEW, Uri.parse(rawUrl)).apply {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
@@ -135,52 +90,37 @@ object AppUpdateChecker {
     }
 
     suspend fun checkLatestRelease(
-        rawRepoSlug: String,
         currentVersion: String,
     ): AppUpdateStatus = withContext(Dispatchers.IO) {
-        val slug = normalizeGitHubRepoSlug(rawRepoSlug)
-            ?: return@withContext AppUpdateStatus.Error(UpdateErrorCode.INVALID_REPO)
-
-        val apiUrl = URL("https://api.github.com/repos/$slug/releases/latest")
+        val apiUrl = URL("https://api.github.com/repos/$INTERNAL_RELEASE_FEED/releases/latest")
         var connection: HttpURLConnection? = null
         try {
             connection = (apiUrl.openConnection() as HttpURLConnection).apply {
                 requestMethod = "GET"
                 connectTimeout = 8_000
                 readTimeout = 8_000
-                instanceFollowRedirects = false
+                instanceFollowRedirects = true
                 setRequestProperty("Accept", "application/vnd.github+json")
-                setRequestProperty("User-Agent", "GOAT-Android-App/$currentVersion")
+                setRequestProperty("User-Agent", "GOAT-Android/$currentVersion")
             }
 
-            val statusCode = connection.responseCode
-            when (statusCode) {
+            when (connection.responseCode) {
                 HttpURLConnection.HTTP_OK -> {
                     val body = readBoundedResponse(connection)
                     parseReleaseJson(
                         jsonBody = body,
-                        slug = slug,
                         currentVersion = currentVersion,
                     )
                 }
                 HttpURLConnection.HTTP_NOT_FOUND -> {
-                    AppUpdateStatus.Error(UpdateErrorCode.NO_RELEASE_FOUND)
-                }
-                HttpURLConnection.HTTP_FORBIDDEN, 429 -> {
-                    AppUpdateStatus.Error(UpdateErrorCode.RATE_LIMITED)
+                    AppUpdateStatus.NotAvailable(currentVersion = currentVersion)
                 }
                 else -> {
-                    AppUpdateStatus.Error(
-                        code = UpdateErrorCode.NETWORK_ERROR,
-                        detail = "HTTP $statusCode",
-                    )
+                    AppUpdateStatus.NetworkUnavailable
                 }
             }
-        } catch (e: Exception) {
-            AppUpdateStatus.Error(
-                code = UpdateErrorCode.NETWORK_ERROR,
-                detail = e.message.orEmpty().take(80),
-            )
+        } catch (_: Exception) {
+            AppUpdateStatus.NetworkUnavailable
         } finally {
             connection?.disconnect()
         }
@@ -203,18 +143,13 @@ object AppUpdateChecker {
 
     private fun parseReleaseJson(
         jsonBody: String,
-        slug: String,
         currentVersion: String,
     ): AppUpdateStatus {
         val json = JSONObject(jsonBody)
         val tagName = json.optString("tag_name", "").trim()
         val latestClean = tagName.removePrefix("v").removePrefix("V").ifEmpty { currentVersion }
-        val releaseName = json.optString("name", "").trim().ifEmpty { "GOAT $tagName" }.take(80)
+        val releaseName = json.optString("name", "").trim().ifEmpty { "GOAT v$latestClean" }.take(80)
         val releaseNotes = json.optString("body", "").trim().take(360)
-
-        val fallbackReleasePage = "https://github.com/$slug/releases"
-        val rawHtmlUrl = json.optString("html_url", "").trim()
-        val safeReleasePage = if (isSafeGitHubHttpsUrl(rawHtmlUrl)) rawHtmlUrl else fallbackReleasePage
 
         var apkDownloadUrl: String? = null
         val assets = json.optJSONArray("assets")
@@ -223,7 +158,7 @@ object AppUpdateChecker {
                 val asset = assets.optJSONObject(i) ?: continue
                 val assetName = asset.optString("name", "")
                 val assetUrl = asset.optString("browser_download_url", "").trim()
-                if (assetName.endsWith(".apk", ignoreCase = true) && isSafeGitHubHttpsUrl(assetUrl)) {
+                if (assetName.endsWith(".apk", ignoreCase = true) && isSafeUpdateUrl(assetUrl)) {
                     apkDownloadUrl = assetUrl
                     break
                 }
@@ -231,22 +166,17 @@ object AppUpdateChecker {
         }
 
         val isNewer = compareVersions(latestClean, currentVersion) > 0
-        return if (isNewer) {
+        val downloadTarget = apkDownloadUrl
+        return if (isNewer && downloadTarget != null) {
             AppUpdateStatus.UpdateAvailable(
                 currentVersion = currentVersion,
                 latestVersion = latestClean,
                 releaseName = releaseName,
                 releaseNotes = releaseNotes,
-                downloadUrl = apkDownloadUrl ?: safeReleasePage,
-                releasePageUrl = safeReleasePage,
-                isDirectApkAsset = apkDownloadUrl != null,
+                downloadUrl = downloadTarget,
             )
         } else {
-            AppUpdateStatus.UpToDate(
-                currentVersion = currentVersion,
-                latestVersion = latestClean,
-                releasePageUrl = safeReleasePage,
-            )
+            AppUpdateStatus.NotAvailable(currentVersion = currentVersion)
         }
     }
 }
