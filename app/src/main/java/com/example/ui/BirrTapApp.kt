@@ -192,7 +192,14 @@ private fun AuthenticatedBirrTapShell(
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission(),
     ) { granted ->
-        hasNotificationPermission = granted || GoatNotificationHelper.hasNotificationPermission(context)
+        val nowGranted = granted || GoatNotificationHelper.hasNotificationPermission(context)
+        hasNotificationPermission = nowGranted
+        if (nowGranted) {
+            GoatNotificationHelper.showNotificationsEnabledWelcome(
+                context = context,
+                language = uiState.preferences.language,
+            )
+        }
     }
 
     val unknownSourcesPermissionLauncher = rememberLauncherForActivityResult(
@@ -217,7 +224,14 @@ private fun AuthenticatedBirrTapShell(
                 notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
             }
         } else {
-            hasNotificationPermission = GoatNotificationHelper.hasNotificationPermission(context)
+            val enabledNow = GoatNotificationHelper.hasNotificationPermission(context)
+            hasNotificationPermission = enabledNow
+            if (enabledNow) {
+                GoatNotificationHelper.showNotificationsEnabledWelcome(
+                    context = context,
+                    language = uiState.preferences.language,
+                )
+            }
         }
     }
 
@@ -387,9 +401,18 @@ private fun AuthenticatedBirrTapShell(
                                 )
                                 Spacer(modifier = Modifier.width(10.dp))
                                 Text(
-                                    text = strings.appName,
+                                    text = if (uiState.profile.currentLevel >= 1) {
+                                        "GOAT ${uiState.profile.currentLevel}"
+                                    } else {
+                                        strings.appName
+                                    },
                                     style = MaterialTheme.typography.titleLarge,
                                     fontWeight = FontWeight.ExtraBold,
+                                    color = if (uiState.profile.currentLevel >= 1) {
+                                        extended.goldText
+                                    } else {
+                                        MaterialTheme.colorScheme.onBackground
+                                    },
                                 )
                             }
                         }

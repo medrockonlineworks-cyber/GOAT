@@ -26,7 +26,7 @@ object AfanOromoStrings : AppStrings by EnglishStrings {
     override val todayTapsLabel = "Tuqaatii Har'aa"
     override val lifetimeCoinsLabel = "Saantima Waliigalaa"
     override val dailyGoalLabel = "Galma Guyyaa"
-    override val levelBadgeShort: (Int) -> String = { lv -> if (lv == 0) "Jalqabaa" else "Sad.$lv" }
+    override val levelBadgeShort: (Int) -> String = { lv -> if (lv == 0) "Jalqabaa" else "GOAT $lv" }
 
     override val walletTitle = "Boorsaa GOAT"
     override val walletTabRecharge = "Guuti"
@@ -90,7 +90,7 @@ object TigrinyaStrings : AppStrings by EnglishStrings {
     override val todayTapsLabel = "ናይ ሎሚ ጠውቕ"
     override val lifetimeCoinsLabel = "ጠቕላላ ሳንቲም"
     override val dailyGoalLabel = "ዕለታዊ ሸቶ"
-    override val levelBadgeShort: (Int) -> String = { lv -> if (lv == 0) "ጀማሪ" else "ደረጃ $lv" }
+    override val levelBadgeShort: (Int) -> String = { lv -> if (lv == 0) "ጀማሪ" else "GOAT $lv" }
 
     override val walletTitle = "ቦርሳ GOAT"
     override val walletTabRecharge = "ምምላእ"
@@ -154,7 +154,7 @@ object SomaliStrings : AppStrings by EnglishStrings {
     override val todayTapsLabel = "Taabashada Maanta"
     override val lifetimeCoinsLabel = "Wadarta Qadaadiicda"
     override val dailyGoalLabel = "Yoolka Maalinlaha"
-    override val levelBadgeShort: (Int) -> String = { lv -> if (lv == 0) "Bilow" else "Heer $lv" }
+    override val levelBadgeShort: (Int) -> String = { lv -> if (lv == 0) "Bilow" else "GOAT $lv" }
 
     override val walletTitle = "Boorsada GOAT"
     override val walletTabRecharge = "Ku Shub"
@@ -217,7 +217,7 @@ object ArabicStrings : AppStrings by EnglishStrings {
     override val todayTapsLabel = "نقرات اليوم"
     override val lifetimeCoinsLabel = "إجمالي العملات"
     override val dailyGoalLabel = "الهدف اليومي"
-    override val levelBadgeShort: (Int) -> String = { lv -> if (lv == 0) "مبتدئ" else "مستوى $lv" }
+    override val levelBadgeShort: (Int) -> String = { lv -> if (lv == 0) "مبتدئ" else "GOAT $lv" }
 
     override val walletTitle = "محفظة GOAT"
     override val walletTabRecharge = "شحن"
@@ -280,7 +280,7 @@ object FrenchStrings : AppStrings by EnglishStrings {
     override val todayTapsLabel = "Taps d'aujourd'hui"
     override val lifetimeCoinsLabel = "Total des Pièces"
     override val dailyGoalLabel = "Objectif Quotidien"
-    override val levelBadgeShort: (Int) -> String = { lv -> if (lv == 0) "Débutant" else "Niv.$lv" }
+    override val levelBadgeShort: (Int) -> String = { lv -> if (lv == 0) "Débutant" else "GOAT $lv" }
 
     override val walletTitle = "Portefeuille GOAT"
     override val walletTabRecharge = "Recharger"
@@ -343,7 +343,7 @@ object SwahiliStrings : AppStrings by EnglishStrings {
     override val todayTapsLabel = "Gonga za Leo"
     override val lifetimeCoinsLabel = "Jumla ya Sarafu"
     override val dailyGoalLabel = "Lengo la Siku"
-    override val levelBadgeShort: (Int) -> String = { lv -> if (lv == 0) "Mwanzo" else "Ngazi $lv" }
+    override val levelBadgeShort: (Int) -> String = { lv -> if (lv == 0) "Mwanzo" else "GOAT $lv" }
 
     override val walletTitle = "Pochi ya GOAT"
     override val walletTabRecharge = "Weka Pesa"

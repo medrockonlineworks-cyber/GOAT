@@ -26,7 +26,7 @@ object AmharicStrings : AppStrings {
     override val dailyGoalLabel = "የዕለት ግብ"
     override val tapCoinContentDesc = "ሳንቲም ለማግኘት የወርቅ GOAT ሳንቲሙን ይንኩ"
     override val conversionRateNote: (String) -> String = { rate -> "1 GOAT ሳንቲም = $rate" }
-    override val levelBadgeShort: (Int) -> String = { lv -> if (lv == 0) "ጀማሪ" else "ደረጃ $lv" }
+    override val levelBadgeShort: (Int) -> String = { lv -> if (lv == 0) "ጀማሪ" else "GOAT $lv" }
     override val countryRegionSection = "ሀገር እና የአካባቢ ገንዘብ"
     override val countryAutoDetectedTag = "በራስ-ሰር የተለየ"
     override val countrySelectedTag = "የተመረጠ"

@@ -27,28 +27,20 @@ import androidx.compose.material.icons.rounded.AccountBalanceWallet
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.Lock
-import androidx.compose.material.icons.rounded.MonetizationOn
-import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.TaskAlt
 import androidx.compose.material.icons.rounded.WorkspacePremium
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.RadioButton
-import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -58,18 +50,15 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.domain.DailyMissionType
 import com.example.domain.DailyTaskSpec
 import com.example.domain.LevelCatalog
-import com.example.domain.LevelChallengeType
-import com.example.domain.LevelTaskSpec
 import com.example.domain.VipLevelSpec
 import com.example.localization.LocalStrings
 import com.example.ui.BirrTapUiState
+import com.example.ui.components.formatWholeNumber
 import com.example.ui.theme.LocalBirrTapColors
-import kotlin.math.roundToInt
 
 private enum class TasksHubTab {
     DAILY_TASKS,
@@ -93,7 +82,6 @@ fun TasksLevelsScreen(
     val currentLevelSpec = LevelCatalog.forLevel(profile.currentLevel)
 
     var selectedTab by remember { mutableStateOf(TasksHubTab.DAILY_TASKS) }
-    var activeChallengeTask by remember { mutableStateOf<LevelTaskSpec?>(null) }
     var feedbackBanner by remember { mutableStateOf<String?>(null) }
 
     Box(
@@ -109,7 +97,7 @@ fun TasksLevelsScreen(
             contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            // Header + Segmented Switcher
+            // Header + Account Level Badge
             item(key = "tasks_hub_header") {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -149,6 +137,7 @@ fun TasksLevelsScreen(
                 }
             }
 
+            // Segmented Tab Switcher: Tasks vs Levels
             item(key = "tasks_tab_switcher") {
                 Surface(
                     shape = RoundedCornerShape(18.dp),
@@ -226,7 +215,6 @@ fun TasksLevelsScreen(
                     item(key = "daily_checkin_card") {
                         DailyCheckInCard(
                             uiState = uiState,
-                            levelMultiplier = currentLevelSpec.rewardMultiplier,
                             onClaimCheckIn = { rewardCoins ->
                                 onClaimTask("daily_checkin", rewardCoins, true, "Daily Check-In Streak")
                                 feedbackBanner = strings.correctRewardToast(rewardCoins)
@@ -247,17 +235,16 @@ fun TasksLevelsScreen(
                         DailyMissionCard(
                             task = task,
                             uiState = uiState,
-                            levelMultiplier = currentLevelSpec.rewardMultiplier,
-                            onClaim = { boostedCoins ->
-                                onClaimTask(task.id, boostedCoins, false, task.titleEn)
-                                feedbackBanner = strings.correctRewardToast(boostedCoins)
+                            onClaim = { rewardCoins ->
+                                onClaimTask(task.id, rewardCoins, false, task.titleEn)
+                                feedbackBanner = strings.correctRewardToast(rewardCoins)
                             },
                         )
                     }
                 }
 
                 TasksHubTab.VIP_LEVELS -> {
-                    // Wallet Balance Quick Banner for Purchasing Levels
+                    // Current GOAT Account Tier & Local Currency Wallet Banner
                     item(key = "level_wallet_banner") {
                         Card(
                             shape = RoundedCornerShape(20.dp),
@@ -276,14 +263,14 @@ fun TasksLevelsScreen(
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
-                                        text = "${strings.currentLevelLabel}: ${strings.levelBadgeShort(profile.currentLevel)} ${currentLevelSpec.localizedName(language)}",
+                                        text = "${strings.currentLevelLabel}: ${currentLevelSpec.localizedName(language)}",
                                         style = MaterialTheme.typography.titleSmall,
                                         fontWeight = FontWeight.Bold,
                                         color = extended.goldText,
                                     )
                                     Spacer(modifier = Modifier.height(3.dp))
                                     Text(
-                                        text = "${profile.coinBalance} ${strings.coinsUnit}  •  ${strings.availableCashLabel(country.currencyCode)}: ${country.formatAmount(uiState.walletLocalBalance)}",
+                                        text = "${formatWholeNumber(profile.coinBalance.toLong())} ${strings.coinsUnit}  •  ${strings.availableCashLabel(country.currencyCode)}: ${country.formatAmount(uiState.walletLocalBalance)}",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
@@ -320,23 +307,14 @@ fun TasksLevelsScreen(
                         }
                     }
 
-                    // All VIP Levels + Their Unique Non-Tap Tasks (Strictly Coin Purchases)
+                    // GOAT Account Levels ONLY (Starter, GOAT 1 .. GOAT 10) — no tasks inside levels
                     items(LevelCatalog.levels, key = { "level_${it.level}" }) { levelSpec ->
                         VipLevelCard(
                             levelSpec = levelSpec,
                             uiState = uiState,
-                            onBuyLevelWithCoins = {
+                            onBuyLevel = {
                                 onPurchaseLevel(levelSpec.level) { err ->
                                     feedbackBanner = err
-                                }
-                            },
-                            onStartLevelTask = { task ->
-                                if (task.challengeType == LevelChallengeType.ACTION_CLAIM) {
-                                    val boosted = (task.baseCoins * currentLevelSpec.rewardMultiplier).roundToInt()
-                                    onClaimTask(task.id, boosted, false, task.titleEn)
-                                    feedbackBanner = strings.correctRewardToast(boosted)
-                                } else {
-                                    activeChallengeTask = task
                                 }
                             },
                         )
@@ -348,22 +326,6 @@ fun TasksLevelsScreen(
                 Spacer(modifier = Modifier.height(20.dp))
             }
         }
-    }
-
-    // Interactive Non-Tap Level Challenge Dialog (Quiz / Math / Memory / Audit)
-    activeChallengeTask?.let { challenge ->
-        val boostedReward = (challenge.baseCoins * currentLevelSpec.rewardMultiplier).roundToInt()
-        LevelChallengeDialog(
-            task = challenge,
-            rewardCoins = boostedReward,
-            language = language,
-            onDismiss = { activeChallengeTask = null },
-            onSolved = {
-                onClaimTask(challenge.id, boostedReward, false, challenge.titleEn)
-                feedbackBanner = strings.correctRewardToast(boostedReward)
-                activeChallengeTask = null
-            },
-        )
     }
 
     // Level Upgrade Confirmation Receipt
@@ -419,7 +381,6 @@ private fun TasksTabButton(
 @Composable
 private fun DailyCheckInCard(
     uiState: BirrTapUiState,
-    levelMultiplier: Double,
     onClaimCheckIn: (Int) -> Unit,
 ) {
     val strings = LocalStrings.current
@@ -427,7 +388,7 @@ private fun DailyCheckInCard(
     val alreadyClaimedToday = "daily_checkin" in uiState.claimedTaskKeysToday
     val streak = uiState.profile.checkInStreak
     val nextDayIndex = if (alreadyClaimedToday) ((streak - 1).coerceAtLeast(0)) % 7 else streak % 7
-    val todayReward = (LevelCatalog.dailyCheckInRewards[nextDayIndex] * levelMultiplier).roundToInt()
+    val todayReward = LevelCatalog.dailyCheckInRewards[nextDayIndex]
 
     Card(
         shape = RoundedCornerShape(22.dp),
@@ -479,8 +440,7 @@ private fun DailyCheckInCard(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(5.dp),
             ) {
-                LevelCatalog.dailyCheckInRewards.forEachIndexed { idx, baseReward ->
-                    val boosted = (baseReward * levelMultiplier).roundToInt()
+                LevelCatalog.dailyCheckInRewards.forEachIndexed { idx, reward ->
                     val isDone = idx < (streak % 7) || (alreadyClaimedToday && idx == nextDayIndex)
                     val isCurrent = !alreadyClaimedToday && idx == nextDayIndex
                     Surface(
@@ -519,7 +479,7 @@ private fun DailyCheckInCard(
                                 )
                             } else {
                                 Text(
-                                    text = "+$boosted",
+                                    text = "+$reward",
                                     style = MaterialTheme.typography.labelMedium,
                                     fontWeight = FontWeight.ExtraBold,
                                     color = if (isCurrent) extended.goldText else MaterialTheme.colorScheme.onSurface,
@@ -560,7 +520,6 @@ private fun DailyCheckInCard(
 private fun DailyMissionCard(
     task: DailyTaskSpec,
     uiState: BirrTapUiState,
-    levelMultiplier: Double,
     onClaim: (Int) -> Unit,
 ) {
     val strings = LocalStrings.current
@@ -570,15 +529,13 @@ private fun DailyMissionCard(
     val isClaimed = task.id in uiState.claimedTaskKeysToday
 
     val currentProgress = when (task.type) {
-        DailyMissionType.LOGIN_BONUS -> 1
-        DailyMissionType.TAPS_50 -> profile.dailyTaps
+        DailyMissionType.DAILY_TAPS -> profile.dailyTaps
         DailyMissionType.PLAY_GAME -> profile.dailyGamesPlayed
         DailyMissionType.EXCHANGE_COINS -> profile.dailyExchangesDone
-        DailyMissionType.DAILY_GOAL_250 -> profile.dailyTaps
     }.coerceAtMost(task.targetValue)
 
     val isReady = currentProgress >= task.targetValue
-    val boostedCoins = (task.baseCoins * levelMultiplier).roundToInt().coerceAtLeast(1)
+    val rewardCoins = task.baseCoins
 
     Card(
         shape = RoundedCornerShape(18.dp),
@@ -611,7 +568,7 @@ private fun DailyMissionCard(
                 }
                 Spacer(modifier = Modifier.width(10.dp))
                 Button(
-                    onClick = { onClaim(boostedCoins) },
+                    onClick = { onClaim(rewardCoins) },
                     enabled = isReady && !isClaimed,
                     shape = RoundedCornerShape(12.dp),
                     colors = ButtonDefaults.buttonColors(
@@ -626,8 +583,8 @@ private fun DailyMissionCard(
                     Text(
                         text = when {
                             isClaimed -> strings.claimedLabel
-                            isReady -> "${strings.claimCta} +$boostedCoins"
-                            else -> "+$boostedCoins"
+                            isReady -> "${strings.claimCta} +$rewardCoins"
+                            else -> "+$rewardCoins"
                         },
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.Bold,
@@ -650,7 +607,7 @@ private fun DailyMissionCard(
                     trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
                 )
                 Text(
-                    text = "$currentProgress/${task.targetValue}",
+                    text = "${formatWholeNumber(currentProgress.toLong())} / ${formatWholeNumber(task.targetValue.toLong())}",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -663,8 +620,7 @@ private fun DailyMissionCard(
 private fun VipLevelCard(
     levelSpec: VipLevelSpec,
     uiState: BirrTapUiState,
-    onBuyLevelWithCoins: () -> Unit,
-    onStartLevelTask: (LevelTaskSpec) -> Unit,
+    onBuyLevel: () -> Unit,
 ) {
     val strings = LocalStrings.current
     val extended = LocalBirrTapColors.current
@@ -673,7 +629,6 @@ private fun VipLevelCard(
     val userLevel = uiState.profile.currentLevel
     val isUnlocked = userLevel >= levelSpec.level
     val isCurrent = userLevel == levelSpec.level
-    val activeMultiplier = LevelCatalog.forLevel(userLevel).rewardMultiplier
     val localPrice = levelSpec.priceLocal(country)
 
     Card(
@@ -691,7 +646,7 @@ private fun VipLevelCard(
     ) {
         Column(
             modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -705,14 +660,14 @@ private fun VipLevelCard(
                     Box(
                         contentAlignment = Alignment.Center,
                         modifier = Modifier
-                            .size(46.dp)
+                            .size(50.dp)
                             .clip(CircleShape)
                             .background(levelSpec.badgeColor.copy(alpha = 0.2f))
                             .border(1.5.dp, levelSpec.badgeColor, CircleShape),
                     ) {
                         Text(
-                            text = if (levelSpec.level == 0) "1x" else levelSpec.tapMultiplierLabel,
-                            style = MaterialTheme.typography.labelLarge,
+                            text = levelSpec.tapMultiplierLabel,
+                            style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.ExtraBold,
                             color = levelSpec.badgeColor,
                         )
@@ -722,7 +677,7 @@ private fun VipLevelCard(
                         Text(
                             text = levelSpec.localizedName(language),
                             style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
+                            fontWeight = FontWeight.ExtraBold,
                             color = MaterialTheme.colorScheme.onSurface,
                         )
                         Text(
@@ -760,10 +715,10 @@ private fun VipLevelCard(
                 }
             }
 
-            // Starter (level 0) is free by default; Levels 1..10 are purchased using Local Currency
+            // Starter (level 0) is free by default; GOAT 1..GOAT 10 are purchased using Local Currency
             if (!isUnlocked && levelSpec.level > 0) {
                 Button(
-                    onClick = onBuyLevelWithCoins,
+                    onClick = onBuyLevel,
                     shape = RoundedCornerShape(14.dp),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = extended.gold,
@@ -788,201 +743,6 @@ private fun VipLevelCard(
                     )
                 }
             }
-
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-
-            Text(
-                text = strings.levelTasksHeader,
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-
-            // Level-Specific Non-Tap Tasks
-            levelSpec.exclusiveTasks.forEach { task ->
-                val isClaimed = task.id in uiState.claimedTaskKeysToday
-                val displayReward = (task.baseCoins * if (isUnlocked) activeMultiplier else levelSpec.rewardMultiplier).roundToInt()
-
-                Surface(
-                    shape = RoundedCornerShape(14.dp),
-                    color = MaterialTheme.colorScheme.surface,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Icon(
-                            imageVector = when {
-                                isClaimed -> Icons.Rounded.CheckCircle
-                                !isUnlocked -> Icons.Rounded.Lock
-                                else -> Icons.Rounded.Star
-                            },
-                            contentDescription = null,
-                            tint = when {
-                                isClaimed -> extended.emerald
-                                !isUnlocked -> MaterialTheme.colorScheme.onSurfaceVariant
-                                else -> extended.gold
-                            },
-                            modifier = Modifier.size(20.dp),
-                        )
-                        Spacer(modifier = Modifier.width(10.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = task.title(language),
-                                style = MaterialTheme.typography.titleSmall,
-                                color = MaterialTheme.colorScheme.onSurface,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            Text(
-                                text = task.description(language),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Button(
-                            onClick = { onStartLevelTask(task) },
-                            enabled = isUnlocked && !isClaimed,
-                            shape = RoundedCornerShape(10.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = extended.gold,
-                                contentColor = Color(0xFF1A1200),
-                            ),
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                            modifier = Modifier
-                                .defaultMinSize(minHeight = 48.dp)
-                                .testTag("level_task_${task.id}"),
-                        ) {
-                            Text(
-                                text = when {
-                                    isClaimed -> strings.claimedLabel
-                                    isUnlocked -> "${strings.startTaskCta}\n+$displayReward"
-                                    else -> "+$displayReward"
-                                },
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.Bold,
-                            )
-                        }
-                    }
-                }
-            }
         }
     }
-}
-
-@Composable
-private fun LevelChallengeDialog(
-    task: LevelTaskSpec,
-    rewardCoins: Int,
-    language: com.example.localization.AppLanguage,
-    onDismiss: () -> Unit,
-    onSolved: () -> Unit,
-) {
-    val strings = LocalStrings.current
-    val extended = LocalBirrTapColors.current
-    var selectedIdx by remember { mutableIntStateOf(-1) }
-    var wrongAttempt by remember { mutableStateOf(false) }
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        icon = {
-            Icon(
-                imageVector = Icons.Rounded.MonetizationOn,
-                contentDescription = null,
-                tint = extended.gold,
-                modifier = Modifier.size(36.dp),
-            )
-        },
-        title = {
-            Text(
-                text = task.title(language),
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
-            )
-        },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(
-                    text = task.prompt(language),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-                task.options.forEachIndexed { idx, option ->
-                    Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = if (selectedIdx == idx) extended.gold.copy(alpha = 0.16f) else MaterialTheme.colorScheme.surfaceContainerHigh,
-                        border = BorderStroke(
-                            1.dp,
-                            if (selectedIdx == idx) extended.gold else MaterialTheme.colorScheme.outlineVariant,
-                        ),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
-                            .clickable {
-                                selectedIdx = idx
-                                wrongAttempt = false
-                            },
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                        ) {
-                            RadioButton(
-                                selected = selectedIdx == idx,
-                                onClick = {
-                                    selectedIdx = idx
-                                    wrongAttempt = false
-                                },
-                                colors = RadioButtonDefaults.colors(selectedColor = extended.gold),
-                            )
-                            Text(
-                                text = option,
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurface,
-                            )
-                        }
-                    }
-                }
-                if (wrongAttempt) {
-                    Text(
-                        text = strings.wrongAnswerRetry,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                }
-            }
-        },
-        dismissButton = {
-            OutlinedButton(onClick = onDismiss) {
-                Text(strings.cancelCta)
-            }
-        },
-        confirmButton = {
-            Button(
-                onClick = {
-                    if (selectedIdx == task.correctOptionIndex) {
-                        onSolved()
-                    } else {
-                        wrongAttempt = true
-                    }
-                },
-                enabled = selectedIdx >= 0,
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = extended.gold,
-                    contentColor = Color(0xFF1A1200),
-                ),
-                modifier = Modifier.testTag("submit_level_challenge_button"),
-            ) {
-                Text("${strings.submitAnswerCta} (+$rewardCoins)", fontWeight = FontWeight.Bold)
-            }
-        },
-    )
 }

@@ -20,10 +20,12 @@ object GoatNotificationHelper {
     const val CHANNEL_DAILY_TASKS = "goat_daily_tasks_channel"
     const val CHANNEL_TRANSACTIONS = "goat_transactions_channel"
     const val CHANNEL_APP_UPDATES = "goat_app_updates_channel"
+    const val CHANNEL_WELCOME = "goat_welcome_alerts_channel"
     const val EXTRA_NAV_ROUTE = "goat_nav_route"
 
     private const val DAILY_REMINDER_NOTIFICATION_ID = 1001
     private const val APP_UPDATE_NOTIFICATION_ID = 1002
+    private const val WELCOME_NOTIFICATION_ID = 1003
 
     fun ensureChannels(context: Context) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
@@ -54,9 +56,18 @@ object GoatNotificationHelper {
             description = "Alerts when a new version of GOAT is ready to install."
         }
 
+        val welcomeChannel = NotificationChannel(
+            CHANNEL_WELCOME,
+            "GOAT Welcome & Status Alerts",
+            NotificationManager.IMPORTANCE_HIGH,
+        ).apply {
+            description = "Instant confirmation alerts when GOAT push notifications are enabled."
+        }
+
         manager.createNotificationChannel(tasksChannel)
         manager.createNotificationChannel(transactionsChannel)
         manager.createNotificationChannel(updatesChannel)
+        manager.createNotificationChannel(welcomeChannel)
     }
 
     fun hasNotificationPermission(context: Context): Boolean {
@@ -69,6 +80,49 @@ object GoatNotificationHelper {
             true
         }
         return runtimeGranted && NotificationManagerCompat.from(context).areNotificationsEnabled()
+    }
+
+    fun showNotificationsEnabledWelcome(
+        context: Context,
+        language: AppLanguage,
+    ) {
+        if (!hasNotificationPermission(context)) return
+        ensureChannels(context)
+
+        val isAmharic = language == AppLanguage.AMHARIC
+        val title = if (isAmharic) {
+            "እንኳን ደስ አለዎት! የGOAT ማሳወቂያዎች ነቅተዋል"
+        } else {
+            "Congratulations! GOAT Notifications Enabled"
+        }
+        val body = if (isAmharic) {
+            "እንኳን ደስ አለዎት! ከአሁን ጀምሮ የGOAT መተግበሪያ ስለ ሽልማቶችዎ፣ ተግባራትዎ፣ የቦርሳ ዝውውሮች እና አዲስ ማሻሻያዎች ወዲያውኑ ያሳውቅዎታል።"
+        } else {
+            "Congratulations! GOAT will now notify you about your rewards, tasks, wallet transfers, and app updates from now on."
+        }
+
+        val pendingIntent = buildLaunchPendingIntent(
+            context = context,
+            route = BirrTapRoutes.TAP,
+            requestCode = WELCOME_NOTIFICATION_ID,
+        )
+
+        val notification = NotificationCompat.Builder(context, CHANNEL_WELCOME)
+            .setSmallIcon(R.drawable.ic_notification_coin)
+            .setContentTitle(title)
+            .setContentText(body)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setDefaults(NotificationCompat.DEFAULT_ALL)
+            .setAutoCancel(true)
+            .setContentIntent(pendingIntent)
+            .build()
+
+        try {
+            NotificationManagerCompat.from(context).notify(WELCOME_NOTIFICATION_ID, notification)
+        } catch (_: SecurityException) {
+            // Permission revoked between check and notify
+        }
     }
 
     fun showDailyTaskReminder(

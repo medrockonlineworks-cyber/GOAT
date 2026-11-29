@@ -26,7 +26,7 @@ object EnglishStrings : AppStrings {
     override val dailyGoalLabel = "Daily Goal"
     override val tapCoinContentDesc = "Tap golden GOAT coin to earn taps toward coins"
     override val conversionRateNote: (String) -> String = { rate -> "1 GOAT Coin = $rate" }
-    override val levelBadgeShort: (Int) -> String = { lv -> if (lv == 0) "Starter" else "Lv.$lv" }
+    override val levelBadgeShort: (Int) -> String = { lv -> if (lv == 0) "Starter" else "GOAT $lv" }
     override val countryRegionSection = "Country & Local Currency"
     override val countryAutoDetectedTag = "Auto-Detected"
     override val countrySelectedTag = "Selected"

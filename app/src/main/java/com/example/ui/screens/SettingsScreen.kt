@@ -71,6 +71,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.example.domain.LevelCatalog
 import com.example.domain.PaymentCatalog
 import com.example.localization.AppLanguage
 import com.example.localization.LocalStrings
@@ -165,14 +166,35 @@ fun SettingsScreen(
                             )
                             Spacer(modifier = Modifier.width(14.dp))
                             Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = profile.displayName,
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
+                                val accountLevelSpec = LevelCatalog.forLevel(profile.currentLevel)
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    Text(
+                                        text = profile.displayName,
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f, fill = false),
+                                    )
+                                    Surface(
+                                        shape = RoundedCornerShape(50),
+                                        color = accountLevelSpec.badgeColor.copy(alpha = 0.2f),
+                                        border = BorderStroke(1.dp, accountLevelSpec.badgeColor),
+                                        modifier = Modifier.testTag("settings_account_level_badge"),
+                                    ) {
+                                        Text(
+                                            text = strings.levelBadgeShort(profile.currentLevel),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            color = accountLevelSpec.badgeColor,
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                                        )
+                                    }
+                                }
                                 Spacer(modifier = Modifier.height(3.dp))
                                 Text(
                                     text = "${formatWholeNumber(profile.totalTaps)} ${strings.navTap}  •  ${formatWholeNumber(profile.lifetimeCoinsEarned.toLong())} ${strings.coinsUnit}",

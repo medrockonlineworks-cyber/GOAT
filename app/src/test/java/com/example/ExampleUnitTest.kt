@@ -216,6 +216,15 @@ class ExampleUnitTest {
             assertEquals(expectedPricesEtb[lvl], spec.priceLocal(et), 0.001)
             assertEquals(expectedCoinsPer50[lvl], spec.coinsPer50Taps)
             assertEquals("${expectedCoinsPer50[lvl]}x", spec.tapMultiplierLabel)
+            val expectedTitle = if (lvl == 0) "Starter" else "GOAT $lvl"
+            assertEquals(expectedTitle, spec.accountTitle)
+            assertEquals(expectedTitle, stringsFor(AppLanguage.ENGLISH).levelBadgeShort(lvl))
         }
+
+        // Balanced daily tasks anchored at 10,000 taps = +5 bonus coins
+        val tenKTapsTask = LevelCatalog.dailyTasks.firstOrNull { it.id == "daily_taps_10000" }
+        assertNotNull(tenKTapsTask)
+        assertEquals(10_000, tenKTapsTask!!.targetValue)
+        assertEquals(5, tenKTapsTask.baseCoins)
     }
 }
