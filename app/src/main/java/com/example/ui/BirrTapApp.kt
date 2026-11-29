@@ -300,11 +300,11 @@ fun BirrTapApp(
                         } else {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Image(
-                                    painter = painterResource(id = R.drawable.img_launcher_coin),
+                                    painter = painterResource(id = R.drawable.img_goat_logo),
                                     contentDescription = strings.appName,
                                     contentScale = ContentScale.Crop,
                                     modifier = Modifier
-                                        .size(34.dp)
+                                        .size(36.dp)
                                         .clip(CircleShape),
                                 )
                                 Spacer(modifier = Modifier.width(10.dp))
