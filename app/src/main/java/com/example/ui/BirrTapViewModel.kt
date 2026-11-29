@@ -236,6 +236,7 @@ class BirrTapViewModel(
             )
             updateStatusFlow.value = result
             if (result is AppUpdateStatus.UpdateAvailable) {
+                repository.notifyUpdateAvailableIfNew(result.latestVersion)
                 val dismissed = uiState.value.preferences.dismissedUpdateVersion
                 if (!isAutoCheck || dismissed != result.latestVersion) {
                     showStartupUpdateDialogFlow.value = true

@@ -1,8 +1,10 @@
 package com.example.notifications
 
 import android.content.Context
+import androidx.work.Constraints
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.ExistingWorkPolicy
+import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
@@ -13,6 +15,7 @@ import java.util.concurrent.TimeUnit
 object GoatWorkScheduler {
     private const val UNIQUE_DAILY_REMINDER_WORK = "goat_daily_task_reminder_periodic"
     private const val UNIQUE_TEST_REMINDER_WORK = "goat_daily_task_reminder_test"
+    private const val UNIQUE_APP_UPDATE_CHECK_WORK = "goat_app_update_check_periodic"
 
     /**
      * Schedules or cancels the daily WorkManager periodic reminder at the user's preferred hour.
@@ -54,6 +57,36 @@ object GoatWorkScheduler {
         workManager.enqueueUniqueWork(
             UNIQUE_TEST_REMINDER_WORK,
             ExistingWorkPolicy.REPLACE,
+            request,
+        )
+    }
+
+    /**
+     * Schedules or cancels periodic background checks (every 6 hours when online)
+     * to notify the user whenever a newer GOAT update APK is ready to install.
+     */
+    fun syncPeriodicUpdateCheck(
+        context: Context,
+        enabled: Boolean,
+    ) {
+        val workManager = WorkManager.getInstance(context.applicationContext)
+        if (!enabled) {
+            workManager.cancelUniqueWork(UNIQUE_APP_UPDATE_CHECK_WORK)
+            return
+        }
+
+        val constraints = Constraints.Builder()
+            .setRequiredNetworkType(NetworkType.CONNECTED)
+            .build()
+
+        val request = PeriodicWorkRequestBuilder<AppUpdateCheckWorker>(6, TimeUnit.HOURS)
+            .setConstraints(constraints)
+            .addTag("goat_app_update_check")
+            .build()
+
+        workManager.enqueueUniquePeriodicWork(
+            UNIQUE_APP_UPDATE_CHECK_WORK,
+            ExistingPeriodicWorkPolicy.KEEP,
             request,
         )
     }

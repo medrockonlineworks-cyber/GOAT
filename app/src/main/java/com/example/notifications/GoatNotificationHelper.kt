@@ -19,9 +19,11 @@ import com.example.ui.BirrTapRoutes
 object GoatNotificationHelper {
     const val CHANNEL_DAILY_TASKS = "goat_daily_tasks_channel"
     const val CHANNEL_TRANSACTIONS = "goat_transactions_channel"
+    const val CHANNEL_APP_UPDATES = "goat_app_updates_channel"
     const val EXTRA_NAV_ROUTE = "goat_nav_route"
 
     private const val DAILY_REMINDER_NOTIFICATION_ID = 1001
+    private const val APP_UPDATE_NOTIFICATION_ID = 1002
 
     fun ensureChannels(context: Context) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
@@ -44,8 +46,17 @@ object GoatNotificationHelper {
             description = "Instant updates when your GOAT Coin exchanges, recharges, or bank transfers are processed."
         }
 
+        val updatesChannel = NotificationChannel(
+            CHANNEL_APP_UPDATES,
+            "App Updates",
+            NotificationManager.IMPORTANCE_HIGH,
+        ).apply {
+            description = "Alerts when a new version of GOAT is ready to install."
+        }
+
         manager.createNotificationChannel(tasksChannel)
         manager.createNotificationChannel(transactionsChannel)
+        manager.createNotificationChannel(updatesChannel)
     }
 
     fun hasNotificationPermission(context: Context): Boolean {
@@ -184,6 +195,49 @@ object GoatNotificationHelper {
 
         try {
             NotificationManagerCompat.from(context).notify(notificationId, notification)
+        } catch (_: SecurityException) {
+            // Permission revoked between check and notify
+        }
+    }
+
+    fun showAppUpdateAvailable(
+        context: Context,
+        language: AppLanguage,
+        latestVersion: String,
+    ) {
+        if (!hasNotificationPermission(context)) return
+        ensureChannels(context)
+
+        val isAmharic = language == AppLanguage.AMHARIC
+        val title = if (isAmharic) {
+            "GOAT • አዲስ ማሻሻያ v$latestVersion ዝግጁ ነው!"
+        } else {
+            "GOAT • Update v$latestVersion Ready!"
+        }
+        val body = if (isAmharic) {
+            "ነባሩን መተግበሪያ ሳይሰርዙ የሚጫን አዲስ የGOAT ስሪት ዝግጁ ነው። ለመጫን ይንኩ።"
+        } else {
+            "A new version of GOAT is ready to install without deleting your app or coins. Tap to update."
+        }
+
+        val pendingIntent = buildLaunchPendingIntent(
+            context = context,
+            route = BirrTapRoutes.SETTINGS,
+            requestCode = APP_UPDATE_NOTIFICATION_ID,
+        )
+
+        val notification = NotificationCompat.Builder(context, CHANNEL_APP_UPDATES)
+            .setSmallIcon(R.drawable.ic_notification_coin)
+            .setContentTitle(title)
+            .setContentText(body)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setAutoCancel(true)
+            .setContentIntent(pendingIntent)
+            .build()
+
+        try {
+            NotificationManagerCompat.from(context).notify(APP_UPDATE_NOTIFICATION_ID, notification)
         } catch (_: SecurityException) {
             // Permission revoked between check and notify
         }

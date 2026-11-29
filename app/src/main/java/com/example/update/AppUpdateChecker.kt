@@ -112,11 +112,8 @@ object AppUpdateChecker {
                         currentVersion = currentVersion,
                     )
                 }
-                HttpURLConnection.HTTP_NOT_FOUND -> {
-                    AppUpdateStatus.NotAvailable(currentVersion = currentVersion)
-                }
                 else -> {
-                    AppUpdateStatus.NetworkUnavailable
+                    AppUpdateStatus.NotAvailable(currentVersion = currentVersion)
                 }
             }
         } catch (_: Exception) {
@@ -141,6 +138,17 @@ object AppUpdateChecker {
         return builder.toString()
     }
 
+    private fun sanitizeReleaseNotes(raw: String): String {
+        val trimmed = raw.trim().take(360)
+        val lower = trimmed.lowercase()
+        val containsInternalTerms = lower.contains("github") ||
+            lower.contains("repository") ||
+            lower.contains("workflow") ||
+            lower.contains("http://") ||
+            lower.contains("https://")
+        return if (containsInternalTerms) "" else trimmed
+    }
+
     private fun parseReleaseJson(
         jsonBody: String,
         currentVersion: String,
@@ -148,8 +156,8 @@ object AppUpdateChecker {
         val json = JSONObject(jsonBody)
         val tagName = json.optString("tag_name", "").trim()
         val latestClean = tagName.removePrefix("v").removePrefix("V").ifEmpty { currentVersion }
-        val releaseName = json.optString("name", "").trim().ifEmpty { "GOAT v$latestClean" }.take(80)
-        val releaseNotes = json.optString("body", "").trim().take(360)
+        val releaseName = "GOAT v$latestClean"
+        val releaseNotes = sanitizeReleaseNotes(json.optString("body", ""))
 
         var apkDownloadUrl: String? = null
         val assets = json.optJSONArray("assets")

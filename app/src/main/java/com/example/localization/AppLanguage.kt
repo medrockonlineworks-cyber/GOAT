@@ -282,6 +282,8 @@ data class AppStrings(
     val updateDialogVersionLine: (String, String) -> String,
     val updateDialogDefaultNotes: String,
     val updateLaterCta: String,
+    val updateBannerTitle: (String) -> String,
+    val updateBannerInstallCta: String,
 )
 
 val EnglishStrings = AppStrings(
@@ -542,6 +544,8 @@ val EnglishStrings = AppStrings(
     updateDialogVersionLine = { current, latest -> "v$current → v$latest is ready to install" },
     updateDialogDefaultNotes = "A newer version of GOAT is ready. Install it directly without removing your existing app or coins.",
     updateLaterCta = "Later",
+    updateBannerTitle = { ver -> "Update v$ver is available & ready to install!" },
+    updateBannerInstallCta = "Install",
 )
 
 val AmharicStrings = AppStrings(
@@ -802,6 +806,8 @@ val AmharicStrings = AppStrings(
     updateDialogVersionLine = { current, latest -> "v$current → v$latest ለመጫን ዝግጁ ነው" },
     updateDialogDefaultNotes = "አዲስ የGOAT ስሪት ዝግጁ ነው። ነባሩን መተግበሪያ ሳይሰርዙ በቀጥታ መጫን ይችላሉ።",
     updateLaterCta = "በኋላ",
+    updateBannerTitle = { ver -> "አዲስ ማሻሻያ v$ver ለመጫን ዝግጁ ነው!" },
+    updateBannerInstallCta = "ጫን",
 )
 
 fun stringsFor(language: AppLanguage): AppStrings =

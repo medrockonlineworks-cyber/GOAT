@@ -17,9 +17,13 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: build-goat-apk
+  cancel-in-progress: false
+
 jobs:
   build-apk:
-    name: Build Debug APK
+    name: Build & Publish GOAT APK
     runs-on: ubuntu-latest
 
     steps:
@@ -65,7 +69,7 @@ jobs:
               -dname "CN=Android Debug,O=Android,C=US"
           fi
 
-      - name: Determine release version for in-place upgrade
+      - name: Determine release version for automatic in-place upgrade
         id: version
         env:
           INPUT_TAG: ${{ inputs.release_tag }}
@@ -76,19 +80,15 @@ jobs:
           elif [ -n "$INPUT_TAG" ]; then
             RAW_TAG="$INPUT_TAG"
           else
-            RAW_TAG=""
+            RAW_TAG="v1.0.${GITHUB_RUN_NUMBER}"
           fi
 
-          if [ -n "$RAW_TAG" ]; then
-            if ! [[ "$RAW_TAG" =~ ^[A-Za-z0-9._-]+$ ]]; then
-              echo "Invalid release tag: $RAW_TAG"
-              exit 1
-            fi
-            VERSION_NAME="${RAW_TAG#v}"
-            VERSION_NAME="${VERSION_NAME#V}"
-          else
-            VERSION_NAME="1.0"
+          if ! [[ "$RAW_TAG" =~ ^[A-Za-z0-9._-]+$ ]]; then
+            echo "Invalid release tag: $RAW_TAG"
+            exit 1
           fi
+          VERSION_NAME="${RAW_TAG#v}"
+          VERSION_NAME="${VERSION_NAME#V}"
 
           echo "code=$VERSION_CODE" >> "$GITHUB_OUTPUT"
           echo "name=$VERSION_NAME" >> "$GITHUB_OUTPUT"
@@ -100,8 +100,10 @@ jobs:
           -PappVersionCode="${{ steps.version.outputs.code }}"
           -PappVersionName="${{ steps.version.outputs.name }}"
 
-      - name: Rename APK for download
-        run: cp app/build/outputs/apk/debug/app-debug.apk GOAT-debug.apk
+      - name: Prepare APK files
+        run: |
+          cp app/build/outputs/apk/debug/app-debug.apk GOAT-debug.apk
+          cp app/build/outputs/apk/debug/app-debug.apk "GOAT-v${{ steps.version.outputs.name }}.apk"
 
       - name: Upload GOAT APK artifact
         uses: actions/upload-artifact@v6
@@ -111,16 +113,20 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
-      - name: Publish Release with APK
-        if: steps.version.outputs.tag != ''
+      - name: Publish ready-to-install Release automatically
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG_NAME: ${{ steps.version.outputs.tag }}
+          VER_NAME: ${{ steps.version.outputs.name }}
         run: |
+          APK_FILE="GOAT-v${VER_NAME}.apk"
           if gh release view "$TAG_NAME" >/dev/null 2>&1; then
-            gh release upload "$TAG_NAME" GOAT-debug.apk --clobber
+            gh release upload "$TAG_NAME" "$APK_FILE" --clobber
           else
-            gh release create "$TAG_NAME" GOAT-debug.apk \
-              --title "GOAT $TAG_NAME" \
+            gh release create "$TAG_NAME" "$APK_FILE" \
+              --target "$GITHUB_SHA" \
+              --latest \
+              --title "GOAT v${VER_NAME}" \
               --notes "New GOAT update ready to install without removing your existing app or coins."
           fi
+

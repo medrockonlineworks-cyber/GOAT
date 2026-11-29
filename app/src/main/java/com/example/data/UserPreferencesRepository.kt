@@ -28,6 +28,7 @@ data class UserPreferences(
     val reminderHour: Int = 18,
     val autoCheckUpdates: Boolean = true,
     val dismissedUpdateVersion: String = "",
+    val lastNotifiedUpdateVersion: String = "",
 )
 
 class UserPreferencesRepository(private val context: Context) {
@@ -41,6 +42,7 @@ class UserPreferencesRepository(private val context: Context) {
         val REMINDER_HOUR = intPreferencesKey("reminder_hour")
         val AUTO_CHECK_UPDATES = booleanPreferencesKey("auto_check_updates")
         val DISMISSED_UPDATE_VERSION = stringPreferencesKey("dismissed_update_version")
+        val LAST_NOTIFIED_UPDATE_VERSION = stringPreferencesKey("last_notified_update_version")
     }
 
     private val detectedIso: String by lazy {
@@ -65,6 +67,7 @@ class UserPreferencesRepository(private val context: Context) {
             reminderHour = prefs[Keys.REMINDER_HOUR] ?: 18,
             autoCheckUpdates = prefs[Keys.AUTO_CHECK_UPDATES] ?: true,
             dismissedUpdateVersion = prefs[Keys.DISMISSED_UPDATE_VERSION].orEmpty(),
+            lastNotifiedUpdateVersion = prefs[Keys.LAST_NOTIFIED_UPDATE_VERSION].orEmpty(),
         )
     }
 
@@ -123,6 +126,12 @@ class UserPreferencesRepository(private val context: Context) {
     suspend fun setDismissedUpdateVersion(version: String) {
         context.goatDataStore.edit { prefs ->
             prefs[Keys.DISMISSED_UPDATE_VERSION] = version.trim()
+        }
+    }
+
+    suspend fun setLastNotifiedUpdateVersion(version: String) {
+        context.goatDataStore.edit { prefs ->
+            prefs[Keys.LAST_NOTIFIED_UPDATE_VERSION] = version.trim()
         }
     }
 }

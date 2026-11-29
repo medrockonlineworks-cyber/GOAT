@@ -7,6 +7,7 @@ import com.example.domain.PaymentProvider
 import com.example.domain.ProcessingTier
 import com.example.domain.SupportedCountry
 import com.example.localization.AppLanguage
+import com.example.notifications.GoatNotificationHelper
 import com.example.notifications.GoatWorkScheduler
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
@@ -341,10 +342,23 @@ class BirrTapRepository(
 
     suspend fun setAutoCheckUpdates(enabled: Boolean) {
         preferencesRepository.setAutoCheckUpdates(enabled)
+        GoatWorkScheduler.syncPeriodicUpdateCheck(appContext, enabled)
     }
 
     suspend fun setDismissedUpdateVersion(version: String) {
         preferencesRepository.setDismissedUpdateVersion(version)
+    }
+
+    suspend fun notifyUpdateAvailableIfNew(latestVersion: String) {
+        val prefs = preferencesRepository.preferencesFlow.first()
+        if (prefs.lastNotifiedUpdateVersion != latestVersion) {
+            GoatNotificationHelper.showAppUpdateAvailable(
+                context = appContext,
+                language = prefs.language,
+                latestVersion = latestVersion,
+            )
+            preferencesRepository.setLastNotifiedUpdateVersion(latestVersion)
+        }
     }
 
     fun currentDayKey(): String {
