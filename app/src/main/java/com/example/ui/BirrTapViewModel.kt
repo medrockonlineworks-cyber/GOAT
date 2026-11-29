@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.example.data.BirrTapRepository
+import com.example.data.GeneratedCodeEntity
 import com.example.data.LeaderboardPeerEntity
 import com.example.data.SavedPayoutAccountEntity
 import com.example.data.UserPreferences
@@ -46,6 +47,8 @@ data class BirrTapUiState(
     val walletLocalBalance: Double = 0.0,
     val savedAccounts: List<SavedPayoutAccountEntity> = emptyList(),
     val walletTransactions: List<WalletTransactionEntity> = emptyList(),
+    val generatedCodes: List<GeneratedCodeEntity> = emptyList(),
+    val usedVerificationCodes: Set<String> = emptySet(),
     val claimedTaskKeysToday: Set<String> = emptySet(),
     val leaderboardFilter: LeaderboardFilter = LeaderboardFilter.ALL_TIME,
     val leaderboard: List<LeaderboardEntry> = emptyList(),
@@ -56,6 +59,7 @@ data class BirrTapUiState(
     val latestTransactionReceipt: WalletTransactionEntity? = null,
     val updateStatus: AppUpdateStatus = AppUpdateStatus.Idle,
     val showStartupUpdateDialog: Boolean = false,
+    val isAuthenticated: Boolean = false,
     val isLoaded: Boolean = false,
 )
 
@@ -68,6 +72,7 @@ class BirrTapViewModel(
     private val latestReceiptFlow = MutableStateFlow<WalletTransactionEntity?>(null)
     private val updateStatusFlow = MutableStateFlow<AppUpdateStatus>(AppUpdateStatus.Idle)
     private val showStartupUpdateDialogFlow = MutableStateFlow(false)
+    private val isAuthenticatedFlow = MutableStateFlow(false)
     private val tapChannel = Channel<Int>(Channel.UNLIMITED)
 
     private val coreDataFlow = combine(
@@ -80,13 +85,24 @@ class BirrTapViewModel(
         CoreDataBundle(profile, prefs, savedAccounts, transactions, peers)
     }
 
+    private val verificationDataFlow = combine(
+        repository.generatedCodesFlow,
+        repository.usedCodesFlow,
+    ) { generated, used ->
+        generated to used.toSet()
+    }
+
     private val extrasFlow = combine(
         repository.observeClaimedTasksToday(),
         leaderboardFilterFlow,
         coinEarnedEventFlow,
         latestReceiptFlow,
-        combine(updateStatusFlow, showStartupUpdateDialogFlow) { status, showDialog ->
-            status to showDialog
+        combine(
+            updateStatusFlow,
+            showStartupUpdateDialogFlow,
+            isAuthenticatedFlow,
+        ) { status, showDialog, isAuth ->
+            Triple(status, showDialog, isAuth)
         },
     ) { claimedKeys, filter, coinEvent, latestReceipt, updateBundle ->
         ExtrasBundle(
@@ -96,13 +112,15 @@ class BirrTapViewModel(
             latestReceipt = latestReceipt,
             updateStatus = updateBundle.first,
             showStartupUpdateDialog = updateBundle.second,
+            isAuthenticated = updateBundle.third,
         )
     }
 
     val uiState: StateFlow<BirrTapUiState> = combine(
         coreDataFlow,
         extrasFlow,
-    ) { core, extras ->
+        verificationDataFlow,
+    ) { core, extras, verificationPair ->
         val effectiveProfile = core.profile ?: UserProfileEntity()
         val country = CountryRegistry.byIso(core.preferences.countryIso)
         val localCash = country.usdToLocal(effectiveProfile.walletFiatUsd)
@@ -123,6 +141,8 @@ class BirrTapViewModel(
             walletLocalBalance = localCash,
             savedAccounts = core.savedAccounts,
             walletTransactions = core.transactions,
+            generatedCodes = verificationPair.first,
+            usedVerificationCodes = verificationPair.second,
             claimedTaskKeysToday = extras.claimedKeys,
             leaderboardFilter = extras.filter,
             leaderboard = ranked,
@@ -133,6 +153,7 @@ class BirrTapViewModel(
             latestTransactionReceipt = extras.latestReceipt,
             updateStatus = extras.updateStatus,
             showStartupUpdateDialog = extras.showStartupUpdateDialog,
+            isAuthenticated = extras.isAuthenticated,
             isLoaded = core.profile != null,
         )
     }.stateIn(
@@ -260,6 +281,45 @@ class BirrTapViewModel(
         }
     }
 
+    fun registerWithPhone(
+        displayName: String,
+        phone: String,
+        password: String,
+        onFinished: (String?) -> Unit,
+    ) {
+        viewModelScope.launch {
+            repository.registerAccount(displayName, phone, password)
+                .onSuccess {
+                    isAuthenticatedFlow.value = true
+                    onFinished(null)
+                }
+                .onFailure { err ->
+                    onFinished(err.message ?: "INVALID_PASSWORD")
+                }
+        }
+    }
+
+    fun loginWithPhone(
+        phone: String,
+        password: String,
+        onFinished: (String?) -> Unit,
+    ) {
+        viewModelScope.launch {
+            repository.loginAccount(phone, password)
+                .onSuccess {
+                    isAuthenticatedFlow.value = true
+                    onFinished(null)
+                }
+                .onFailure { err ->
+                    onFinished(err.message ?: "INVALID_CREDENTIALS")
+                }
+        }
+    }
+
+    fun logout() {
+        isAuthenticatedFlow.value = false
+    }
+
     fun deleteSavedAccount(id: Int) {
         viewModelScope.launch {
             repository.deleteSavedAccount(id)
@@ -271,6 +331,7 @@ class BirrTapViewModel(
         localAmount: Double,
         transactionReference: String,
         senderName: String,
+        screenshotBase64: String = "",
         onSuccess: () -> Unit,
         onError: (String) -> Unit,
     ) {
@@ -282,6 +343,7 @@ class BirrTapViewModel(
                 localAmount = localAmount,
                 transactionReference = transactionReference,
                 senderName = senderName,
+                screenshotBase64 = screenshotBase64,
             )
                 .onSuccess { receipt ->
                     latestReceiptFlow.value = receipt
@@ -308,6 +370,110 @@ class BirrTapViewModel(
         viewModelScope.launch {
             val result = repository.rejectRecharge(txId)
             onCompleted(result.getOrNull())
+        }
+    }
+
+    fun verifyTransactionWithCode(
+        txId: Int,
+        enteredCode: String,
+        onSuccess: (WalletTransactionEntity) -> Unit,
+        onError: (String) -> Unit,
+    ) {
+        viewModelScope.launch {
+            repository.verifyTransactionWithCode(txId = txId, enteredCode = enteredCode)
+                .onSuccess { updated ->
+                    if (latestReceiptFlow.value?.id == updated.id) {
+                        latestReceiptFlow.value = updated
+                    }
+                    onSuccess(updated)
+                }
+                .onFailure { err ->
+                    onError(err.message ?: "CODE_MISMATCH")
+                }
+        }
+    }
+
+    fun submitWithdrawalTaxProof(
+        txId: Int,
+        taxRef: String,
+        taxScreenshotBase64: String,
+        onSuccess: (WalletTransactionEntity) -> Unit,
+        onError: (String) -> Unit,
+    ) {
+        viewModelScope.launch {
+            repository.submitWithdrawalTaxProof(
+                txId = txId,
+                taxRef = taxRef,
+                taxScreenshotBase64 = taxScreenshotBase64,
+            )
+                .onSuccess(onSuccess)
+                .onFailure { err -> onError(err.message ?: "Tax submission failed") }
+        }
+    }
+
+    fun approveWithdrawal(
+        txId: Int,
+        onCompleted: (WalletTransactionEntity?) -> Unit = {},
+    ) {
+        viewModelScope.launch {
+            val result = repository.approveWithdrawal(txId)
+            onCompleted(result.getOrNull())
+        }
+    }
+
+    fun rejectWithdrawal(
+        txId: Int,
+        onCompleted: (WalletTransactionEntity?) -> Unit = {},
+    ) {
+        viewModelScope.launch {
+            val result = repository.rejectWithdrawal(txId)
+            onCompleted(result.getOrNull())
+        }
+    }
+
+    fun generateAdminCode(
+        phone: String,
+        amount: String,
+        reference: String,
+        expiryMinutes: Long,
+        onSuccess: (GeneratedCodeEntity) -> Unit,
+        onError: (String) -> Unit,
+    ) {
+        viewModelScope.launch {
+            repository.generateAdminVerificationCode(
+                phone = phone,
+                amount = amount,
+                reference = reference,
+                expiryMinutes = expiryMinutes,
+            )
+                .onSuccess(onSuccess)
+                .onFailure { err -> onError(err.message ?: "Code generation failed") }
+        }
+    }
+
+    fun setUserRole(role: String) {
+        viewModelScope.launch {
+            repository.setUserRole(role)
+        }
+    }
+
+    fun saveRegisteredWithdrawalAccount(
+        providerId: String,
+        accountNumber: String,
+        accountHolderName: String,
+    ) {
+        viewModelScope.launch {
+            repository.saveRegisteredWithdrawalAccount(
+                providerId = providerId,
+                accountNumber = accountNumber,
+                accountHolderName = accountHolderName,
+            )
+        }
+    }
+
+    fun setRequireTaskForWithdraw(required: Boolean) {
+        viewModelScope.launch {
+            repository.setRequireTaskForWithdraw(required)
         }
     }
 
@@ -341,6 +507,7 @@ class BirrTapViewModel(
         accountIdentifier: String,
         localAmount: Double,
         saveAccount: Boolean,
+        onSuccess: () -> Unit = {},
         onError: (String) -> Unit,
     ) {
         val country = uiState.value.activeCountry
@@ -354,6 +521,7 @@ class BirrTapViewModel(
                 saveAccount = saveAccount,
             ).onSuccess { receipt ->
                 latestReceiptFlow.value = receipt
+                onSuccess()
             }.onFailure { err ->
                 onError(err.message ?: "Withdrawal failed")
             }
@@ -487,6 +655,7 @@ class BirrTapViewModel(
         val latestReceipt: WalletTransactionEntity?,
         val updateStatus: AppUpdateStatus,
         val showStartupUpdateDialog: Boolean,
+        val isAuthenticated: Boolean,
     )
 
     companion object {

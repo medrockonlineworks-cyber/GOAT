@@ -87,7 +87,9 @@ import com.example.domain.SupportedCountry
 import com.example.localization.AppLanguage
 import com.example.localization.LocalStrings
 import com.example.ui.BirrTapUiState
+import com.example.ui.components.InlineVerificationCodeBar
 import com.example.ui.components.ProviderMonogramBadge
+import com.example.ui.components.ReceiptImagePreviewDialog
 import com.example.ui.components.formatUsd
 import com.example.ui.components.formatWholeNumber
 import com.example.ui.theme.LocalBirrTapColors
@@ -111,8 +113,27 @@ fun WalletScreen(
         localAmount: Double,
         transactionRef: String,
         senderName: String,
+        screenshotBase64: String,
         onSuccess: () -> Unit,
         onError: (String) -> Unit,
+    ) -> Unit,
+    onVerifyTransactionWithCode: (
+        txId: Int,
+        enteredCode: String,
+        onSuccess: (WalletTransactionEntity) -> Unit,
+        onError: (String) -> Unit,
+    ) -> Unit,
+    onSubmitWithdrawalTaxProof: (
+        txId: Int,
+        taxRef: String,
+        taxScreenshotBase64: String,
+        onSuccess: (WalletTransactionEntity) -> Unit,
+        onError: (String) -> Unit,
+    ) -> Unit,
+    onSaveRegisteredWithdrawalAccount: (
+        providerId: String,
+        accountNumber: String,
+        accountHolderName: String,
     ) -> Unit,
     onApproveRecharge: (txId: Int, onCompleted: (WalletTransactionEntity?) -> Unit) -> Unit,
     onRejectRecharge: (txId: Int, onCompleted: (WalletTransactionEntity?) -> Unit) -> Unit,
@@ -124,6 +145,7 @@ fun WalletScreen(
         identifier: String,
         localAmount: Double,
         saveAccount: Boolean,
+        onSuccess: () -> Unit,
         onError: (String) -> Unit,
     ) -> Unit,
     onDismissReceipt: () -> Unit,
@@ -139,6 +161,9 @@ fun WalletScreen(
     var selectedCategory by remember { mutableStateOf(PaymentCategory.LOCAL_COUNTRY) }
     var showHistoryView by remember { mutableStateOf(false) }
     var showCountryPicker by remember { mutableStateOf(false) }
+    var showRegisterWithdrawalModal by remember { mutableStateOf(false) }
+    var taxModalTx by remember { mutableStateOf<WalletTransactionEntity?>(null) }
+    var previewImagePair by remember { mutableStateOf<Pair<String, String>?>(null) }
 
     var activeWithdrawProvider by remember { mutableStateOf<PaymentProvider?>(null) }
     var prefillAccount by remember { mutableStateOf<SavedPayoutAccountEntity?>(null) }
@@ -159,8 +184,29 @@ fun WalletScreen(
         }
     }
 
+    val allCountryAndGlobalProviders = remember(country.isoCode) {
+        PaymentCatalog.localProvidersForCountry(country.isoCode) + PaymentCatalog.universalProviders
+    }
+
     val pendingRecharges = remember(uiState.walletTransactions) {
         uiState.walletTransactions.filter { it.type == "RECHARGE" && it.status == "PENDING_APPROVAL" }
+    }
+
+    val handleVerifyCode: (Int, String, () -> Unit, (String) -> Unit) -> Unit = { txId, code, onOk, onErr ->
+        onVerifyTransactionWithCode(
+            txId,
+            code,
+            { approved ->
+                val amtStr = formatRecordedCurrency(abs(approved.localAmountDelta), approved.currencyCode)
+                operatorFeedbackBanner = if (approved.type == "RECHARGE") {
+                    "Verified! +$amtStr credited to your wallet!" to true
+                } else {
+                    "Withdrawal verified & approved ($amtStr)!" to true
+                }
+                onOk()
+            },
+            onErr,
+        )
     }
 
     val handleApprove: (Int) -> Unit = { txId ->
@@ -456,6 +502,10 @@ fun WalletScreen(
                         WalletTransactionRowCard(
                             tx = tx,
                             language = language,
+                            isAdmin = uiState.preferences.isAdmin,
+                            onVerifyCode = handleVerifyCode,
+                            onOpenTaxModal = { taxModalTx = tx },
+                            onViewScreenshot = { title, b64 -> previewImagePair = title to b64 },
                             onApproveRecharge = handleApprove,
                             onRejectRecharge = handleReject,
                         )
@@ -580,22 +630,43 @@ fun WalletScreen(
                             }
                         }
 
-                        // Operator Feedback Banner (Approved / Rejected toast card)
-                        if (!isWithdraw && operatorFeedbackBanner != null) {
+                        // Operator / Verification Feedback Banner
+                        if (operatorFeedbackBanner != null) {
                             val (msg, isApproved) = operatorFeedbackBanner!!
                             item(key = "recharge_operator_feedback") {
                                 OperatorFeedbackBanner(message = msg, isApproved = isApproved)
                             }
                         }
 
-                        // Pending Recharge Approvals Queue (Operator / System Verification)
+                        // Pending Recharge Verification Queue (Inline Admin Code Verification + Optional Admin Approve/Reject)
                         if (!isWithdraw && pendingRecharges.isNotEmpty()) {
                             item(key = "pending_recharges_review_section") {
                                 PendingRechargesReviewSection(
                                     pendingRecharges = pendingRecharges,
                                     language = language,
+                                    isAdmin = uiState.preferences.isAdmin,
+                                    onVerifyCode = handleVerifyCode,
                                     onApprove = handleApprove,
                                     onReject = handleReject,
+                                )
+                            }
+                        }
+
+                        // Registered Payout Account Card (masked account number) in Withdraw Mode
+                        if (isWithdraw) {
+                            item(key = "registered_withdrawal_account") {
+                                RegisteredWithdrawalAccountCard(
+                                    preferences = uiState.preferences,
+                                    language = language,
+                                    onEditClick = { showRegisterWithdrawalModal = true },
+                                    onQuickWithdrawClick = { regProvider ->
+                                        prefillAccount = SavedPayoutAccountEntity(
+                                            providerId = regProvider.id,
+                                            accountHolderName = uiState.preferences.withdrawalAccName,
+                                            accountIdentifier = uiState.preferences.withdrawalAccNo,
+                                        )
+                                        activeWithdrawProvider = regProvider
+                                    },
                                 )
                             }
                         }
@@ -701,15 +772,17 @@ fun WalletScreen(
     activeRechargeProvider?.let { provider ->
         RechargeModalSheet(
             provider = provider,
+            availableProviders = allCountryAndGlobalProviders,
             country = country,
             language = language,
             onDismiss = { activeRechargeProvider = null },
-            onConfirm = { localAmount, transactionRef, senderName, onError ->
+            onConfirm = { selectedProvider, localAmount, transactionRef, senderName, screenshotBase64, onError ->
                 onSubmitRecharge(
-                    provider,
+                    selectedProvider,
                     localAmount,
                     transactionRef,
                     senderName,
+                    screenshotBase64,
                     { activeRechargeProvider = null },
                     onError,
                 )
@@ -718,12 +791,29 @@ fun WalletScreen(
     }
 
     activeWithdrawProvider?.let { provider ->
+        val fallbackRegistered = remember(provider.id, prefillAccount, uiState.preferences) {
+            prefillAccount ?: if (
+                uiState.preferences.hasRegisteredWithdrawalAccount &&
+                uiState.preferences.withdrawalProviderId == provider.id
+            ) {
+                SavedPayoutAccountEntity(
+                    providerId = provider.id,
+                    accountHolderName = uiState.preferences.withdrawalAccName,
+                    accountIdentifier = uiState.preferences.withdrawalAccNo,
+                )
+            } else {
+                null
+            }
+        }
         WithdrawModalSheet(
             provider = provider,
+            availableProviders = allCountryAndGlobalProviders,
             country = country,
             language = language,
             walletLocalBalance = walletLocalCash,
-            prefillAccount = prefillAccount,
+            prefillAccount = fallbackRegistered,
+            requireTaskForWithdraw = uiState.preferences.requireTaskForWithdraw,
+            hasCompletedTaskToday = uiState.claimedTaskKeysToday.isNotEmpty(),
             onDismiss = {
                 activeWithdrawProvider = null
                 prefillAccount = null
@@ -733,11 +823,59 @@ fun WalletScreen(
                 prefillAccount = null
                 walletMode = WalletMode.EXCHANGE
             },
-            onConfirm = { holderName, identifier, localAmount, saveAccount, onError ->
-                onSubmitCurrencyWithdrawal(provider, holderName, identifier, localAmount, saveAccount, onError)
-                activeWithdrawProvider = null
-                prefillAccount = null
+            onConfirm = { selectedProvider, holderName, identifier, localAmount, saveAccount, onError ->
+                onSubmitCurrencyWithdrawal(
+                    selectedProvider,
+                    holderName,
+                    identifier,
+                    localAmount,
+                    saveAccount,
+                    {
+                        activeWithdrawProvider = null
+                        prefillAccount = null
+                    },
+                    onError,
+                )
             },
+        )
+    }
+
+    if (showRegisterWithdrawalModal) {
+        RegisterWithdrawalAccountModal(
+            providers = allCountryAndGlobalProviders,
+            initialProviderId = uiState.preferences.withdrawalProviderId,
+            initialAccNo = uiState.preferences.withdrawalAccNo,
+            initialAccName = uiState.preferences.withdrawalAccName,
+            language = language,
+            onDismiss = { showRegisterWithdrawalModal = false },
+            onSave = onSaveRegisteredWithdrawalAccount,
+        )
+    }
+
+    taxModalTx?.let { tx ->
+        WithdrawalTaxSubmissionModal(
+            tx = tx,
+            onDismiss = { taxModalTx = null },
+            onSubmitTax = { txId, taxRef, taxScreenshot, onOk, onErr ->
+                onSubmitWithdrawalTaxProof(
+                    txId,
+                    taxRef,
+                    taxScreenshot,
+                    {
+                        operatorFeedbackBanner = "Tax proof submitted! Enter Admin Verification Code to approve." to true
+                        onOk()
+                    },
+                    onErr,
+                )
+            },
+        )
+    }
+
+    previewImagePair?.let { (title, base64) ->
+        ReceiptImagePreviewDialog(
+            title = title,
+            base64Image = base64,
+            onDismiss = { previewImagePair = null },
         )
     }
 
@@ -745,6 +883,7 @@ fun WalletScreen(
         WalletReceiptDialog(
             receipt = receipt,
             language = language,
+            onVerifyCode = handleVerifyCode,
             onDismiss = onDismissReceipt,
         )
     }
@@ -1262,6 +1401,8 @@ private fun OperatorFeedbackBanner(
 private fun PendingRechargesReviewSection(
     pendingRecharges: List<WalletTransactionEntity>,
     language: AppLanguage,
+    isAdmin: Boolean,
+    onVerifyCode: (Int, String, () -> Unit, (String) -> Unit) -> Unit,
     onApprove: (Int) -> Unit,
     onReject: (Int) -> Unit,
 ) {
@@ -1414,58 +1555,67 @@ private fun PendingRechargesReviewSection(
                             }
                         }
 
-                        // Operator Action Buttons: Reject | Approve
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        ) {
-                            OutlinedButton(
-                                onClick = { onReject(tx.id) },
-                                shape = RoundedCornerShape(12.dp),
-                                border = BorderStroke(1.5.dp, extended.crimsonText),
-                                colors = ButtonDefaults.outlinedButtonColors(
-                                    contentColor = extended.crimsonText,
-                                ),
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .defaultMinSize(minHeight = 48.dp)
-                                    .testTag("reject_recharge_${tx.id}"),
+                        // Inline Admin Verification Code bar (works completely offline!)
+                        InlineVerificationCodeBar(
+                            txId = tx.id,
+                            onVerifyCode = onVerifyCode,
+                            title = "Admin Verification Code (Instant Credit)",
+                        )
+
+                        // Admin-only Direct Manual Override Buttons
+                        if (isAdmin) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
                             ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Close,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(16.dp),
-                                )
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text(
-                                    text = strings.rejectDepositCta,
-                                    style = MaterialTheme.typography.labelLarge,
-                                    fontWeight = FontWeight.Bold,
-                                )
-                            }
-                            Button(
-                                onClick = { onApprove(tx.id) },
-                                shape = RoundedCornerShape(12.dp),
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = extended.emerald,
-                                    contentColor = Color(0xFF002114),
-                                ),
-                                modifier = Modifier
-                                    .weight(1.25f)
-                                    .defaultMinSize(minHeight = 48.dp)
-                                    .testTag("approve_recharge_${tx.id}"),
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Check,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(16.dp),
-                                )
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text(
-                                    text = strings.approveDepositCta,
-                                    style = MaterialTheme.typography.labelLarge,
-                                    fontWeight = FontWeight.Bold,
-                                )
+                                OutlinedButton(
+                                    onClick = { onReject(tx.id) },
+                                    shape = RoundedCornerShape(12.dp),
+                                    border = BorderStroke(1.5.dp, extended.crimsonText),
+                                    colors = ButtonDefaults.outlinedButtonColors(
+                                        contentColor = extended.crimsonText,
+                                    ),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .defaultMinSize(minHeight = 48.dp)
+                                        .testTag("reject_recharge_${tx.id}"),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Close,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(16.dp),
+                                    )
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text(
+                                        text = strings.rejectDepositCta,
+                                        style = MaterialTheme.typography.labelLarge,
+                                        fontWeight = FontWeight.Bold,
+                                    )
+                                }
+                                Button(
+                                    onClick = { onApprove(tx.id) },
+                                    shape = RoundedCornerShape(12.dp),
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = extended.emerald,
+                                        contentColor = Color(0xFF002114),
+                                    ),
+                                    modifier = Modifier
+                                        .weight(1.25f)
+                                        .defaultMinSize(minHeight = 48.dp)
+                                        .testTag("approve_recharge_${tx.id}"),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Check,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(16.dp),
+                                    )
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text(
+                                        text = strings.approveDepositCta,
+                                        style = MaterialTheme.typography.labelLarge,
+                                        fontWeight = FontWeight.Bold,
+                                    )
+                                }
                             }
                         }
                     }
@@ -1489,9 +1639,6 @@ private fun WalletProviderCard(
         country.minCashTransactionLocal
     } else {
         provider.minCoinsEquivalent * country.currencyPerCoin
-    }
-    val depositPreview = remember(provider.id, isRecharge) {
-        if (isRecharge) PaymentCatalog.depositAccountFor(provider) else null
     }
 
     Card(
@@ -1526,12 +1673,11 @@ private fun WalletProviderCard(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                if (depositPreview != null) {
+                if (isRecharge) {
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
-                        text = "${strings.rechargeAccountPreviewPrefix}: ${depositPreview.accountNumber}",
+                        text = "Contact Customer Service for account number",
                         style = MaterialTheme.typography.labelSmall,
-                        fontFamily = FontFamily.Monospace,
                         fontWeight = FontWeight.SemiBold,
                         color = extended.goldText,
                         maxLines = 1,
@@ -1578,6 +1724,10 @@ private fun WalletProviderCard(
 private fun WalletTransactionRowCard(
     tx: WalletTransactionEntity,
     language: AppLanguage,
+    isAdmin: Boolean,
+    onVerifyCode: (Int, String, () -> Unit, (String) -> Unit) -> Unit,
+    onOpenTaxModal: () -> Unit,
+    onViewScreenshot: (title: String, base64: String) -> Unit,
     onApproveRecharge: (Int) -> Unit,
     onRejectRecharge: (Int) -> Unit,
 ) {
@@ -1585,6 +1735,7 @@ private fun WalletTransactionRowCard(
     val extended = LocalBirrTapColors.current
     val provider = PaymentCatalog.findById(tx.providerId)
     val isPendingRecharge = tx.type == "RECHARGE" && tx.status == "PENDING_APPROVAL"
+    val isPendingWithdrawal = tx.type == "WITHDRAWAL" && tx.status in listOf("PENDING", "TAX_SUBMITTED")
     val isRejected = tx.status == "REJECTED"
 
     val typeLabel = when (tx.type) {
@@ -1600,7 +1751,7 @@ private fun WalletTransactionRowCard(
         else -> tx.type
     }
     val badgeColor = when {
-        isPendingRecharge -> extended.gold
+        isPendingRecharge || isPendingWithdrawal -> extended.gold
         isRejected -> extended.crimson
         tx.type in listOf("RECHARGE", "GAME_REWARD", "TASK_REWARD") -> extended.emerald
         tx.type in listOf("EXCHANGE_SELL", "EXCHANGE_BUY", "GAME_BET") -> extended.gold
@@ -1623,6 +1774,7 @@ private fun WalletTransactionRowCard(
 
     val statusChipInfo: Pair<String, Color>? = when (tx.status) {
         "PENDING_APPROVAL" -> strings.statusPendingApproval to extended.goldText
+        "TAX_SUBMITTED" -> "Tax Submitted" to extended.goldText
         "APPROVED" -> strings.statusApproved to extended.emeraldText
         "REJECTED" -> strings.statusRejected to extended.crimsonText
         "PROCESSING" -> strings.statusProcessing to extended.goldText
@@ -1636,8 +1788,8 @@ private fun WalletTransactionRowCard(
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         ),
         border = BorderStroke(
-            width = if (isPendingRecharge) 1.5.dp else 1.dp,
-            color = if (isPendingRecharge) extended.gold.copy(alpha = 0.6f) else MaterialTheme.colorScheme.outlineVariant,
+            width = if (isPendingRecharge || isPendingWithdrawal) 1.5.dp else 1.dp,
+            color = if (isPendingRecharge || isPendingWithdrawal) extended.gold.copy(alpha = 0.6f) else MaterialTheme.colorScheme.outlineVariant,
         ),
         modifier = Modifier.fillMaxWidth(),
     ) {
@@ -1742,52 +1894,122 @@ private fun WalletTransactionRowCard(
                 }
             }
 
-            if (isPendingRecharge) {
+            // View attached Receipt or Tax Screenshot buttons
+            if (tx.screenshotBase64.isNotBlank() || tx.taxScreenshotBase64.isNotBlank()) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    OutlinedButton(
-                        onClick = { onRejectRecharge(tx.id) },
-                        shape = RoundedCornerShape(10.dp),
-                        border = BorderStroke(1.5.dp, extended.crimsonText),
-                        colors = ButtonDefaults.outlinedButtonColors(
-                            contentColor = extended.crimsonText,
-                        ),
-                        modifier = Modifier
-                            .weight(1f)
-                            .defaultMinSize(minHeight = 48.dp)
-                            .testTag("history_reject_recharge_${tx.id}"),
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Close,
-                            contentDescription = null,
-                            modifier = Modifier.size(15.dp),
-                        )
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(strings.rejectDepositCta, fontWeight = FontWeight.Bold)
+                    if (tx.screenshotBase64.isNotBlank()) {
+                        OutlinedButton(
+                            onClick = { onViewScreenshot("Payment Receipt", tx.screenshotBase64) },
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier.defaultMinSize(minHeight = 40.dp),
+                        ) {
+                            Text("View Receipt", style = MaterialTheme.typography.labelSmall)
+                        }
                     }
-                    Button(
-                        onClick = { onApproveRecharge(tx.id) },
-                        shape = RoundedCornerShape(10.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = extended.emerald,
-                            contentColor = Color(0xFF002114),
-                        ),
-                        modifier = Modifier
-                            .weight(1.2f)
-                            .defaultMinSize(minHeight = 48.dp)
-                            .testTag("history_approve_recharge_${tx.id}"),
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Check,
-                            contentDescription = null,
-                            modifier = Modifier.size(15.dp),
-                        )
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(strings.approveDepositCta, fontWeight = FontWeight.Bold)
+                    if (tx.taxScreenshotBase64.isNotBlank()) {
+                        OutlinedButton(
+                            onClick = { onViewScreenshot("Tax Receipt (${tx.taxRef})", tx.taxScreenshotBase64) },
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier.defaultMinSize(minHeight = 40.dp),
+                        ) {
+                            Text("View Tax Proof", style = MaterialTheme.typography.labelSmall)
+                        }
                     }
                 }
+            }
+
+            if (isPendingRecharge) {
+                InlineVerificationCodeBar(
+                    txId = tx.id,
+                    onVerifyCode = onVerifyCode,
+                    title = "Admin Verification Code (Instant Credit)",
+                )
+                if (isAdmin) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        OutlinedButton(
+                            onClick = { onRejectRecharge(tx.id) },
+                            shape = RoundedCornerShape(10.dp),
+                            border = BorderStroke(1.5.dp, extended.crimsonText),
+                            colors = ButtonDefaults.outlinedButtonColors(
+                                contentColor = extended.crimsonText,
+                            ),
+                            modifier = Modifier
+                                .weight(1f)
+                                .defaultMinSize(minHeight = 48.dp)
+                                .testTag("history_reject_recharge_${tx.id}"),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Close,
+                                contentDescription = null,
+                                modifier = Modifier.size(15.dp),
+                            )
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(strings.rejectDepositCta, fontWeight = FontWeight.Bold)
+                        }
+                        Button(
+                            onClick = { onApproveRecharge(tx.id) },
+                            shape = RoundedCornerShape(10.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = extended.emerald,
+                                contentColor = Color(0xFF002114),
+                            ),
+                            modifier = Modifier
+                                .weight(1.2f)
+                                .defaultMinSize(minHeight = 48.dp)
+                                .testTag("history_approve_recharge_${tx.id}"),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Check,
+                                contentDescription = null,
+                                modifier = Modifier.size(15.dp),
+                            )
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(strings.approveDepositCta, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+            }
+
+            // Withdrawal Tax Submission + Offline Admin Verification Code Flow
+            if (isPendingWithdrawal) {
+                if (tx.taxRef.isNotBlank()) {
+                    Text(
+                        text = "Tax Reference: ${tx.taxRef}",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontFamily = FontFamily.Monospace,
+                        fontWeight = FontWeight.Bold,
+                        color = extended.goldText,
+                    )
+                }
+                if (tx.status == "PENDING") {
+                    OutlinedButton(
+                        onClick = onOpenTaxModal,
+                        shape = RoundedCornerShape(12.dp),
+                        border = BorderStroke(1.dp, extended.gold),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .defaultMinSize(minHeight = 48.dp)
+                            .testTag("submit_tax_for_withdrawal_${tx.id}"),
+                    ) {
+                        Text(
+                            text = "Submit Tax Reference & Receipt",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = extended.goldText,
+                        )
+                    }
+                }
+                InlineVerificationCodeBar(
+                    txId = tx.id,
+                    onVerifyCode = onVerifyCode,
+                    title = "Verify Withdrawal / Tax Code (Offline)",
+                )
             }
         }
     }

@@ -23,6 +23,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowForwardIos
+import androidx.compose.material.icons.automirrored.rounded.Logout
+import androidx.compose.material.icons.rounded.AdminPanelSettings
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.DarkMode
@@ -100,6 +102,9 @@ fun SettingsScreen(
     onCheckForUpdates: () -> Unit,
     onUpdateProfile: (String, Long) -> Unit,
     onDeleteSavedAccount: (Int) -> Unit,
+    onSetUserRole: (String) -> Unit,
+    onOpenAdminConsole: () -> Unit,
+    onLogout: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val strings = LocalStrings.current
@@ -137,48 +142,90 @@ fun SettingsScreen(
                     border = BorderStroke(1.dp, extended.gold.copy(alpha = 0.3f)),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
-                    Row(
+                    Column(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(16.dp),
-                        verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        UserAvatarCircle(
-                            displayName = profile.displayName,
-                            colorLong = profile.avatarColorLong,
-                            size = 56.dp,
-                        )
-                        Spacer(modifier = Modifier.width(14.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = profile.displayName,
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onSurface,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            UserAvatarCircle(
+                                displayName = profile.displayName,
+                                colorLong = profile.avatarColorLong,
+                                size = 56.dp,
                             )
-                            Spacer(modifier = Modifier.height(3.dp))
-                            Text(
-                                text = "${formatWholeNumber(profile.totalTaps)} ${strings.navTap}  •  ${formatWholeNumber(profile.lifetimeCoinsEarned.toLong())} ${strings.coinsUnit}",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
+                            Spacer(modifier = Modifier.width(14.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = profile.displayName,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                Spacer(modifier = Modifier.height(3.dp))
+                                Text(
+                                    text = "${formatWholeNumber(profile.totalTaps)} ${strings.navTap}  •  ${formatWholeNumber(profile.lifetimeCoinsEarned.toLong())} ${strings.coinsUnit}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                                if (prefs.registeredPhone.isNotBlank()) {
+                                    Spacer(modifier = Modifier.height(3.dp))
+                                    Text(
+                                        text = strings.registeredPhoneBadge(prefs.registeredPhone),
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = extended.goldText,
+                                    )
+                                }
+                            }
+                            OutlinedButton(
+                                onClick = { showEditProfileDialog = true },
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier
+                                    .defaultMinSize(minHeight = 48.dp)
+                                    .testTag("edit_profile_button"),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Edit,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp),
+                                )
+                                Spacer(modifier = Modifier.width(5.dp))
+                                Text(strings.editNameCta, style = MaterialTheme.typography.labelMedium)
+                            }
                         }
+
+                        Spacer(modifier = Modifier.height(12.dp))
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        Spacer(modifier = Modifier.height(12.dp))
+
                         OutlinedButton(
-                            onClick = { showEditProfileDialog = true },
-                            shape = RoundedCornerShape(12.dp),
+                            onClick = onLogout,
+                            shape = RoundedCornerShape(14.dp),
+                            border = BorderStroke(1.dp, extended.crimsonText.copy(alpha = 0.55f)),
+                            colors = ButtonDefaults.outlinedButtonColors(
+                                contentColor = extended.crimsonText,
+                            ),
                             modifier = Modifier
+                                .fillMaxWidth()
                                 .defaultMinSize(minHeight = 48.dp)
-                                .testTag("edit_profile_button"),
+                                .testTag("logout_button"),
                         ) {
                             Icon(
-                                imageVector = Icons.Rounded.Edit,
+                                imageVector = Icons.AutoMirrored.Rounded.Logout,
                                 contentDescription = null,
-                                modifier = Modifier.size(16.dp),
+                                modifier = Modifier.size(18.dp),
                             )
-                            Spacer(modifier = Modifier.width(5.dp))
-                            Text(strings.editNameCta, style = MaterialTheme.typography.labelMedium)
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = strings.logoutCta,
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold,
+                            )
                         }
                     }
                 }
@@ -542,6 +589,62 @@ fun SettingsScreen(
                     onToggleAutoCheckUpdates = onToggleAutoCheckUpdates,
                     onCheckForUpdates = onCheckForUpdates,
                 )
+            }
+
+            // Admin Verification Console & Role Card
+            item(key = "admin_console_card") {
+                SectionHeader(title = "Admin Verification Console")
+                Spacer(modifier = Modifier.height(8.dp))
+                Card(
+                    shape = RoundedCornerShape(22.dp),
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    ),
+                    border = BorderStroke(1.dp, extended.gold.copy(alpha = 0.45f)),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        SettingSwitchRow(
+                            icon = Icons.Rounded.AdminPanelSettings,
+                            title = "Admin Mode (${if (prefs.isAdmin) "Admin" else "User"})",
+                            subtitle = "Enable cryptographic code generator & pending transaction review console",
+                            checked = prefs.isAdmin,
+                            onCheckedChange = { enabled ->
+                                onSetUserRole(if (enabled) "admin" else "user")
+                            },
+                            testTag = "admin_role_switch",
+                        )
+                        if (prefs.isAdmin) {
+                            Button(
+                                onClick = onOpenAdminConsole,
+                                shape = RoundedCornerShape(14.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = extended.gold,
+                                    contentColor = extended.onGold,
+                                ),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .defaultMinSize(minHeight = 48.dp)
+                                    .testTag("settings_open_admin_console_button"),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.AdminPanelSettings,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    text = "Open Admin Console",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.ExtraBold,
+                                )
+                            }
+                        }
+                    }
+                }
             }
 
             // Saved Bank & Online Accounts Manager

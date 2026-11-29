@@ -1,6 +1,9 @@
 package com.example.data
 
 import android.content.Context
+import com.example.auth.PasswordSecurity
+import com.example.auth.VerificationCodeEngine
+import com.example.auth.VerificationResult
 import com.example.domain.CountryRegistry
 import com.example.domain.PaymentCatalog
 import com.example.domain.PaymentProvider
@@ -9,11 +12,15 @@ import com.example.domain.SupportedCountry
 import com.example.localization.AppLanguage
 import com.example.notifications.GoatNotificationHelper
 import com.example.notifications.GoatWorkScheduler
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
+import java.util.Calendar
 import java.util.Date
 import java.util.Locale
+import kotlin.math.abs
 import kotlin.random.Random
 
 class BirrTapRepository(
@@ -25,6 +32,8 @@ class BirrTapRepository(
     val savedAccountsFlow: Flow<List<SavedPayoutAccountEntity>> = dao.observeSavedAccounts()
     val walletTransactionsFlow: Flow<List<WalletTransactionEntity>> = dao.observeWalletTransactions()
     val leaderboardPeersFlow: Flow<List<LeaderboardPeerEntity>> = dao.observeLeaderboardPeers()
+    val generatedCodesFlow: Flow<List<GeneratedCodeEntity>> = dao.observeGeneratedCodes()
+    val usedCodesFlow: Flow<List<String>> = dao.observeUsedVerificationCodes()
     val preferencesFlow: Flow<UserPreferences> = preferencesRepository.preferencesFlow
 
     fun observeClaimedTasksToday(): Flow<List<String>> =
@@ -63,12 +72,70 @@ class BirrTapRepository(
         )
     }
 
+    suspend fun registerAccount(
+        displayName: String,
+        rawPhone: String,
+        rawPassword: String,
+    ): Result<Unit> {
+        val existingPrefs = preferencesRepository.preferencesFlow.first()
+        if (existingPrefs.hasRegisteredAccount) {
+            return Result.failure(IllegalStateException("ACCOUNT_EXISTS"))
+        }
+        if (!PasswordSecurity.isValidPhone(rawPhone)) {
+            return Result.failure(IllegalArgumentException("INVALID_PHONE"))
+        }
+        if (!PasswordSecurity.isValidPassword(rawPassword)) {
+            return Result.failure(IllegalArgumentException("INVALID_PASSWORD"))
+        }
+        val normalizedPhone = PasswordSecurity.normalizePhone(rawPhone)
+        val passwordHash = withContext(Dispatchers.Default) {
+            PasswordSecurity.hashPassword(rawPassword)
+        }
+        preferencesRepository.saveRegisteredAccount(
+            normalizedPhone = normalizedPhone,
+            passwordHash = passwordHash,
+        )
+        val cleanedName = displayName.trim().take(28)
+        if (cleanedName.isNotEmpty()) {
+            val current = dao.getProfileOnce() ?: UserProfileEntity(lastTapDayKey = currentDayKey())
+            dao.upsertProfile(current.copy(displayName = cleanedName))
+        }
+        return Result.success(Unit)
+    }
+
+    suspend fun loginAccount(
+        rawPhone: String,
+        rawPassword: String,
+    ): Result<Unit> {
+        if (!PasswordSecurity.isValidPhone(rawPhone)) {
+            return Result.failure(IllegalArgumentException("INVALID_PHONE"))
+        }
+        if (rawPassword.isEmpty()) {
+            return Result.failure(IllegalArgumentException("INVALID_PASSWORD"))
+        }
+        val prefs = preferencesRepository.preferencesFlow.first()
+        if (!prefs.hasRegisteredAccount) {
+            return Result.failure(IllegalStateException("NO_ACCOUNT"))
+        }
+        val inputKey = PasswordSecurity.phoneMatchKey(rawPhone)
+        val storedKey = PasswordSecurity.phoneMatchKey(prefs.registeredPhone)
+        val passwordOk = withContext(Dispatchers.Default) {
+            PasswordSecurity.verifyPassword(rawPassword, prefs.registeredPasswordHash)
+        }
+        return if (inputKey == storedKey && passwordOk) {
+            Result.success(Unit)
+        } else {
+            Result.failure(IllegalArgumentException("INVALID_CREDENTIALS"))
+        }
+    }
+
     suspend fun rechargeWallet(
         provider: PaymentProvider,
         country: SupportedCountry,
         localAmount: Double,
         transactionReference: String,
         senderName: String,
+        screenshotBase64: String = "",
     ): Result<WalletTransactionEntity> {
         if (localAmount + 0.001 < country.minCashTransactionLocal) {
             return Result.failure(
@@ -79,6 +146,7 @@ class BirrTapRepository(
         if (!PaymentCatalog.validateTransactionReference(cleanTxRef)) {
             return Result.failure(IllegalArgumentException("INVALID_TX_REF"))
         }
+        val prefs = preferencesRepository.preferencesFlow.first()
         val usdToAdd = country.localToUsd(localAmount)
         val tx = WalletTransactionEntity(
             referenceCode = buildReferenceCode("RCH-${provider.shortCode}"),
@@ -93,6 +161,9 @@ class BirrTapRepository(
             usdEquivalent = usdToAdd,
             status = "PENDING_APPROVAL",
             createdAt = System.currentTimeMillis(),
+            userPhone = prefs.registeredPhone,
+            description = "Recharge via ${provider.nameEn}",
+            screenshotBase64 = screenshotBase64,
         )
         val saved = dao.submitPendingRechargeTransaction(tx)
             ?: return Result.failure(IllegalStateException("DUPLICATE_TX_REF"))
@@ -201,11 +272,20 @@ class BirrTapRepository(
         localAmount: Double,
         saveAccount: Boolean,
     ): Result<WalletTransactionEntity> {
+        val prefs = preferencesRepository.preferencesFlow.first()
+        if (prefs.requireTaskForWithdraw) {
+            val claimedToday = dao.getClaimedTaskKeysForDayOnce(currentDayKey())
+            if (claimedToday.isEmpty()) {
+                return Result.failure(IllegalStateException("TASK_PREREQ_REQUIRED"))
+            }
+        }
         val usdToDeduct = country.localToUsd(localAmount)
-        val status = if (provider.processingTier == ProcessingTier.INSTANT) {
-            "PROCESSING"
-        } else {
-            "PENDING"
+        val todayWithdrawUsd = dao.sumTodayWithdrawalsUsd(startOfTodayMillis())
+        if (todayWithdrawUsd + usdToDeduct > DAILY_WITHDRAWAL_LIMIT_USD + 0.001) {
+            val remainingLocal = country.usdToLocal((DAILY_WITHDRAWAL_LIMIT_USD - todayWithdrawUsd).coerceAtLeast(0.0))
+            return Result.failure(
+                IllegalStateException("DAILY_LIMIT:${country.formatAmount(remainingLocal)}")
+            )
         }
         val tx = WalletTransactionEntity(
             referenceCode = buildReferenceCode("WD-${provider.shortCode}"),
@@ -218,8 +298,10 @@ class BirrTapRepository(
             localAmountDelta = -localAmount,
             currencyCode = country.currencyCode,
             usdEquivalent = usdToDeduct,
-            status = status,
+            status = "PENDING",
             createdAt = System.currentTimeMillis(),
+            userPhone = prefs.registeredPhone,
+            description = "Payout to ${provider.nameEn} (0–72 hours)",
         )
         val saved = dao.executeCurrencyWithdrawalTransaction(
             tx = tx,
@@ -228,7 +310,13 @@ class BirrTapRepository(
             todayKey = currentDayKey(),
         )
         return if (saved != null) {
-            val processingDelaySec = if (provider.processingTier == ProcessingTier.INSTANT) 5L else 8L
+            if (saveAccount) {
+                preferencesRepository.saveWithdrawalAccount(
+                    providerId = provider.id,
+                    accountNumber = accountIdentifier.trim(),
+                    accountHolderName = accountHolderName.trim(),
+                )
+            }
             GoatWorkScheduler.enqueueTransactionNotification(
                 context = appContext,
                 txId = saved.id,
@@ -236,13 +324,199 @@ class BirrTapRepository(
                 referenceCode = saved.referenceCode,
                 methodLabel = provider.nameEn,
                 amountSummary = country.formatAmount(localAmount),
-                delaySeconds = processingDelaySec,
-                markCompleted = true,
+                delaySeconds = 2L,
+                markCompleted = false,
             )
             Result.success(saved)
         } else {
             Result.failure(IllegalStateException("Insufficient ${country.currencyCode} cash wallet balance"))
         }
+    }
+
+    suspend fun submitWithdrawalTaxProof(
+        txId: Int,
+        taxRef: String,
+        taxScreenshotBase64: String,
+    ): Result<WalletTransactionEntity> {
+        val cleanRef = taxRef.trim().uppercase(Locale.US)
+        if (!PaymentCatalog.validateTransactionReference(cleanRef)) {
+            return Result.failure(IllegalArgumentException("INVALID_TX_REF"))
+        }
+        val updated = dao.submitWithdrawalTaxTransaction(
+            txId = txId,
+            taxRef = cleanRef,
+            taxScreenshotBase64 = taxScreenshotBase64,
+        ) ?: return Result.failure(IllegalStateException("Withdrawal is not awaiting tax submission"))
+        return Result.success(updated)
+    }
+
+    suspend fun verifyTransactionWithCode(
+        txId: Int,
+        enteredCode: String,
+    ): Result<WalletTransactionEntity> {
+        val tx = dao.getTransactionById(txId)
+            ?: return Result.failure(IllegalStateException("Transaction not found"))
+        val prefs = preferencesRepository.preferencesFlow.first()
+        val usedSet = dao.getUsedVerificationCodesOnce().toSet()
+        val phoneForTx = tx.userPhone.ifBlank { prefs.registeredPhone }
+        val amountAbs = abs(tx.localAmountDelta)
+
+        // For withdrawals with taxRef submitted, check against taxRef first, then referenceCode/accountIdentifier
+        val candidateRefs = buildList {
+            if (tx.type == "WITHDRAWAL") {
+                if (tx.taxRef.isNotBlank()) add(tx.taxRef)
+                add(tx.referenceCode)
+                add(tx.accountIdentifier)
+            } else {
+                add(tx.accountIdentifier)
+                add(tx.referenceCode)
+            }
+        }
+
+        val verification = withContext(Dispatchers.Default) {
+            var bestError: VerificationResult = VerificationResult.Mismatch
+            for (ref in candidateRefs) {
+                val res = VerificationCodeEngine.verifyCode(
+                    enteredCode = enteredCode,
+                    userPhone = phoneForTx,
+                    amount = amountAbs,
+                    reference = ref,
+                    usedCodes = usedSet,
+                )
+                if (res is VerificationResult.Valid) return@withContext res
+                if (res is VerificationResult.AlreadyUsed || res is VerificationResult.Expired) {
+                    bestError = res
+                } else if (res is VerificationResult.InvalidFormat && bestError is VerificationResult.Mismatch) {
+                    bestError = res
+                }
+            }
+            bestError
+        }
+
+        return when (verification) {
+            is VerificationResult.Valid -> {
+                if (tx.type == "RECHARGE") {
+                    val approved = dao.verifyAndApproveRechargeWithCode(
+                        txId = txId,
+                        canonicalCode = verification.canonicalCode,
+                        todayKey = currentDayKey(),
+                    ) ?: return Result.failure(IllegalStateException("CODE_ALREADY_USED"))
+                    val amountFormatted = formatTxLocalAmount(approved.localAmountDelta, approved.currencyCode)
+                    GoatWorkScheduler.enqueueTransactionNotification(
+                        context = appContext,
+                        txId = approved.id,
+                        txType = "RECHARGE_APPROVED",
+                        referenceCode = approved.accountIdentifier,
+                        methodLabel = approved.title,
+                        amountSummary = amountFormatted,
+                        delaySeconds = 1L,
+                        markCompleted = false,
+                    )
+                    Result.success(approved)
+                } else if (tx.type == "WITHDRAWAL") {
+                    val approved = dao.verifyAndApproveWithdrawalWithCode(
+                        txId = txId,
+                        canonicalCode = verification.canonicalCode,
+                    ) ?: return Result.failure(IllegalStateException("CODE_ALREADY_USED"))
+                    Result.success(approved)
+                } else {
+                    Result.failure(IllegalStateException("Unsupported transaction type"))
+                }
+            }
+            VerificationResult.InvalidFormat -> Result.failure(IllegalArgumentException("CODE_INVALID_FORMAT"))
+            VerificationResult.AlreadyUsed -> Result.failure(IllegalStateException("CODE_ALREADY_USED"))
+            VerificationResult.Expired -> Result.failure(IllegalStateException("CODE_EXPIRED"))
+            VerificationResult.Mismatch -> Result.failure(IllegalArgumentException("CODE_MISMATCH"))
+        }
+    }
+
+    suspend fun generateAdminVerificationCode(
+        phone: String,
+        amount: String,
+        reference: String,
+        expiryMinutes: Long,
+    ): Result<GeneratedCodeEntity> {
+        val cleanRef = reference.trim()
+        val parsedAmount = amount.trim().replace(",", "").toDoubleOrNull()
+        if (phone.trim().isEmpty()) {
+            return Result.failure(IllegalArgumentException("Phone or ALL is required"))
+        }
+        if (parsedAmount == null || parsedAmount <= 0.0) {
+            return Result.failure(IllegalArgumentException("Enter a valid positive amount"))
+        }
+        if (cleanRef.length < 3) {
+            return Result.failure(IllegalArgumentException("Enter a valid reference or tax ID"))
+        }
+        val output = withContext(Dispatchers.Default) {
+            VerificationCodeEngine.generateCode(
+                phone = phone,
+                amount = amount,
+                reference = cleanRef,
+                expiryMinutesFromNow = expiryMinutes,
+            )
+        }
+        val entity = GeneratedCodeEntity(
+            code = output.code,
+            phone = output.normalizedPhone,
+            amount = output.normalizedAmount,
+            reference = output.normalizedRef,
+            expiryTime = output.expiryEpochSeconds,
+            createdAt = System.currentTimeMillis(),
+        )
+        val insertedId = dao.insertGeneratedCode(entity)
+        return Result.success(entity.copy(id = insertedId.toInt()))
+    }
+
+    suspend fun approveWithdrawal(txId: Int): Result<WalletTransactionEntity> {
+        val approved = dao.approveWithdrawalTransaction(txId)
+            ?: return Result.failure(IllegalStateException("Withdrawal is no longer pending"))
+        return Result.success(approved)
+    }
+
+    suspend fun rejectWithdrawal(txId: Int): Result<WalletTransactionEntity> {
+        val rejected = dao.rejectWithdrawalAndRefundTransaction(txId = txId, todayKey = currentDayKey())
+            ?: return Result.failure(IllegalStateException("Withdrawal is no longer pending"))
+        return Result.success(rejected)
+    }
+
+    suspend fun setUserRole(role: String) = preferencesRepository.setUserRole(role)
+
+    suspend fun saveRegisteredWithdrawalAccount(
+        providerId: String,
+        accountNumber: String,
+        accountHolderName: String,
+    ) {
+        preferencesRepository.saveWithdrawalAccount(
+            providerId = providerId,
+            accountNumber = accountNumber,
+            accountHolderName = accountHolderName,
+        )
+        val existing = dao.findSavedAccount(providerId, accountNumber.trim())
+        if (existing == null) {
+            dao.insertSavedAccount(
+                SavedPayoutAccountEntity(
+                    providerId = providerId,
+                    accountHolderName = accountHolderName.trim(),
+                    accountIdentifier = accountNumber.trim(),
+                )
+            )
+        }
+    }
+
+    suspend fun setRequireTaskForWithdraw(required: Boolean) =
+        preferencesRepository.setRequireTaskForWithdraw(required)
+
+    private fun startOfTodayMillis(): Long {
+        val cal = Calendar.getInstance()
+        cal.set(Calendar.HOUR_OF_DAY, 0)
+        cal.set(Calendar.MINUTE, 0)
+        cal.set(Calendar.SECOND, 0)
+        cal.set(Calendar.MILLISECOND, 0)
+        return cal.timeInMillis
+    }
+
+    companion object {
+        const val DAILY_WITHDRAWAL_LIMIT_USD: Double = 250.0
     }
 
     suspend fun purchaseLevelWithCoins(targetLevel: Int): Result<WalletTransactionEntity> {

@@ -30,6 +30,7 @@ import androidx.compose.material.icons.outlined.SportsEsports
 import androidx.compose.material.icons.outlined.TaskAlt
 import androidx.compose.material.icons.outlined.TouchApp
 import androidx.compose.material.icons.rounded.AccountBalanceWallet
+import androidx.compose.material.icons.rounded.AdminPanelSettings
 import androidx.compose.material.icons.rounded.EmojiEvents
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.SportsEsports
@@ -83,8 +84,13 @@ import com.example.notifications.GoatNotificationHelper
 import com.example.notifications.GoatWorkScheduler
 import com.example.ui.components.LanguageTogglePill
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.height
+import androidx.compose.material3.CircularProgressIndicator
+import com.example.ui.screens.AdminConsoleScreen
 import com.example.ui.screens.AppUpdatePromptDialog
+import com.example.ui.screens.AuthScreen
 import com.example.ui.screens.GamesScreen
 import com.example.ui.screens.LeaderboardScreen
 import com.example.ui.screens.SettingsScreen
@@ -102,6 +108,7 @@ object BirrTapRoutes {
     const val WALLET = "wallet"
     const val LEADERBOARD = "leaderboard"
     const val SETTINGS = "settings"
+    const val ADMIN = "admin_console"
 }
 
 private data class NavDestinationItem(
@@ -145,9 +152,9 @@ fun BirrTapApp(
         }
     }
 
-    // Request POST_NOTIFICATIONS runtime permission once on Android 13+ when notifications are enabled
-    LaunchedEffect(uiState.isLoaded) {
-        if (uiState.isLoaded && !hasAutoRequestedPermission) {
+    // Request POST_NOTIFICATIONS runtime permission once on Android 13+ after authentication
+    LaunchedEffect(uiState.isLoaded, uiState.isAuthenticated) {
+        if (uiState.isLoaded && uiState.isAuthenticated && !hasAutoRequestedPermission) {
             hasAutoRequestedPermission = true
             hasNotificationPermission = GoatNotificationHelper.hasNotificationPermission(context)
             if (
@@ -163,10 +170,11 @@ fun BirrTapApp(
     // Keep WorkManager periodic daily task reminder synchronized with saved user preferences
     LaunchedEffect(
         uiState.isLoaded,
+        uiState.isAuthenticated,
         uiState.preferences.dailyRemindersEnabled,
         uiState.preferences.reminderHour,
     ) {
-        if (uiState.isLoaded) {
+        if (uiState.isLoaded && uiState.isAuthenticated) {
             GoatWorkScheduler.syncDailyTaskReminder(
                 context = context,
                 enabled = uiState.preferences.dailyRemindersEnabled,
@@ -175,13 +183,14 @@ fun BirrTapApp(
         }
     }
 
-    // Automatically check for a newer GOAT update on launch and keep periodic background checks synced
+    // Automatically check for a newer GOAT update after sign-in and keep periodic background checks synced
     var hasAutoCheckedUpdates by remember { mutableStateOf(false) }
     LaunchedEffect(
         uiState.isLoaded,
+        uiState.isAuthenticated,
         uiState.preferences.autoCheckUpdates,
     ) {
-        if (uiState.isLoaded) {
+        if (uiState.isLoaded && uiState.isAuthenticated) {
             GoatWorkScheduler.syncPeriodicUpdateCheck(
                 context = context,
                 enabled = uiState.preferences.autoCheckUpdates,
@@ -191,6 +200,48 @@ fun BirrTapApp(
                 viewModel.checkForAppUpdate(isAutoCheck = true)
             }
         }
+    }
+
+    // Gate access: wait for local storage to load, then require Register (new user) or Log In (returning user)
+    if (!uiState.isLoaded) {
+        Box(
+            modifier = modifier
+                .fillMaxSize()
+                .background(MaterialTheme.colorScheme.background),
+            contentAlignment = Alignment.Center,
+        ) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Image(
+                    painter = painterResource(id = R.drawable.img_goat_logo),
+                    contentDescription = strings.appName,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .size(84.dp)
+                        .clip(CircleShape)
+                        .border(2.dp, extended.gold, CircleShape),
+                )
+                Spacer(modifier = Modifier.height(16.dp))
+                CircularProgressIndicator(
+                    color = extended.gold,
+                    strokeWidth = 3.dp,
+                    modifier = Modifier.size(30.dp),
+                )
+            }
+        }
+        return
+    }
+
+    if (!uiState.isAuthenticated) {
+        AuthScreen(
+            hasRegisteredAccount = uiState.preferences.hasRegisteredAccount,
+            savedPhone = uiState.preferences.registeredPhone,
+            language = uiState.preferences.language,
+            onToggleLanguage = viewModel::toggleLanguage,
+            onRegister = viewModel::registerWithPhone,
+            onLogin = viewModel::loginWithPhone,
+            modifier = modifier,
+        )
+        return
     }
 
     val navItems = listOf(
@@ -234,6 +285,8 @@ fun BirrTapApp(
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = navBackStackEntry?.destination
     val isSettingsRoute = currentDestination?.route == BirrTapRoutes.SETTINGS
+    val isAdminRoute = currentDestination?.route == BirrTapRoutes.ADMIN
+    val isSecondaryRoute = isSettingsRoute || isAdminRoute
 
     val navigateToTab: (String) -> Unit = { route ->
         navController.navigate(route) {
@@ -245,10 +298,10 @@ fun BirrTapApp(
         }
     }
 
-    // Navigate directly to Tasks, Wallet, or Settings when the user taps a WorkManager notification
-    LaunchedEffect(pendingNavRoute) {
+    // Navigate directly to Tasks, Wallet, or Settings after sign-in when the user taps a WorkManager notification
+    LaunchedEffect(pendingNavRoute, uiState.isAuthenticated) {
         val target = pendingNavRoute
-        if (!target.isNullOrBlank()) {
+        if (uiState.isAuthenticated && !target.isNullOrBlank()) {
             if (target == BirrTapRoutes.SETTINGS) {
                 navController.navigate(BirrTapRoutes.SETTINGS) {
                     launchSingleTop = true
@@ -276,7 +329,7 @@ fun BirrTapApp(
                         titleContentColor = MaterialTheme.colorScheme.onBackground,
                     ),
                     navigationIcon = {
-                        if (isSettingsRoute) {
+                        if (isSecondaryRoute) {
                             IconButton(
                                 onClick = { navController.popBackStack() },
                                 modifier = Modifier
@@ -294,6 +347,12 @@ fun BirrTapApp(
                         if (isSettingsRoute) {
                             Text(
                                 text = strings.settingsTitle,
+                                style = MaterialTheme.typography.titleLarge,
+                                fontWeight = FontWeight.Bold,
+                            )
+                        } else if (isAdminRoute) {
+                            Text(
+                                text = "Admin Console",
                                 style = MaterialTheme.typography.titleLarge,
                                 fontWeight = FontWeight.Bold,
                             )
@@ -322,6 +381,24 @@ fun BirrTapApp(
                             onToggle = viewModel::toggleLanguage,
                             modifier = Modifier.padding(end = 4.dp),
                         )
+                        if (!isSecondaryRoute && uiState.preferences.isAdmin) {
+                            IconButton(
+                                onClick = {
+                                    navController.navigate(BirrTapRoutes.ADMIN) {
+                                        launchSingleTop = true
+                                    }
+                                },
+                                modifier = Modifier
+                                    .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                                    .testTag("open_admin_console_button"),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.AdminPanelSettings,
+                                    contentDescription = "Admin Console",
+                                    tint = extended.gold,
+                                )
+                            }
+                        }
                         if (!isSettingsRoute) {
                             val hasAvailableUpdate = uiState.updateStatus is AppUpdateStatus.UpdateAvailable
                             IconButton(
@@ -356,7 +433,7 @@ fun BirrTapApp(
                 )
             },
             bottomBar = {
-                if (!useNavRail && !isSettingsRoute) {
+                if (!useNavRail && !isSecondaryRoute) {
                     NavigationBar(
                         containerColor = MaterialTheme.colorScheme.surface,
                         windowInsets = WindowInsets.navigationBars,
@@ -399,7 +476,7 @@ fun BirrTapApp(
                     .fillMaxSize()
                     .padding(innerPadding),
             ) {
-                if (useNavRail && !isSettingsRoute) {
+                if (useNavRail && !isSecondaryRoute) {
                     NavigationRail(
                         containerColor = MaterialTheme.colorScheme.surface,
                     ) {
@@ -565,6 +642,9 @@ private fun BirrTapNavHost(
                 uiState = uiState,
                 onSelectCountryOverride = viewModel::setCountryOverride,
                 onSubmitRecharge = viewModel::submitRecharge,
+                onVerifyTransactionWithCode = viewModel::verifyTransactionWithCode,
+                onSubmitWithdrawalTaxProof = viewModel::submitWithdrawalTaxProof,
+                onSaveRegisteredWithdrawalAccount = viewModel::saveRegisteredWithdrawalAccount,
                 onApproveRecharge = viewModel::approveRecharge,
                 onRejectRecharge = viewModel::rejectRecharge,
                 onExchangeCoinsToCurrency = viewModel::exchangeCoinsToCurrency,
@@ -611,6 +691,24 @@ private fun BirrTapNavHost(
                 onCheckForUpdates = { viewModel.checkForAppUpdate(isAutoCheck = false) },
                 onUpdateProfile = viewModel::updateProfile,
                 onDeleteSavedAccount = viewModel::deleteSavedAccount,
+                onSetUserRole = viewModel::setUserRole,
+                onOpenAdminConsole = {
+                    navController.navigate(BirrTapRoutes.ADMIN) {
+                        launchSingleTop = true
+                    }
+                },
+                onLogout = viewModel::logout,
+            )
+        }
+        composable(BirrTapRoutes.ADMIN) {
+            AdminConsoleScreen(
+                uiState = uiState,
+                onGenerateCode = viewModel::generateAdminCode,
+                onApproveRecharge = viewModel::approveRecharge,
+                onRejectRecharge = viewModel::rejectRecharge,
+                onApproveWithdrawal = viewModel::approveWithdrawal,
+                onRejectWithdrawal = viewModel::rejectWithdrawal,
+                onToggleRequireTaskForWithdraw = viewModel::setRequireTaskForWithdraw,
             )
         }
     }

@@ -29,7 +29,23 @@ data class UserPreferences(
     val autoCheckUpdates: Boolean = true,
     val dismissedUpdateVersion: String = "",
     val lastNotifiedUpdateVersion: String = "",
-)
+    val registeredPhone: String = "",
+    val registeredPasswordHash: String = "",
+    val userRole: String = "user", // "user" or "admin"
+    val withdrawalProviderId: String = "",
+    val withdrawalAccNo: String = "",
+    val withdrawalAccName: String = "",
+    val requireTaskForWithdraw: Boolean = false,
+) {
+    val hasRegisteredAccount: Boolean
+        get() = registeredPhone.isNotBlank() && registeredPasswordHash.isNotBlank()
+
+    val isAdmin: Boolean
+        get() = userRole == "admin"
+
+    val hasRegisteredWithdrawalAccount: Boolean
+        get() = withdrawalProviderId.isNotBlank() && withdrawalAccNo.isNotBlank() && withdrawalAccName.isNotBlank()
+}
 
 class UserPreferencesRepository(private val context: Context) {
     private object Keys {
@@ -43,6 +59,13 @@ class UserPreferencesRepository(private val context: Context) {
         val AUTO_CHECK_UPDATES = booleanPreferencesKey("auto_check_updates")
         val DISMISSED_UPDATE_VERSION = stringPreferencesKey("dismissed_update_version")
         val LAST_NOTIFIED_UPDATE_VERSION = stringPreferencesKey("last_notified_update_version")
+        val REGISTERED_PHONE = stringPreferencesKey("registered_phone")
+        val REGISTERED_PASSWORD_HASH = stringPreferencesKey("registered_password_hash")
+        val USER_ROLE = stringPreferencesKey("user_role")
+        val WITHDRAWAL_PROVIDER_ID = stringPreferencesKey("withdrawal_provider_id")
+        val WITHDRAWAL_ACC_NO = stringPreferencesKey("withdrawal_acc_no")
+        val WITHDRAWAL_ACC_NAME = stringPreferencesKey("withdrawal_acc_name")
+        val REQUIRE_TASK_FOR_WITHDRAW = booleanPreferencesKey("require_task_for_withdraw")
     }
 
     private val detectedIso: String by lazy {
@@ -68,6 +91,13 @@ class UserPreferencesRepository(private val context: Context) {
             autoCheckUpdates = prefs[Keys.AUTO_CHECK_UPDATES] ?: true,
             dismissedUpdateVersion = prefs[Keys.DISMISSED_UPDATE_VERSION].orEmpty(),
             lastNotifiedUpdateVersion = prefs[Keys.LAST_NOTIFIED_UPDATE_VERSION].orEmpty(),
+            registeredPhone = prefs[Keys.REGISTERED_PHONE].orEmpty(),
+            registeredPasswordHash = prefs[Keys.REGISTERED_PASSWORD_HASH].orEmpty(),
+            userRole = if (prefs[Keys.USER_ROLE] == "admin") "admin" else "user",
+            withdrawalProviderId = prefs[Keys.WITHDRAWAL_PROVIDER_ID].orEmpty(),
+            withdrawalAccNo = prefs[Keys.WITHDRAWAL_ACC_NO].orEmpty(),
+            withdrawalAccName = prefs[Keys.WITHDRAWAL_ACC_NAME].orEmpty(),
+            requireTaskForWithdraw = prefs[Keys.REQUIRE_TASK_FOR_WITHDRAW] ?: false,
         )
     }
 
@@ -132,6 +162,38 @@ class UserPreferencesRepository(private val context: Context) {
     suspend fun setLastNotifiedUpdateVersion(version: String) {
         context.goatDataStore.edit { prefs ->
             prefs[Keys.LAST_NOTIFIED_UPDATE_VERSION] = version.trim()
+        }
+    }
+
+    suspend fun saveRegisteredAccount(normalizedPhone: String, passwordHash: String) {
+        context.goatDataStore.edit { prefs ->
+            prefs[Keys.REGISTERED_PHONE] = normalizedPhone
+            prefs[Keys.REGISTERED_PASSWORD_HASH] = passwordHash
+        }
+    }
+
+    suspend fun setUserRole(role: String) {
+        val safeRole = if (role == "admin") "admin" else "user"
+        context.goatDataStore.edit { prefs ->
+            prefs[Keys.USER_ROLE] = safeRole
+        }
+    }
+
+    suspend fun saveWithdrawalAccount(
+        providerId: String,
+        accountNumber: String,
+        accountHolderName: String,
+    ) {
+        context.goatDataStore.edit { prefs ->
+            prefs[Keys.WITHDRAWAL_PROVIDER_ID] = providerId.trim()
+            prefs[Keys.WITHDRAWAL_ACC_NO] = accountNumber.trim()
+            prefs[Keys.WITHDRAWAL_ACC_NAME] = accountHolderName.trim()
+        }
+    }
+
+    suspend fun setRequireTaskForWithdraw(required: Boolean) {
+        context.goatDataStore.edit { prefs ->
+            prefs[Keys.REQUIRE_TASK_FOR_WITHDRAW] = required
         }
     }
 }

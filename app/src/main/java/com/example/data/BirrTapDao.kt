@@ -55,6 +55,41 @@ interface BirrTapDao {
 
     @Query(
         "UPDATE wallet_transactions " +
+            "SET taxRef = :taxRef, taxScreenshotBase64 = :taxScreenshotBase64, status = 'TAX_SUBMITTED' " +
+            "WHERE id = :txId"
+    )
+    suspend fun updateWithdrawalTaxProof(
+        txId: Int,
+        taxRef: String,
+        taxScreenshotBase64: String,
+    )
+
+    @Query(
+        "SELECT COALESCE(SUM(usdEquivalent), 0.0) FROM wallet_transactions " +
+            "WHERE type = 'WITHDRAWAL' AND status != 'REJECTED' AND createdAt >= :startOfDayMillis"
+    )
+    suspend fun sumTodayWithdrawalsUsd(startOfDayMillis: Long): Double
+
+    @Query("SELECT code FROM used_verification_codes")
+    fun observeUsedVerificationCodes(): Flow<List<String>>
+
+    @Query("SELECT code FROM used_verification_codes")
+    suspend fun getUsedVerificationCodesOnce(): List<String>
+
+    @Query("SELECT COUNT(*) FROM used_verification_codes WHERE code = :code")
+    suspend fun countUsedCode(code: String): Int
+
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    suspend fun insertUsedCode(entity: UsedVerificationCodeEntity)
+
+    @Query("SELECT * FROM generated_verification_codes ORDER BY createdAt DESC")
+    fun observeGeneratedCodes(): Flow<List<GeneratedCodeEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertGeneratedCode(entity: GeneratedCodeEntity): Long
+
+    @Query(
+        "UPDATE wallet_transactions " +
             "SET type = :type, accountIdentifier = :accountIdentifier, coinsDelta = :coinsDelta, " +
             "usdEquivalent = :usdEquivalent, status = :status " +
             "WHERE id = :txId"
@@ -174,6 +209,107 @@ interface BirrTapDao {
     ): WalletTransactionEntity? {
         val existing = getTransactionById(txId) ?: return null
         if (existing.type != "RECHARGE" || existing.status != "PENDING_APPROVAL") return null
+        updateTransactionStatus(txId = txId, status = "REJECTED")
+        return existing.copy(status = "REJECTED")
+    }
+
+    /**
+     * Offline cryptographic recharge approval:
+     * Atomically verifies code is unused and recharge is PENDING_APPROVAL,
+     * marks code used, sets status APPROVED, and credits walletFiatUsd once.
+     */
+    @Transaction
+    suspend fun verifyAndApproveRechargeWithCode(
+        txId: Int,
+        canonicalCode: String,
+        todayKey: String,
+    ): WalletTransactionEntity? {
+        if (countUsedCode(canonicalCode) > 0) return null
+        val existing = getTransactionById(txId) ?: return null
+        if (existing.type != "RECHARGE" || existing.status != "PENDING_APPROVAL") return null
+        insertUsedCode(UsedVerificationCodeEntity(code = canonicalCode, txId = txId))
+        val base = resetDailyIfNeeded(getProfileOnce() ?: UserProfileEntity(lastTapDayKey = todayKey), todayKey)
+        upsertProfile(
+            base.copy(
+                walletFiatUsd = base.walletFiatUsd + existing.usdEquivalent,
+            )
+        )
+        updateTransactionStatus(txId = txId, status = "APPROVED")
+        return existing.copy(status = "APPROVED")
+    }
+
+    /**
+     * Submits tax reference and compressed screenshot for a pending withdrawal,
+     * transitioning status from PENDING to TAX_SUBMITTED.
+     */
+    @Transaction
+    suspend fun submitWithdrawalTaxTransaction(
+        txId: Int,
+        taxRef: String,
+        taxScreenshotBase64: String,
+    ): WalletTransactionEntity? {
+        val existing = getTransactionById(txId) ?: return null
+        if (existing.type != "WITHDRAWAL" || existing.status != "PENDING") return null
+        updateWithdrawalTaxProof(
+            txId = txId,
+            taxRef = taxRef,
+            taxScreenshotBase64 = taxScreenshotBase64,
+        )
+        return existing.copy(
+            taxRef = taxRef,
+            taxScreenshotBase64 = taxScreenshotBase64,
+            status = "TAX_SUBMITTED",
+        )
+    }
+
+    /**
+     * Offline cryptographic withdrawal / tax approval:
+     * Atomically verifies code is unused and withdrawal is PENDING or TAX_SUBMITTED,
+     * marks code used, and sets status APPROVED.
+     */
+    @Transaction
+    suspend fun verifyAndApproveWithdrawalWithCode(
+        txId: Int,
+        canonicalCode: String,
+    ): WalletTransactionEntity? {
+        if (countUsedCode(canonicalCode) > 0) return null
+        val existing = getTransactionById(txId) ?: return null
+        if (existing.type != "WITHDRAWAL" || existing.status !in listOf("PENDING", "TAX_SUBMITTED")) return null
+        insertUsedCode(UsedVerificationCodeEntity(code = canonicalCode, txId = txId))
+        updateTransactionStatus(txId = txId, status = "APPROVED")
+        return existing.copy(status = "APPROVED")
+    }
+
+    /**
+     * Admin manual approval for a PENDING or TAX_SUBMITTED withdrawal.
+     */
+    @Transaction
+    suspend fun approveWithdrawalTransaction(
+        txId: Int,
+    ): WalletTransactionEntity? {
+        val existing = getTransactionById(txId) ?: return null
+        if (existing.type != "WITHDRAWAL" || existing.status !in listOf("PENDING", "TAX_SUBMITTED")) return null
+        updateTransactionStatus(txId = txId, status = "APPROVED")
+        return existing.copy(status = "APPROVED")
+    }
+
+    /**
+     * Admin manual rejection for a PENDING or TAX_SUBMITTED withdrawal:
+     * Atomically marks it REJECTED and refunds tx.usdEquivalent back to walletFiatUsd.
+     */
+    @Transaction
+    suspend fun rejectWithdrawalAndRefundTransaction(
+        txId: Int,
+        todayKey: String,
+    ): WalletTransactionEntity? {
+        val existing = getTransactionById(txId) ?: return null
+        if (existing.type != "WITHDRAWAL" || existing.status !in listOf("PENDING", "TAX_SUBMITTED")) return null
+        val base = resetDailyIfNeeded(getProfileOnce() ?: UserProfileEntity(lastTapDayKey = todayKey), todayKey)
+        upsertProfile(
+            base.copy(
+                walletFiatUsd = base.walletFiatUsd + existing.usdEquivalent,
+            )
+        )
         updateTransactionStatus(txId = txId, status = "REJECTED")
         return existing.copy(status = "REJECTED")
     }

@@ -51,7 +51,30 @@ data class WalletTransactionEntity(
     val localAmountDelta: Double,
     val currencyCode: String,
     val usdEquivalent: Double,
-    val status: String, // COMPLETED, PROCESSING, PENDING
+    val status: String, // PENDING_APPROVAL, PENDING, TAX_SUBMITTED, APPROVED, REJECTED, COMPLETED, PROCESSING
+    val createdAt: Long = System.currentTimeMillis(),
+    val userPhone: String = "",
+    val description: String = "",
+    val screenshotBase64: String = "",
+    val taxRef: String = "",
+    val taxScreenshotBase64: String = "",
+)
+
+@Entity(tableName = "used_verification_codes")
+data class UsedVerificationCodeEntity(
+    @PrimaryKey val code: String,
+    val txId: Int,
+    val usedAt: Long = System.currentTimeMillis(),
+)
+
+@Entity(tableName = "generated_verification_codes")
+data class GeneratedCodeEntity(
+    @PrimaryKey(autoGenerate = true) val id: Int = 0,
+    val code: String,
+    val phone: String,
+    val amount: String,
+    val reference: String,
+    val expiryTime: Long, // Epoch seconds
     val createdAt: Long = System.currentTimeMillis(),
 )
 
