@@ -102,7 +102,6 @@ fun SettingsScreen(
     onCheckForUpdates: () -> Unit,
     onUpdateProfile: (String, Long) -> Unit,
     onDeleteSavedAccount: (Int) -> Unit,
-    onSetUserRole: (String) -> Unit,
     onOpenAdminConsole: () -> Unit,
     onLogout: () -> Unit,
     modifier: Modifier = Modifier,
@@ -591,33 +590,47 @@ fun SettingsScreen(
                 )
             }
 
-            // Admin Verification Console & Role Card
-            item(key = "admin_console_card") {
-                SectionHeader(title = "Admin Verification Console")
-                Spacer(modifier = Modifier.height(8.dp))
-                Card(
-                    shape = RoundedCornerShape(22.dp),
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    ),
-                    border = BorderStroke(1.dp, extended.gold.copy(alpha = 0.45f)),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Column(
-                        modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
+            // Admin Verification Console (exclusively visible to authenticated Admin account)
+            if (uiState.isAdmin) {
+                item(key = "admin_console_card") {
+                    SectionHeader(title = "Admin Verification Console")
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Card(
+                        shape = RoundedCornerShape(22.dp),
+                        colors = CardDefaults.cardColors(
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        ),
+                        border = BorderStroke(1.dp, extended.gold.copy(alpha = 0.45f)),
+                        modifier = Modifier.fillMaxWidth(),
                     ) {
-                        SettingSwitchRow(
-                            icon = Icons.Rounded.AdminPanelSettings,
-                            title = "Admin Mode (${if (prefs.isAdmin) "Admin" else "User"})",
-                            subtitle = "Enable cryptographic code generator & pending transaction review console",
-                            checked = prefs.isAdmin,
-                            onCheckedChange = { enabled ->
-                                onSetUserRole(if (enabled) "admin" else "user")
-                            },
-                            testTag = "admin_role_switch",
-                        )
-                        if (prefs.isAdmin) {
+                        Column(
+                            modifier = Modifier.padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.AdminPanelSettings,
+                                    contentDescription = null,
+                                    tint = extended.gold,
+                                    modifier = Modifier.size(22.dp),
+                                )
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = "Admin Session Active",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                    )
+                                    Text(
+                                        text = "Access cryptographic code generator and pending transaction review queue",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                            }
                             Button(
                                 onClick = onOpenAdminConsole,
                                 shape = RoundedCornerShape(14.dp),

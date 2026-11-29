@@ -502,7 +502,7 @@ fun WalletScreen(
                         WalletTransactionRowCard(
                             tx = tx,
                             language = language,
-                            isAdmin = uiState.preferences.isAdmin,
+                            isAdmin = uiState.isAdmin,
                             onVerifyCode = handleVerifyCode,
                             onOpenTaxModal = { taxModalTx = tx },
                             onViewScreenshot = { title, b64 -> previewImagePair = title to b64 },
@@ -644,7 +644,7 @@ fun WalletScreen(
                                 PendingRechargesReviewSection(
                                     pendingRecharges = pendingRecharges,
                                     language = language,
-                                    isAdmin = uiState.preferences.isAdmin,
+                                    isAdmin = uiState.isAdmin,
                                     onVerifyCode = handleVerifyCode,
                                     onApprove = handleApprove,
                                     onReject = handleReject,

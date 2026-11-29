@@ -1,5 +1,6 @@
 package com.example.data
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.PrimaryKey
 
@@ -53,11 +54,11 @@ data class WalletTransactionEntity(
     val usdEquivalent: Double,
     val status: String, // PENDING_APPROVAL, PENDING, TAX_SUBMITTED, APPROVED, REJECTED, COMPLETED, PROCESSING
     val createdAt: Long = System.currentTimeMillis(),
-    val userPhone: String = "",
-    val description: String = "",
-    val screenshotBase64: String = "",
-    val taxRef: String = "",
-    val taxScreenshotBase64: String = "",
+    @ColumnInfo(defaultValue = "") val userPhone: String = "",
+    @ColumnInfo(defaultValue = "") val description: String = "",
+    @ColumnInfo(defaultValue = "") val screenshotBase64: String = "",
+    @ColumnInfo(defaultValue = "") val taxRef: String = "",
+    @ColumnInfo(defaultValue = "") val taxScreenshotBase64: String = "",
 )
 
 @Entity(tableName = "used_verification_codes")

@@ -13,884 +13,327 @@ enum class AppLanguage(val code: String, val nativeLabel: String, val shortBadge
     }
 }
 
+/**
+ * Interface-backed localization contract (avoids the JVM/DEX 255-parameter constructor limit
+ * that caused ClassFormatError when AppStrings was a large data class).
+ */
 @Immutable
-data class AppStrings(
-    val appName: String,
-    val tagline: String,
+interface AppStrings {
+    val appName: String
+    val tagline: String
+
     // Navigation tabs
-    val navTap: String,
-    val navGames: String,
-    val navTasks: String,
-    val navWallet: String,
-    val navLeaderboard: String,
-    val navSettings: String,
-    val backContentDesc: String,
+    val navTap: String
+    val navGames: String
+    val navTasks: String
+    val navWallet: String
+    val navLeaderboard: String
+    val navSettings: String
+    val backContentDesc: String
+
     // Tap Arena
-    val coinBalance: String,
-    val currencyWalletLabel: String,
-    val coinsUnit: String,
-    val coinSingular: String,
-    val tapsRuleBadge: (Int) -> String,
-    val tapToEarnHint: String,
-    val tapsToNextCoin: (Int) -> String,
-    val coinEarnedBanner: (Int) -> String,
-    val todayTapsLabel: String,
-    val lifetimeCoinsLabel: String,
-    val dailyGoalLabel: String,
-    val tapCoinContentDesc: String,
-    val conversionRateNote: (String) -> String,
-    val levelBadgeShort: (Int) -> String,
+    val coinBalance: String
+    val currencyWalletLabel: String
+    val coinsUnit: String
+    val coinSingular: String
+    val tapsRuleBadge: (Int) -> String
+    val tapToEarnHint: String
+    val tapsToNextCoin: (Int) -> String
+    val coinEarnedBanner: (Int) -> String
+    val todayTapsLabel: String
+    val lifetimeCoinsLabel: String
+    val dailyGoalLabel: String
+    val tapCoinContentDesc: String
+    val conversionRateNote: (String) -> String
+    val levelBadgeShort: (Int) -> String
+
     // Country & Region
-    val countryRegionSection: String,
-    val countryAutoDetectedTag: String,
-    val countrySelectedTag: String,
-    val selectCountryTitle: String,
-    val useAutoDetectCountry: String,
-    val localCountryMethodsTab: (String) -> String,
-    val universalMethodsTab: String,
+    val countryRegionSection: String
+    val countryAutoDetectedTag: String
+    val countrySelectedTag: String
+    val selectCountryTitle: String
+    val useAutoDetectCountry: String
+    val localCountryMethodsTab: (String) -> String
+    val universalMethodsTab: String
+
     // Wallet Screen (Recharge, Exchange, Withdraw, History)
-    val walletTitle: String,
-    val walletTabRecharge: String,
-    val walletTabExchange: String,
-    val walletTabWithdraw: String,
-    val availableCoinsLabel: String,
-    val availableCashLabel: (String) -> String,
-    val savedAccountsTitle: String,
-    val selectWithdrawMethodTitle: (String) -> String,
-    val selectRechargeMethodTitle: (String) -> String,
-    val withdrawMustExchangeBanner: (String) -> String,
-    val rechargeMustExchangeBanner: (String) -> String,
-    val goToExchangeCta: String,
-    val walletHistoryTitle: String,
-    val noHistoryYet: String,
-    val noHistorySub: String,
-    val viewHistoryCta: String,
-    val backToWalletCta: String,
-    val minLocalTag: (String) -> String,
-    val instantProcessing: String,
-    val fastBankTransfer: String,
-    val internationalTransfer: String,
+    val walletTitle: String
+    val walletTabRecharge: String
+    val walletTabExchange: String
+    val walletTabWithdraw: String
+    val availableCoinsLabel: String
+    val availableCashLabel: (String) -> String
+    val savedAccountsTitle: String
+    val selectWithdrawMethodTitle: (String) -> String
+    val selectRechargeMethodTitle: (String) -> String
+    val withdrawMustExchangeBanner: (String) -> String
+    val rechargeMustExchangeBanner: (String) -> String
+    val goToExchangeCta: String
+    val walletHistoryTitle: String
+    val noHistoryYet: String
+    val noHistorySub: String
+    val viewHistoryCta: String
+    val backToWalletCta: String
+    val minLocalTag: (String) -> String
+    val instantProcessing: String
+    val fastBankTransfer: String
+    val internationalTransfer: String
+
     // Recharge Sheet (2-Step Deposit Account + Reference ID Proof)
-    val rechargeVia: (String) -> String,
-    val rechargeStep1Title: String,
-    val rechargeStep1Sub: String,
-    val depositAccountHolderLabel: String,
-    val depositAccountNumberLabel: String,
-    val depositBranchLabel: String,
-    val copyAccountCta: String,
-    val copiedAccountToast: String,
-    val rechargeStep2Title: String,
-    val rechargeAmountLabel: (String) -> String,
-    val transactionRefLabel: String,
-    val transactionRefPlaceholder: String,
-    val senderNameOptionalLabel: String,
-    val senderNameOptionalPlaceholder: String,
-    val confirmRechargeCta: String,
-    val pendingApprovalPreviewNote: String,
-    val invalidRechargeAmountError: (String) -> String,
-    val invalidTransactionRefError: String,
-    val duplicateTransactionRefError: String,
-    val rechargeAccountPreviewPrefix: String,
+    val rechargeVia: (String) -> String
+    val rechargeStep1Title: String
+    val rechargeStep1Sub: String
+    val depositAccountHolderLabel: String
+    val depositAccountNumberLabel: String
+    val depositBranchLabel: String
+    val copyAccountCta: String
+    val copiedAccountToast: String
+    val rechargeStep2Title: String
+    val rechargeAmountLabel: (String) -> String
+    val transactionRefLabel: String
+    val transactionRefPlaceholder: String
+    val senderNameOptionalLabel: String
+    val senderNameOptionalPlaceholder: String
+    val confirmRechargeCta: String
+    val pendingApprovalPreviewNote: String
+    val invalidRechargeAmountError: (String) -> String
+    val invalidTransactionRefError: String
+    val duplicateTransactionRefError: String
+    val rechargeAccountPreviewPrefix: String
+
     // Operator Recharge Approval Queue
-    val operatorReviewTitle: String,
-    val operatorReviewSub: String,
-    val pendingCountBadge: (Int) -> String,
-    val txIdPrefix: String,
-    val approveDepositCta: String,
-    val rejectDepositCta: String,
-    val depositApprovedToast: (String) -> String,
-    val depositRejectedToast: String,
+    val operatorReviewTitle: String
+    val operatorReviewSub: String
+    val pendingCountBadge: (Int) -> String
+    val txIdPrefix: String
+    val approveDepositCta: String
+    val rejectDepositCta: String
+    val depositApprovedToast: (String) -> String
+    val depositRejectedToast: String
+
     // Platform Coin Exchange
-    val exchangeTitle: String,
-    val exchangeSubtitle: (String) -> String,
-    val sellCoinsMode: (String) -> String,
-    val buyCoinsMode: (String) -> String,
-    val exchangeRateLabel: (String) -> String,
-    val amountToConvertLabel: String,
-    val youReceivePreviewLabel: String,
-    val executeExchangeCta: String,
-    val insufficientCurrencyError: (String) -> String,
-    val minOneCoinError: (String) -> String,
+    val exchangeTitle: String
+    val exchangeSubtitle: (String) -> String
+    val sellCoinsMode: (String) -> String
+    val buyCoinsMode: (String) -> String
+    val exchangeRateLabel: (String) -> String
+    val amountToConvertLabel: String
+    val youReceivePreviewLabel: String
+    val executeExchangeCta: String
+    val insufficientCurrencyError: (String) -> String
+    val minOneCoinError: (String) -> String
+
     // Withdrawal Bottom Sheet (Strictly from Currency Wallet)
-    val withdrawVia: (String) -> String,
-    val withdrawCurrencyNotice: (String) -> String,
-    val accountHolderLabel: String,
-    val accountHolderPlaceholder: String,
-    val bankAccountLabel: String,
-    val phoneNumberLabel: String,
-    val emailAddressLabel: String,
-    val walletAddressLabel: String,
-    val cardNumberLabel: String,
-    val ibanSwiftLabel: String,
-    val currencyToWithdrawLabel: (String) -> String,
-    val maxButton: String,
-    val saveAccountToggle: String,
-    val youWillReceiveLabel: String,
-    val confirmWithdrawalCta: String,
-    val cancelCta: String,
-    val insufficientCoinsError: (Int) -> String,
-    val invalidCoinsAmountError: (Int) -> String,
-    val invalidCashWithdrawError: (String) -> String,
-    val emptyNameError: String,
-    val invalidAccountError: String,
-    val invalidPhoneError: String,
-    val invalidEmailError: String,
-    val invalidWalletError: String,
-    val invalidCardError: String,
-    val invalidIbanError: String,
+    val withdrawVia: (String) -> String
+    val withdrawCurrencyNotice: (String) -> String
+    val accountHolderLabel: String
+    val accountHolderPlaceholder: String
+    val bankAccountLabel: String
+    val phoneNumberLabel: String
+    val emailAddressLabel: String
+    val walletAddressLabel: String
+    val cardNumberLabel: String
+    val ibanSwiftLabel: String
+    val currencyToWithdrawLabel: (String) -> String
+    val maxButton: String
+    val saveAccountToggle: String
+    val youWillReceiveLabel: String
+    val confirmWithdrawalCta: String
+    val cancelCta: String
+    val insufficientCoinsError: (Int) -> String
+    val invalidCoinsAmountError: (Int) -> String
+    val invalidCashWithdrawError: (String) -> String
+    val emptyNameError: String
+    val invalidAccountError: String
+    val invalidPhoneError: String
+    val invalidEmailError: String
+    val invalidWalletError: String
+    val invalidCardError: String
+    val invalidIbanError: String
+
     // Receipt Dialog
-    val transactionSuccessTitle: String,
-    val rechargeSubmittedTitle: String,
-    val rechargeSuccessSub: String,
-    val rechargePendingSub: String,
-    val exchangeSuccessSub: String,
-    val withdrawalSubmittedSub: String,
-    val levelPurchasedSub: String,
-    val referenceNumberLabel: String,
-    val bankTxIdLabel: String,
-    val methodLabel: String,
-    val recipientLabel: String,
-    val amountLabel: String,
-    val statusLabel: String,
-    val statusProcessing: String,
-    val statusCompleted: String,
-    val statusPending: String,
-    val statusPendingApproval: String,
-    val statusApproved: String,
-    val statusRejected: String,
-    val doneCta: String,
-    val localModeNotice: String,
+    val transactionSuccessTitle: String
+    val rechargeSubmittedTitle: String
+    val rechargeSuccessSub: String
+    val rechargePendingSub: String
+    val exchangeSuccessSub: String
+    val withdrawalSubmittedSub: String
+    val levelPurchasedSub: String
+    val referenceNumberLabel: String
+    val bankTxIdLabel: String
+    val methodLabel: String
+    val recipientLabel: String
+    val amountLabel: String
+    val statusLabel: String
+    val statusProcessing: String
+    val statusCompleted: String
+    val statusPending: String
+    val statusPendingApproval: String
+    val statusApproved: String
+    val statusRejected: String
+    val doneCta: String
+    val localModeNotice: String
+
     // Transaction types
-    val txTypeRecharge: String,
-    val txTypeExchangeSell: String,
-    val txTypeExchangeBuy: String,
-    val txTypeWithdrawal: String,
-    val txTypeLevelPurchase: String,
-    val txTypeGameReward: String,
-    val txTypeGameLoss: String,
-    val txTypeGameBet: String,
-    val txTypeTaskReward: String,
+    val txTypeRecharge: String
+    val txTypeExchangeSell: String
+    val txTypeExchangeBuy: String
+    val txTypeWithdrawal: String
+    val txTypeLevelPurchase: String
+    val txTypeGameReward: String
+    val txTypeGameLoss: String
+    val txTypeGameBet: String
+    val txTypeTaskReward: String
+
     // Games Screen (Coin Betting — Win or Lose)
-    val gamesTitle: String,
-    val gamesSubtitle: String,
-    val gameSpinTab: String,
-    val gameCatcherTab: String,
-    val selectStakeLabel: String,
-    val betAmountTag: (Int) -> String,
-    val maxWinPreview: (Int) -> String,
-    val riskWarningNote: String,
-    val needCoinsToBetHint: String,
-    val spinWheelTitle: String,
-    val spinBetCta: (Int) -> String,
-    val spinningLabel: String,
-    val spinWonBanner: (Int, Int) -> String,
-    val spinPartialLossBanner: (Int, Int) -> String,
-    val spinLostBanner: (Int) -> String,
-    val catcherTitle: String,
-    val catcherInstructions: String,
-    val catcherWinRulesTag: String,
-    val startCatcherBetCta: (Int) -> String,
-    val playAgainBetCta: (Int) -> String,
-    val timeLeftLabel: (Int) -> String,
-    val scoreTargetLabel: (Int, Int) -> String,
-    val bestScoreLabel: (Int) -> String,
-    val catcherWonTitle: String,
-    val catcherLostTitle: String,
-    val catcherBustedTitle: String,
-    val catcherCoinsWon: (Int, Int) -> String,
-    val catcherCoinsLost: (Int) -> String,
+    val gamesTitle: String
+    val gamesSubtitle: String
+    val gameSpinTab: String
+    val gameCatcherTab: String
+    val selectStakeLabel: String
+    val betAmountTag: (Int) -> String
+    val maxWinPreview: (Int) -> String
+    val riskWarningNote: String
+    val needCoinsToBetHint: String
+    val spinWheelTitle: String
+    val spinBetCta: (Int) -> String
+    val spinningLabel: String
+    val spinWonBanner: (Int, Int) -> String
+    val spinPartialLossBanner: (Int, Int) -> String
+    val spinLostBanner: (Int) -> String
+    val catcherTitle: String
+    val catcherInstructions: String
+    val catcherWinRulesTag: String
+    val startCatcherBetCta: (Int) -> String
+    val playAgainBetCta: (Int) -> String
+    val timeLeftLabel: (Int) -> String
+    val scoreTargetLabel: (Int, Int) -> String
+    val bestScoreLabel: (Int) -> String
+    val catcherWonTitle: String
+    val catcherLostTitle: String
+    val catcherBustedTitle: String
+    val catcherCoinsWon: (Int, Int) -> String
+    val catcherCoinsLost: (Int) -> String
+
     // Daily Tasks & Levels Screen
-    val tasksHubTitle: String,
-    val tabDailyTasks: String,
-    val tabVipLevels: String,
-    val dailyCheckInTitle: String,
-    val streakDaysLabel: (Int) -> String,
-    val dayShort: (Int) -> String,
-    val claimCta: String,
-    val claimedLabel: String,
-    val dailyMissionsTitle: String,
-    val currentLevelLabel: String,
-    val unlockedBadge: String,
-    val activeBadge: String,
-    val lockedBadge: String,
-    val buyWithCoinsCta: (Int) -> String,
-    val coinOnlyPlatformRule: String,
-    val levelTasksHeader: String,
-    val startTaskCta: String,
-    val submitAnswerCta: String,
-    val wrongAnswerRetry: String,
-    val correctRewardToast: (Int) -> String,
-    val needMoreCoinsHint: (String) -> String,
+    val tasksHubTitle: String
+    val tabDailyTasks: String
+    val tabVipLevels: String
+    val dailyCheckInTitle: String
+    val streakDaysLabel: (Int) -> String
+    val dayShort: (Int) -> String
+    val claimCta: String
+    val claimedLabel: String
+    val dailyMissionsTitle: String
+    val currentLevelLabel: String
+    val unlockedBadge: String
+    val activeBadge: String
+    val lockedBadge: String
+    val buyWithCoinsCta: (Int) -> String
+    val coinOnlyPlatformRule: String
+    val levelTasksHeader: String
+    val startTaskCta: String
+    val submitAnswerCta: String
+    val wrongAnswerRetry: String
+    val correctRewardToast: (Int) -> String
+    val needMoreCoinsHint: (String) -> String
+
     // Leaderboard
-    val leaderboardTitle: String,
-    val filterAllTime: String,
-    val filterWeekly: String,
-    val filterToday: String,
-    val localLeagueBadge: String,
-    val yourRankLabel: String,
-    val youBadge: String,
-    val coinsAheadToPass: (Int, String) -> String,
-    val topEarnerCrownNote: String,
-    val tapsCountLabel: (Long) -> String,
+    val leaderboardTitle: String
+    val filterAllTime: String
+    val filterWeekly: String
+    val filterToday: String
+    val localLeagueBadge: String
+    val yourRankLabel: String
+    val youBadge: String
+    val coinsAheadToPass: (Int, String) -> String
+    val topEarnerCrownNote: String
+    val tapsCountLabel: (Long) -> String
+
     // Settings & Profile
-    val settingsTitle: String,
-    val profileSection: String,
-    val editNameCta: String,
-    val displayNameLabel: String,
-    val saveCta: String,
-    val avatarColorLabel: String,
-    val languageSection: String,
-    val languageDescription: String,
-    val appearanceSection: String,
-    val darkModeLabel: String,
-    val darkModeSub: String,
-    val hapticFeedbackLabel: String,
-    val hapticFeedbackSub: String,
-    val savedAccountsSection: String,
-    val noSavedAccounts: String,
-    val deleteAccountDesc: String,
-    val ratesInfoSection: String,
-    val rateTapsPerCoin: String,
-    val rateCoinValue: (String) -> String,
-    val ratePlatformEconomy: String,
-    val offlineStorageNote: String,
-    val switchLanguageDesc: String,
+    val settingsTitle: String
+    val profileSection: String
+    val editNameCta: String
+    val displayNameLabel: String
+    val saveCta: String
+    val avatarColorLabel: String
+    val languageSection: String
+    val languageDescription: String
+    val appearanceSection: String
+    val darkModeLabel: String
+    val darkModeSub: String
+    val hapticFeedbackLabel: String
+    val hapticFeedbackSub: String
+    val savedAccountsSection: String
+    val noSavedAccounts: String
+    val deleteAccountDesc: String
+    val ratesInfoSection: String
+    val rateTapsPerCoin: String
+    val rateCoinValue: (String) -> String
+    val ratePlatformEconomy: String
+    val offlineStorageNote: String
+    val switchLanguageDesc: String
+
     // Notifications & WorkManager Reminders
-    val notificationsSection: String,
-    val notificationPermissionMissing: String,
-    val allowNotificationsCta: String,
-    val dailyRemindersLabel: String,
-    val dailyRemindersSub: String,
-    val reminderTimeLabel: String,
-    val transactionAlertsLabel: String,
-    val transactionAlertsSub: String,
-    val testNotificationCta: String,
-    val testNotificationSentToast: String,
+    val notificationsSection: String
+    val notificationPermissionMissing: String
+    val allowNotificationsCta: String
+    val dailyRemindersLabel: String
+    val dailyRemindersSub: String
+    val reminderTimeLabel: String
+    val transactionAlertsLabel: String
+    val transactionAlertsSub: String
+    val testNotificationCta: String
+    val testNotificationSentToast: String
+
     // App Updates
-    val appUpdatesSection: String,
-    val currentVersionLabel: (String, Int) -> String,
-    val updateKeepDataNote: String,
-    val autoCheckUpdatesLabel: String,
-    val autoCheckUpdatesSub: String,
-    val checkUpdatesCta: String,
-    val checkingUpdatesLabel: String,
-    val downloadUpdateApkCta: String,
-    val updateReadyBadge: (String) -> String,
-    val updateNotAvailableBanner: (String) -> String,
-    val updateNetworkError: String,
-    val updateDialogTitle: String,
-    val updateDialogVersionLine: (String, String) -> String,
-    val updateDialogDefaultNotes: String,
-    val updateLaterCta: String,
-    val updateBannerTitle: (String) -> String,
-    val updateBannerInstallCta: String,
+    val appUpdatesSection: String
+    val currentVersionLabel: (String, Int) -> String
+    val updateKeepDataNote: String
+    val autoCheckUpdatesLabel: String
+    val autoCheckUpdatesSub: String
+    val checkUpdatesCta: String
+    val checkingUpdatesLabel: String
+    val downloadUpdateApkCta: String
+    val updateReadyBadge: (String) -> String
+    val updateNotAvailableBanner: (String) -> String
+    val updateNetworkError: String
+    val updateDialogTitle: String
+    val updateDialogVersionLine: (String, String) -> String
+    val updateDialogDefaultNotes: String
+    val updateLaterCta: String
+    val updateBannerTitle: (String) -> String
+    val updateBannerInstallCta: String
+
     // Authentication (Register & Login with Phone + Password)
-    val authRegisterTitle: String,
-    val authRegisterSubtitle: String,
-    val authLoginTitle: String,
-    val authLoginSubtitle: String,
-    val authTabRegister: String,
-    val authTabLogin: String,
-    val authFullNameOptionalLabel: String,
-    val authPhoneLabel: String,
-    val authPhonePlaceholder: String,
-    val authPasswordLabel: String,
-    val authPasswordPlaceholder: String,
-    val authConfirmPasswordLabel: String,
-    val authRegisterCta: String,
-    val authLoginCta: String,
-    val authSwitchToLoginPrompt: String,
-    val authSwitchToRegisterPrompt: String,
-    val authShowPasswordDesc: String,
-    val authHidePasswordDesc: String,
-    val authInvalidPhoneError: String,
-    val authWeakPasswordError: String,
-    val authPasswordMismatchError: String,
-    val authInvalidCredentialsError: String,
-    val authNoAccountError: String,
-    val authTooManyAttemptsError: (Int) -> String,
-    val authLocalSecurityNote: String,
-    val logoutCta: String,
-    val registeredPhoneBadge: (String) -> String,
-)
-
-val EnglishStrings = AppStrings(
-    appName = "GOAT",
-    tagline = "Tap, Play & Earn GOAT Coins",
-    navTap = "Tap",
-    navGames = "Games",
-    navTasks = "Tasks",
-    navWallet = "Wallet",
-    navLeaderboard = "Ranks",
-    navSettings = "Settings",
-    backContentDesc = "Go back",
-    coinBalance = "GOAT Coins",
-    currencyWalletLabel = "Cash Wallet",
-    coinsUnit = "Coins",
-    coinSingular = "Coin",
-    tapsRuleBadge = { coinsPer50 -> "50 Taps = $coinsPer50 ${if (coinsPer50 == 1) "Coin" else "Coins"}" },
-    tapToEarnHint = "TAP THE COIN",
-    tapsToNextCoin = { remaining -> "$remaining taps to next coin" },
-    coinEarnedBanner = { earned -> "+$earned ${if (earned == 1) "COIN" else "COINS"} EARNED!" },
-    todayTapsLabel = "Today's Taps",
-    lifetimeCoinsLabel = "Total Earned",
-    dailyGoalLabel = "Daily Goal",
-    tapCoinContentDesc = "Tap golden GOAT coin to earn taps toward coins",
-    conversionRateNote = { rate -> "1 GOAT Coin = $rate" },
-    levelBadgeShort = { lv -> "Lv.$lv" },
-    countryRegionSection = "Country & Local Currency",
-    countryAutoDetectedTag = "Auto-Detected",
-    countrySelectedTag = "Selected",
-    selectCountryTitle = "Select Country & Currency",
-    useAutoDetectCountry = "Use Auto-Detected Country",
-    localCountryMethodsTab = { countryName -> "$countryName Banks" },
-    universalMethodsTab = "Universal Global",
-    walletTitle = "GOAT Wallet",
-    walletTabRecharge = "Recharge",
-    walletTabExchange = "Exchange",
-    walletTabWithdraw = "Withdraw",
-    availableCoinsLabel = "GOAT Coins",
-    availableCashLabel = { currency -> "$currency Wallet" },
-    savedAccountsTitle = "Saved Payout Accounts",
-    selectWithdrawMethodTitle = { currency -> "Withdraw $currency to Bank or Global Method" },
-    selectRechargeMethodTitle = { currency -> "Recharge $currency into Your Wallet" },
-    withdrawMustExchangeBanner = { currency ->
-        "Withdrawals are paid in $currency. Exchange your GOAT Coins to $currency first before withdrawing."
-    },
-    rechargeMustExchangeBanner = { currency ->
-        "Recharged $currency enters your Cash Wallet. Exchange $currency → GOAT Coins to buy VIP Levels."
-    },
-    goToExchangeCta = "Exchange Now",
-    walletHistoryTitle = "Wallet Activity",
-    noHistoryYet = "No transactions yet",
-    noHistorySub = "Recharge your currency wallet, exchange Coins, upgrade VIP levels with Coins, or withdraw funds to see receipts here.",
-    viewHistoryCta = "History",
-    backToWalletCta = "Wallet",
-    minLocalTag = { minStr -> "Min $minStr" },
-    instantProcessing = "Instant - 15 min",
-    fastBankTransfer = "1 - 24 hours",
-    internationalTransfer = "1 - 2 business days",
-    rechargeVia = { provider -> "Recharge via $provider" },
-    rechargeStep1Title = "Step 1 • Send Money to GOAT Account",
-    rechargeStep1Sub = "Transfer funds to the account below, then come back and enter your Bank Reference / Transaction ID.",
-    depositAccountHolderLabel = "Account Holder",
-    depositAccountNumberLabel = "Account / ID",
-    depositBranchLabel = "Branch / Network",
-    copyAccountCta = "Copy",
-    copiedAccountToast = "Copied!",
-    rechargeStep2Title = "Step 2 • Submit Transfer Proof",
-    rechargeAmountLabel = { currency -> "Amount Sent ($currency)" },
-    transactionRefLabel = "Bank Reference / Transaction ID *",
-    transactionRefPlaceholder = "e.g., FT2633189241 or TXID",
-    senderNameOptionalLabel = "Sender Name (Optional)",
-    senderNameOptionalPlaceholder = "e.g., Abebe Kebede",
-    confirmRechargeCta = "Submit for Approval",
-    pendingApprovalPreviewNote = "Funds will be credited to your wallet once the operator verifies and approves your Transaction ID.",
-    invalidRechargeAmountError = { minStr -> "Minimum recharge is $minStr." },
-    invalidTransactionRefError = "Enter a valid Bank Reference / Transaction ID (at least 6 letters or numbers).",
-    duplicateTransactionRefError = "This Reference / Transaction ID has already been submitted.",
-    rechargeAccountPreviewPrefix = "Deposit Acct",
-    operatorReviewTitle = "Pending Recharge Approvals",
-    operatorReviewSub = "System / Operator verification queue. Approve to credit the user's wallet or Reject if transfer proof is invalid.",
-    pendingCountBadge = { count -> "$count Pending" },
-    txIdPrefix = "Ref / TxID",
-    approveDepositCta = "Approve",
-    rejectDepositCta = "Reject",
-    depositApprovedToast = { amt -> "Recharge approved! +$amt credited to Cash Wallet." },
-    depositRejectedToast = "Recharge rejected. No funds were credited.",
-    exchangeTitle = "GOAT Currency Exchange",
-    exchangeSubtitle = { currency ->
-        "Platform purchases use GOAT Coins. Recharge & withdrawals use $currency — exchange seamlessly here."
-    },
-    sellCoinsMode = { currency -> "Coins → $currency" },
-    buyCoinsMode = { currency -> "$currency → Coins" },
-    exchangeRateLabel = { rate -> "Live Rate: 1 GOAT Coin = $rate (0% Fee)" },
-    amountToConvertLabel = "Amount to Exchange",
-    youReceivePreviewLabel = "You Will Receive",
-    executeExchangeCta = "Exchange Now",
-    insufficientCurrencyError = { bal -> "Insufficient Cash Wallet balance ($bal available)." },
-    minOneCoinError = { minStr -> "Enter at least $minStr (1 Coin)." },
-    withdrawVia = { provider -> "Withdraw via $provider" },
-    withdrawCurrencyNotice = { currency -> "Withdrawing from your $currency Cash Wallet" },
-    accountHolderLabel = "Full Name / Account Holder",
-    accountHolderPlaceholder = "e.g., Abebe Kebede",
-    bankAccountLabel = "Bank Account Number",
-    phoneNumberLabel = "Mobile Money Phone Number",
-    emailAddressLabel = "Account Email / Pay ID",
-    walletAddressLabel = "USDT TRC-20 Wallet Address",
-    cardNumberLabel = "Visa / Mastercard Number",
-    ibanSwiftLabel = "IBAN / SWIFT Account Number",
-    currencyToWithdrawLabel = { currency -> "Amount to Withdraw ($currency)" },
-    maxButton = "MAX",
-    saveAccountToggle = "Save account for faster withdrawals",
-    youWillReceiveLabel = "Payout Amount",
-    confirmWithdrawalCta = "Request Withdrawal",
-    cancelCta = "Cancel",
-    insufficientCoinsError = { balance -> "Insufficient Coins. You have $balance GOAT Coins." },
-    invalidCoinsAmountError = { min -> "Enter at least $min Coins." },
-    invalidCashWithdrawError = { minStr -> "Minimum withdrawal is $minStr." },
-    emptyNameError = "Please enter the account holder name.",
-    invalidAccountError = "Enter a valid bank account number (8–20 digits).",
-    invalidPhoneError = "Enter a valid mobile number (9–15 digits).",
-    invalidEmailError = "Enter a valid email or wallet ID (name@domain).",
-    invalidWalletError = "Enter a valid TRC-20 wallet address (starts with T, 34 chars).",
-    invalidCardError = "Enter a valid 13–19 digit card number.",
-    invalidIbanError = "Enter a valid IBAN or SWIFT account (10–34 alphanumeric chars).",
-    transactionSuccessTitle = "Transaction Confirmed",
-    rechargeSubmittedTitle = "Deposit Proof Submitted",
-    rechargeSuccessSub = "Funds have been credited to your local currency wallet. Exchange to GOAT Coins to purchase Levels!",
-    rechargePendingSub = "Your Bank Reference / Transaction ID has been submitted for system/operator approval. Funds will be credited once approved.",
-    exchangeSuccessSub = "Your currency ↔ GOAT Coin exchange completed instantly.",
-    withdrawalSubmittedSub = "Your local currency payout request has been recorded on this device.",
-    levelPurchasedSub = "VIP Level unlocked with GOAT Coins! Boosted earnings and exclusive tasks are now active.",
-    referenceNumberLabel = "Tracking ID",
-    bankTxIdLabel = "Bank Ref / TxID",
-    methodLabel = "Method",
-    recipientLabel = "Details",
-    amountLabel = "Amount",
-    statusLabel = "Status",
-    statusProcessing = "Processing",
-    statusCompleted = "Completed",
-    statusPending = "Pending Review",
-    statusPendingApproval = "Pending Approval",
-    statusApproved = "Approved",
-    statusRejected = "Rejected",
-    doneCta = "Done",
-    localModeNotice = "Saved locally on device (offline mode).",
-    txTypeRecharge = "Wallet Recharge",
-    txTypeExchangeSell = "Exchanged Coins → Currency",
-    txTypeExchangeBuy = "Exchanged Currency → Coins",
-    txTypeWithdrawal = "Currency Withdrawal",
-    txTypeLevelPurchase = "VIP Level (Coins)",
-    txTypeGameReward = "Game Bet Won",
-    txTypeGameLoss = "Game Bet Lost",
-    txTypeGameBet = "Game Stake",
-    txTypeTaskReward = "Task Reward",
-    gamesTitle = "GOAT Coin Arena",
-    gamesSubtitle = "Stake GOAT Coins to win up to 5x — or lose your bet!",
-    gameSpinTab = "Fortune Bet",
-    gameCatcherTab = "Catcher Bet",
-    selectStakeLabel = "Choose Your Bet (GOAT Coins)",
-    betAmountTag = { bet -> "Bet: $bet Coins" },
-    maxWinPreview = { maxCoins -> "Up to +$maxCoins Coins" },
-    riskWarningNote = "High risk: You can lose your staked GOAT Coins on 0x slices or failed rounds.",
-    needCoinsToBetHint = "Not enough GOAT Coins for this bet. Tap, claim tasks, or exchange in Wallet!",
-    spinWheelTitle = "GOAT Fortune Bet Wheel",
-    spinBetCta = { stake -> "BET $stake COINS & SPIN" },
-    spinningLabel = "Spinning...",
-    spinWonBanner = { payout, net -> "YOU WON $payout Coins! (+$net Profit)" },
-    spinPartialLossBanner = { payout, lost -> "Partial Loss! Returned $payout Coins (-$lost Lost)" },
-    spinLostBanner = { lost -> "BUST! You lost -$lost GOAT Coins!" },
-    catcherTitle = "High-Stakes Coin Catcher",
-    catcherInstructions = "Catch Gold (+1) & Gems (+3). Hit 15+ pts to win 2x (25+ = 3x). Red traps cost 1 Heart ❤️ — lose all 3 hearts or score under 15 and you lose your bet!",
-    catcherWinRulesTag = "15+ pts = 2x  •  25+ pts = 3x  •  <15 or 0 ❤️ = LOSE",
-    startCatcherBetCta = { stake -> "Bet $stake Coins & Play (20s)" },
-    playAgainBetCta = { stake -> "Bet $stake Coins Again" },
-    timeLeftLabel = { sec -> "${sec}s" },
-    scoreTargetLabel = { pts, target -> "$pts/$target pts" },
-    bestScoreLabel = { best -> "Best: $best" },
-    catcherWonTitle = "BET WON!",
-    catcherLostTitle = "TARGET MISSED — BET LOST!",
-    catcherBustedTitle = "OUT OF HEARTS — BUSTED!",
-    catcherCoinsWon = { payout, net -> "Payout: $payout Coins (+$net Profit)" },
-    catcherCoinsLost = { lost -> "You lost -$lost GOAT Coins!" },
-    tasksHubTitle = "Tasks & VIP Levels",
-    tabDailyTasks = "Daily Tasks",
-    tabVipLevels = "VIP Levels",
-    dailyCheckInTitle = "7-Day Check-In Streak",
-    streakDaysLabel = { days -> "$days-Day Streak" },
-    dayShort = { d -> "D$d" },
-    claimCta = "Claim",
-    claimedLabel = "Claimed",
-    dailyMissionsTitle = "Daily Claimable Tasks",
-    currentLevelLabel = "Current Tier",
-    unlockedBadge = "Unlocked",
-    activeBadge = "Active",
-    lockedBadge = "Locked",
-    buyWithCoinsCta = { coins -> "Upgrade for $coins Coins" },
-    coinOnlyPlatformRule = "All GOAT platform upgrades are strictly paid in GOAT Coins.",
-    levelTasksHeader = "Exclusive Level Tasks (Non-Tap)",
-    startTaskCta = "Do Task",
-    submitAnswerCta = "Verify & Claim",
-    wrongAnswerRetry = "Not quite right — try another answer!",
-    correctRewardToast = { coins -> "Task complete! +$coins GOAT Coins claimed!" },
-    needMoreCoinsHint = { currency -> "Need Coins? Recharge $currency & exchange to Coins in Wallet." },
-    leaderboardTitle = "Top Earners",
-    filterAllTime = "All-Time",
-    filterWeekly = "Weekly",
-    filterToday = "Today",
-    localLeagueBadge = "Local League • Offline",
-    yourRankLabel = "Your Rank",
-    youBadge = "YOU",
-    coinsAheadToPass = { diff, name -> "$diff coins behind $name" },
-    topEarnerCrownNote = "You are #1 GOAT Top Earner!",
-    tapsCountLabel = { taps -> "$taps taps" },
-    settingsTitle = "Settings",
-    profileSection = "Earner Profile",
-    editNameCta = "Edit Profile",
-    displayNameLabel = "Display Name",
-    saveCta = "Save",
-    avatarColorLabel = "Badge Color",
-    languageSection = "Language / ቋንቋ",
-    languageDescription = "Switch instantly between English and Amharic.",
-    appearanceSection = "Display & Feel",
-    darkModeLabel = "GOAT Dark Theme",
-    darkModeSub = "Obsidian & gold dark interface",
-    hapticFeedbackLabel = "Tap Vibration",
-    hapticFeedbackSub = "Tactile feedback on every coin tap",
-    savedAccountsSection = "Saved Bank & Universal Accounts",
-    noSavedAccounts = "No saved payout accounts yet.",
-    deleteAccountDesc = "Delete saved account",
-    ratesInfoSection = "GOAT Economy Rules",
-    rateTapsPerCoin = "Base Rate: 50 Taps = 1 Coin (Scales with VIP Level)",
-    rateCoinValue = { rate -> "Your Currency Rate: 1 GOAT Coin = $rate" },
-    ratePlatformEconomy = "Platform Rule: Buy Levels with Coins • Exchange to your Country Currency to Recharge or Withdraw",
-    offlineStorageNote = "Your GOAT Coins, currency wallet, VIP level, country settings, and receipts are stored locally on your device.",
-    switchLanguageDesc = "Toggle language between English and Amharic",
-    notificationsSection = "Notifications & Reminders",
-    notificationPermissionMissing = "Allow notifications to receive daily task reminders and transfer confirmations.",
-    allowNotificationsCta = "Allow",
-    dailyRemindersLabel = "Daily Task Reminders",
-    dailyRemindersSub = "Scheduled daily reminder for unclaimed tasks & check-in streak",
-    reminderTimeLabel = "Daily Reminder Time",
-    transactionAlertsLabel = "Exchange & Transfer Alerts",
-    transactionAlertsSub = "Push alert when coin exchanges or bank transfers are processed",
-    testNotificationCta = "Send Test Reminder",
-    testNotificationSentToast = "Reminder queued via WorkManager!",
-    appUpdatesSection = "App Updates",
-    currentVersionLabel = { ver, code -> "GOAT v$ver (Build $code)" },
-    updateKeepDataNote = "Updates install directly over your current app without deleting your coins or data.",
-    autoCheckUpdatesLabel = "Notify on App Launch",
-    autoCheckUpdatesSub = "Automatically alert you when a new GOAT update is ready to install",
-    checkUpdatesCta = "Check for Updates",
-    checkingUpdatesLabel = "Checking for updates...",
-    downloadUpdateApkCta = "Download & Install Update",
-    updateReadyBadge = { ver -> "v$ver Ready" },
-    updateNotAvailableBanner = { ver -> "Update not available — GOAT v$ver is up to date." },
-    updateNetworkError = "Unable to check for updates right now. Please check your internet connection.",
-    updateDialogTitle = "Update Ready to Install!",
-    updateDialogVersionLine = { current, latest -> "v$current → v$latest is ready to install" },
-    updateDialogDefaultNotes = "A newer version of GOAT is ready. Install it directly without removing your existing app or coins.",
-    updateLaterCta = "Later",
-    updateBannerTitle = { ver -> "Update v$ver is available & ready to install!" },
-    updateBannerInstallCta = "Install",
-    authRegisterTitle = "Create Your GOAT Account",
-    authRegisterSubtitle = "Register with your phone number and password to start earning GOAT Coins.",
-    authLoginTitle = "Welcome Back to GOAT",
-    authLoginSubtitle = "Log in with your registered phone number and password to access your wallet.",
-    authTabRegister = "Register",
-    authTabLogin = "Log In",
-    authFullNameOptionalLabel = "Full Name (Optional)",
-    authPhoneLabel = "Phone Number",
-    authPhonePlaceholder = "e.g., 0911234567 or +251911234567",
-    authPasswordLabel = "Password",
-    authPasswordPlaceholder = "At least 6 characters",
-    authConfirmPasswordLabel = "Confirm Password",
-    authRegisterCta = "Register & Enter GOAT",
-    authLoginCta = "Log In",
-    authSwitchToLoginPrompt = "Already have an account? Log In",
-    authSwitchToRegisterPrompt = "New user? Create an account",
-    authShowPasswordDesc = "Show password",
-    authHidePasswordDesc = "Hide password",
-    authInvalidPhoneError = "Enter a valid phone number (9–15 digits).",
-    authWeakPasswordError = "Password must be at least 6 characters long.",
-    authPasswordMismatchError = "Passwords do not match.",
-    authInvalidCredentialsError = "Incorrect phone number or password.",
-    authNoAccountError = "No account registered yet. Please register first.",
-    authTooManyAttemptsError = { sec -> "Too many failed attempts. Try again in ${sec}s." },
-    authLocalSecurityNote = "Your password is protected using salted cryptographic hashing on your device.",
-    logoutCta = "Log Out",
-    registeredPhoneBadge = { phone -> "Phone: $phone" },
-)
-
-val AmharicStrings = AppStrings(
-    appName = "GOAT",
-    tagline = "ይንኩ፣ ይጫወቱ፣ የGOAT ሳንቲም ያግኙ",
-    navTap = "መንኪያ",
-    navGames = "ጨዋታ",
-    navTasks = "ተግባር",
-    navWallet = "ቦርሳ",
-    navLeaderboard = "ደረጃ",
-    navSettings = "ቅንብር",
-    backContentDesc = "ተመለስ",
-    coinBalance = "የGOAT ሳንቲም",
-    currencyWalletLabel = "የገንዘብ ቦርሳ",
-    coinsUnit = "ሳንቲም",
-    coinSingular = "ሳንቲም",
-    tapsRuleBadge = { coinsPer50 -> "50 ንክኪ = $coinsPer50 ሳንቲም" },
-    tapToEarnHint = "ሳንቲሙን ይንኩ",
-    tapsToNextCoin = { remaining -> "ለቀጣዩ ሳንቲም $remaining ንክኪ ቀርቷል" },
-    coinEarnedBanner = { earned -> "+$earned ሳንቲም አግኝተዋል!" },
-    todayTapsLabel = "የዛሬ ንክኪ",
-    lifetimeCoinsLabel = "ጠቅላላ ገቢ",
-    dailyGoalLabel = "የዕለት ግብ",
-    tapCoinContentDesc = "ሳንቲም ለማግኘት የወርቅ GOAT ሳንቲሙን ይንኩ",
-    conversionRateNote = { rate -> "1 GOAT ሳንቲም = $rate" },
-    levelBadgeShort = { lv -> "ደረጃ $lv" },
-    countryRegionSection = "ሀገር እና የአካባቢ ገንዘብ",
-    countryAutoDetectedTag = "በራስ-ሰር የተለየ",
-    countrySelectedTag = "የተመረጠ",
-    selectCountryTitle = "ሀገር እና ገንዘብ ይምረጡ",
-    useAutoDetectCountry = "በራስ-ሰር ሀገሬን ለይ",
-    localCountryMethodsTab = { countryName -> "የ$countryName ባንኮች" },
-    universalMethodsTab = "ዓለም አቀፍ ክፍያ",
-    walletTitle = "የGOAT ቦርሳ",
-    walletTabRecharge = "ገንዘብ ጨምር",
-    walletTabExchange = "ምንዛሪ",
-    walletTabWithdraw = "ገንዘብ አውጣ",
-    availableCoinsLabel = "GOAT ሳንቲም",
-    availableCashLabel = { currency -> "የ$currency ቦርሳ" },
-    savedAccountsTitle = "የተቀመጡ ሂሳቦች",
-    selectWithdrawMethodTitle = { currency -> "$currency ወደ ባንክ ወይም ዓለም አቀፍ ክፍያ ያውጡ" },
-    selectRechargeMethodTitle = { currency -> "$currency ወደ ቦርሳዎ ይጨምሩ" },
-    withdrawMustExchangeBanner = { currency ->
-        "ወጪ የሚከፈለው በ$currency ነው። ከማውጣትዎ በፊት የGOAT ሳንቲምዎን ወደ $currency ይቀይሩ።"
-    },
-    rechargeMustExchangeBanner = { currency ->
-        "የጨመሩት $currency ወደ የገንዘብ ቦርሳ ይገባል። ደረጃ ለመግዛት $currency → GOAT ሳንቲም ይቀይሩ።"
-    },
-    goToExchangeCta = "አሁን ቀይር",
-    walletHistoryTitle = "የቦርሳ እንቅስቃሴ ታሪክ",
-    noHistoryYet = "እስካሁን ምንም እንቅስቃሴ የለም",
-    noHistorySub = "ገንዘብ ሲጨምሩ፣ ሳንቲም ሲቀይሩ፣ ደረጃ በሳንቲም ሲገዙ ወይም ገንዘብ ሲያወጡ ደረሰኞች እዚህ ይታያሉ።",
-    viewHistoryCta = "ታሪክ",
-    backToWalletCta = "ቦርሳ",
-    minLocalTag = { minStr -> "ዝቅተኛ $minStr" },
-    instantProcessing = "ወዲያውኑ - 15 ደቂቃ",
-    fastBankTransfer = "1 - 24 ሰዓት",
-    internationalTransfer = "1 - 2 የሥራ ቀናት",
-    rechargeVia = { provider -> "በ${provider} ገንዘብ ጨምር" },
-    rechargeStep1Title = "ደረጃ 1 • ወደ GOAT ሂሳብ ገንዘብ ይላኩ",
-    rechargeStep1Sub = "ገንዘቡን ከታች ወዳለው ሂሳብ ካስተላለፉ በኋላ ተመልሰው የባንክ ማጣቀሻ / Transaction ID ያስገቡ።",
-    depositAccountHolderLabel = "የሂሳብ ባለቤት",
-    depositAccountNumberLabel = "የሂሳብ ቁጥር / መለያ",
-    depositBranchLabel = "ቅርንጫፍ / ኔትወርክ",
-    copyAccountCta = "ቅዳ",
-    copiedAccountToast = "ተቀድቷል!",
-    rechargeStep2Title = "ደረጃ 2 • የዝውውር ማስረጃ ያስገቡ",
-    rechargeAmountLabel = { currency -> "የላኩት መጠን ($currency)" },
-    transactionRefLabel = "የባንክ ማጣቀሻ / Transaction ID *",
-    transactionRefPlaceholder = "ለምሳሌ፡ FT2633189241 ወይም TXID",
-    senderNameOptionalLabel = "የላኪ ስም (አማራጭ)",
-    senderNameOptionalPlaceholder = "ለምሳሌ፡ አበበ ከበደ",
-    confirmRechargeCta = "ለማረጋገጫ ላክ",
-    pendingApprovalPreviewNote = "ኦፕሬተሩ ወይም ሲስተሙ የTransaction ID ማስረጃዎን ሲያጸድቅ ገንዘቡ ወደ ቦርሳዎ ይገባል።",
-    invalidRechargeAmountError = { minStr -> "ዝቅተኛው የመጨመሪያ መጠን $minStr ነው።" },
-    invalidTransactionRefError = "ትክክለኛ የባንክ ማጣቀሻ / Transaction ID ያስገቡ (ቢያንስ 6 ፊደላት ወይም ቁጥሮች)።",
-    duplicateTransactionRefError = "ይህ የማጣቀሻ / Transaction ID ቁጥር ከዚህ በፊት ገብቷል።",
-    rechargeAccountPreviewPrefix = "የGOAT ሂሳብ",
-    operatorReviewTitle = "ማረጋገጫ የሚጠብቁ ጥያቄዎች",
-    operatorReviewSub = "የሲስተም / ኦፕሬተር ማረጋገጫ ዝርዝር። ገንዘቡን ወደ ቦርሳ ለማስገባት «አጽድቅ» ወይም «ውድቅ አድርግ» ይምረጡ።",
-    pendingCountBadge = { count -> "$count በመጠባበቅ ላይ" },
-    txIdPrefix = "ማጣቀሻ / TxID",
-    approveDepositCta = "አጽድቅ",
-    rejectDepositCta = "ውድቅ አድርግ",
-    depositApprovedToast = { amt -> "ጥያቄው ጸድቋል! +$amt ወደ ገንዘብ ቦርሳ ገብቷል።" },
-    depositRejectedToast = "የገንዘብ መጨመር ጥያቄው ውድቅ ተደርጓል። ገንዘብ አልተጨመረም።",
-    exchangeTitle = "የGOAT ሳንቲም ምንዛሪ",
-    exchangeSubtitle = { currency ->
-        "የመድረኩ ግዢዎች ሁሉ በGOAT ሳንቲም ናቸው። ለመጨመርና ለማውጣት ከ$currency ጋር እዚህ ይቀይሩ።"
-    },
-    sellCoinsMode = { currency -> "ሳንቲም → $currency" },
-    buyCoinsMode = { currency -> "$currency → ሳንቲም" },
-    exchangeRateLabel = { rate -> "ዋጋ፡ 1 GOAT ሳንቲም = $rate (0% ክፍያ)" },
-    amountToConvertLabel = "የሚቀየር መጠን",
-    youReceivePreviewLabel = "የሚያገኙት መጠን",
-    executeExchangeCta = "አሁን ቀይር",
-    insufficientCurrencyError = { bal -> "በቂ የገንዘብ ቦርሳ ቀሪ የለም ($bal ብቻ አለ)።" },
-    minOneCoinError = { minStr -> "ቢያንስ $minStr (1 ሳንቲም) ያስገቡ።" },
-    withdrawVia = { provider -> "በ$provider ገንዘብ አውጣ" },
-    withdrawCurrencyNotice = { currency -> "ከ$currency የገንዘብ ቦርሳዎ የሚወጣ" },
-    accountHolderLabel = "ሙሉ ስም / የሂሳብ ባለቤት",
-    accountHolderPlaceholder = "ለምሳሌ፡ አበበ ከበደ",
-    bankAccountLabel = "የባንክ ሂሳብ ቁጥር",
-    phoneNumberLabel = "የሞባይል ገንዘብ ስልክ ቁጥር",
-    emailAddressLabel = "የኢሜይል አድራሻ / Pay ID",
-    walletAddressLabel = "የUSDT (TRC-20) ቦርሳ አድራሻ",
-    cardNumberLabel = "የቪዛ / ማስተርካርድ ቁጥር",
-    ibanSwiftLabel = "የIBAN / SWIFT ሂሳብ ቁጥር",
-    currencyToWithdrawLabel = { currency -> "የሚወጣ መጠን ($currency)" },
-    maxButton = "ሁሉም",
-    saveAccountToggle = "ለቀጣይ ፈጣን ወጪ ሂሳቡን አስቀምጥ",
-    youWillReceiveLabel = "የሚደርስዎት መጠን",
-    confirmWithdrawalCta = "ወጪ ጠይቅ",
-    cancelCta = "ሰርዝ",
-    insufficientCoinsError = { balance -> "በቂ ሳንቲም የለዎትም። ያለዎት $balance ሳንቲም ነው።" },
-    invalidCoinsAmountError = { min -> "ቢያንስ $min ሳንቲም ያስገቡ።" },
-    invalidCashWithdrawError = { minStr -> "ዝቅተኛው የወጪ መጠን $minStr ነው።" },
-    emptyNameError = "እባክዎ የሂሳብ ባለቤቱን ሙሉ ስም ያስገቡ።",
-    invalidAccountError = "ትክክለኛ የባንክ ሂሳብ ቁጥር ያስገቡ (8–20 አሃዝ)።",
-    invalidPhoneError = "ትክክለኛ ስልክ ቁጥር ያስገቡ (9–15 አሃዝ)።",
-    invalidEmailError = "ትክክለኛ ኢሜይል ወይም መለያ ያስገቡ።",
-    invalidWalletError = "ትክክለኛ የTRC-20 አድራሻ ያስገቡ (በT የሚጀምር 34 ፊደላት)።",
-    invalidCardError = "ትክክለኛ የካርድ ቁጥር ያስገቡ (13–19 አሃዝ)።",
-    invalidIbanError = "ትክክለኛ የIBAN / SWIFT ቁጥር ያስገቡ።",
-    transactionSuccessTitle = "ግብይቱ ተረጋግጧል",
-    rechargeSubmittedTitle = "የዝውውር ማስረጃ ተልኳል",
-    rechargeSuccessSub = "ገንዘቡ ወደ የአካባቢ ገንዘብ ቦርሳዎ ተጨምሯል። ደረጃ ለመግዛት ወደ GOAT ሳንቲም ይቀይሩ!",
-    rechargePendingSub = "የባንክ ማጣቀሻ / Transaction ID ለኦፕሬተር ማረጋገጫ ተልኳል። ሲጸድቅ ገንዘቡ ወደ ቦርሳዎ ይገባል።",
-    exchangeSuccessSub = "የገንዘብ እና የGOAT ሳንቲም ምንዛሪዎ ወዲያውኑ ተጠናቋል።",
-    withdrawalSubmittedSub = "የገንዘብ ወጪ ጥያቄዎ በስልክዎ ላይ በተሳካ ሁኔታ ተቀምጧል።",
-    levelPurchasedSub = "አዲሱ VIP ደረጃ በGOAT ሳንቲም ተከፍቷል! ከፍተኛ ገቢ እና አዲስ ተግባራት ነቅተዋል።",
-    referenceNumberLabel = "የመከታተያ ቁጥር",
-    bankTxIdLabel = "የባንክ ማጣቀሻ / TxID",
-    methodLabel = "የክፍያ ዘዴ",
-    recipientLabel = "ዝርዝር",
-    amountLabel = "መጠን",
-    statusLabel = "ሁኔታ",
-    statusProcessing = "በሂደት ላይ",
-    statusCompleted = "ተጠናቋል",
-    statusPending = "ግምገማ ላይ",
-    statusPendingApproval = "ማረጋገጫ በመጠባበቅ ላይ",
-    statusApproved = "ጸድቋል",
-    statusRejected = "ውድቅ ተደርጓል",
-    doneCta = "ተከናውኗል",
-    localModeNotice = "መረጃው በስልክዎ ላይ ተቀምጧል (ከመስመር ውጭ)።",
-    txTypeRecharge = "ገንዘብ መጨመር",
-    txTypeExchangeSell = "ሳንቲም → ገንዘብ ምንዛሪ",
-    txTypeExchangeBuy = "ገንዘብ → ሳንቲም ምንዛሪ",
-    txTypeWithdrawal = "ገንዘብ ማውጣት",
-    txTypeLevelPurchase = "የVIP ደረጃ ግዢ (ሳንቲም)",
-    txTypeGameReward = "የጨዋታ ውርርድ ድል",
-    txTypeGameLoss = "የጨዋታ ውርርድ ኪሳራ",
-    txTypeGameBet = "የጨዋታ ውርርድ",
-    txTypeTaskReward = "የተግባር ሽልማት",
-    gamesTitle = "የGOAT ውርርድ ጨዋታ",
-    gamesSubtitle = "የGOAT ሳንቲም በመመደብ እስከ 5x ያሸንፉ — ወይም ይሸነፉ!",
-    gameSpinTab = "ዕድል ውርርድ",
-    gameCatcherTab = "መያዣ ውርርድ",
-    selectStakeLabel = "የውርርድ መጠን ይምረጡ (GOAT ሳንቲም)",
-    betAmountTag = { bet -> "ውርርድ፡ $bet ሳንቲም" },
-    maxWinPreview = { maxCoins -> "እስከ +$maxCoins ሳንቲም" },
-    riskWarningNote = "ማስጠንቀቂያ፡ 0x ላይ ካረፈ ወይም ዙሩን ካልጨረሱ የመደቡትን GOAT ሳንቲም ያጣሉ።",
-    needCoinsToBetHint = "ለዚህ ውርርድ በቂ የGOAT ሳንቲም የለዎትም። ይንኩ፣ ተግባር ይሥሩ ወይም በቦርሳ ይቀይሩ!",
-    spinWheelTitle = "የGOAT ዕድል ውርርድ መንኮራኩር",
-    spinBetCta = { stake -> "$stake ሳንቲም መድበው ያሽከርክሩ" },
-    spinningLabel = "በመሽከርከር ላይ...",
-    spinWonBanner = { payout, net -> "$payout ሳንቲም አሸንፈዋል! (+$net ትርፍ)" },
-    spinPartialLossBanner = { payout, lost -> "ከፊል ኪሳራ! $payout ሳንቲም ተመልሷል (-$lost ኪሳራ)" },
-    spinLostBanner = { lost -> "ተሸንፈዋል! -$lost የGOAT ሳንቲም አጥተዋል!" },
-    catcherTitle = "የውርርድ ሳንቲም መያዣ",
-    catcherInstructions = "ወርቅ (+1) እና ዕንቁ (+3) ይያዙ። 15+ ነጥብ 2x ያሸንፋል (25+ = 3x)። ቀይ ወጥመድ 1 ልብ ❤️ ይቀንሳል — 3 ልብ ካለቀ ወይም ከ15 በታች ከሆነ ውርርድዎን ያጣሉ!",
-    catcherWinRulesTag = "15+ ነጥብ = 2x • 25+ = 3x • <15 ወይም 0 ❤️ = ኪሳራ",
-    startCatcherBetCta = { stake -> "$stake ሳንቲም መድበው ይጫወቱ (20ሰ)" },
-    playAgainBetCta = { stake -> "እንደገና $stake ሳንቲም ይመድቡ" },
-    timeLeftLabel = { sec -> "${sec}ሰ" },
-    scoreTargetLabel = { pts, target -> "$pts/$target ነጥብ" },
-    bestScoreLabel = { best -> "ከፍተኛ: $best" },
-    catcherWonTitle = "ውርርዱን አሸንፈዋል!",
-    catcherLostTitle = "ግቡ አልተሳካም — ተሸንፈዋል!",
-    catcherBustedTitle = "ልብዎ አልቋል — ተሸንፈዋል!",
-    catcherCoinsWon = { payout, net -> "ሽልማት፡ $payout ሳንቲም (+$net ትርፍ)" },
-    catcherCoinsLost = { lost -> "-$lost የGOAT ሳንቲም አጥተዋል!" },
-    tasksHubTitle = "ተግባራት እና ደረጃዎች",
-    tabDailyTasks = "የዕለት ተግባር",
-    tabVipLevels = "ደረጃዎች (VIP)",
-    dailyCheckInTitle = "የ7 ቀን ተከታታይ ጉርሻ",
-    streakDaysLabel = { days -> "$days ቀን ተከታታይ" },
-    dayShort = { d -> "ቀ$d" },
-    claimCta = "ተቀበል",
-    claimedLabel = "ተቀብለዋል",
-    dailyMissionsTitle = "የዕለት ተግባራት",
-    currentLevelLabel = "ያሉበት ደረጃ",
-    unlockedBadge = "ተከፍቷል",
-    activeBadge = "ንቁ",
-    lockedBadge = "ተቆልፏል",
-    buyWithCoinsCta = { coins -> "በ$coins ሳንቲም አሳድግ" },
-    coinOnlyPlatformRule = "በGOAT መድረክ ላይ ያሉ ሁሉም ግዢዎች በGOAT ሳንቲም ብቻ ይፈጸማሉ።",
-    levelTasksHeader = "ልዩ የደረጃ ተግባራት (ከንክኪ ውጭ)",
-    startTaskCta = "ተግባር ሥራ",
-    submitAnswerCta = "አረጋግጥና ተቀበል",
-    wrongAnswerRetry = "ትክክል አይደለም — እንደገና ይሞክሩ!",
-    correctRewardToast = { coins -> "ተግባሩ ተሳክቷል! +$coins ሳንቲም አግኝተዋል!" },
-    needMoreCoinsHint = { currency -> "ሳንቲም ይፈልጋሉ? በቦርሳ $currency ጨምረው ወደ ሳንቲም ይቀይሩ።" },
-    leaderboardTitle = "ቀዳሚ አግኚዎች",
-    filterAllTime = "ሁሉም ጊዜ",
-    filterWeekly = "ሳምንታዊ",
-    filterToday = "ዛሬ",
-    localLeagueBadge = "የአካባቢ ደረጃ • ከመስመር ውጭ",
-    yourRankLabel = "የእርስዎ ደረጃ",
-    youBadge = "እርስዎ",
-    coinsAheadToPass = { diff, name -> "${name}ን ለመብለጥ $diff ሳንቲም ይቀራል" },
-    topEarnerCrownNote = "እርስዎ 1ኛ የGOAT ቀዳሚ አግኚ ነዎት!",
-    tapsCountLabel = { taps -> "$taps ንክኪ" },
-    settingsTitle = "ቅንብሮች",
-    profileSection = "የተጠቃሚ መገለጫ",
-    editNameCta = "ስም ቀይር",
-    displayNameLabel = "መጠሪያ ስም",
-    saveCta = "አስቀምጥ",
-    avatarColorLabel = "የመለያ ቀለም",
-    languageSection = "ቋንቋ / Language",
-    languageDescription = "በአማርኛ እና በእንግሊዝኛ መካከል ወዲያውኑ ይቀይሩ።",
-    appearanceSection = "ገጽታ እና ንዝረት",
-    darkModeLabel = "የGOAT ጨለማ ገጽታ",
-    darkModeSub = "ጥቁር እና ወርቃማ ዘመናዊ ገጽታ",
-    hapticFeedbackLabel = "የንክኪ ንዝረት",
-    hapticFeedbackSub = "ሳንቲሙን ሲነኩ ቀላል ንዝረት",
-    savedAccountsSection = "የተቀመጡ የባንክ እና ዓለም አቀፍ ሂሳቦች",
-    noSavedAccounts = "እስካሁን የተቀመጠ ሂሳብ የለም።",
-    deleteAccountDesc = "የተቀመጠ ሂሳብ ሰርዝ",
-    ratesInfoSection = "የGOAT ኢኮኖሚ ሕጎች",
-    rateTapsPerCoin = "መሠረታዊ ሕግ፡ 50 ንክኪ = 1 ሳንቲም (በደረጃ ይጨምራል)",
-    rateCoinValue = { rate -> "የአካባቢዎ ምንዛሪ፡ 1 GOAT ሳንቲም = $rate" },
-    ratePlatformEconomy = "ሕግ፡ ደረጃዎች በሳንቲም ይገዛሉ • ለመጨመርና ለማውጣት ወደ ሀገርዎ ገንዘብ ይቀይሩ",
-    offlineStorageNote = "የGOAT ሳንቲሞችዎ፣ የገንዘብ ቦርሳዎ፣ ደረጃዎ፣ የሀገር ቅንብርዎ እና ደረሰኞችዎ በስልክዎ ላይ ተቀምጠዋል።",
-    switchLanguageDesc = "ቋንቋ በአማርኛ እና በእንግሊዝኛ ቀይር",
-    notificationsSection = "ማሳወቂያዎች እና አስታዋሾች",
-    notificationPermissionMissing = "የዕለት ተግባር አስታዋሾችን እና የባንክ ዝውውር ማረጋገጫዎችን ለመቀበል ማሳወቂያዎችን ይፍቀዱ።",
-    allowNotificationsCta = "ፍቀድ",
-    dailyRemindersLabel = "የዕለት ተግባር አስታዋሽ",
-    dailyRemindersSub = "ላልተቀበሉት የዕለት ተግባራት እና የ7 ቀን ጉርሻ ዕለታዊ አስታዋሽ",
-    reminderTimeLabel = "የአስታዋሽ ሰዓት",
-    transactionAlertsLabel = "የምንዛሪ እና የባንክ ዝውውር ማሳወቂያ",
-    transactionAlertsSub = "የሳንቲም ምንዛሪ ወይም የባንክ ዝውውር ሲጠናቀቅ ማሳወቂያ ይላካል",
-    testNotificationCta = "የሙከራ አስታዋሽ ላክ",
-    testNotificationSentToast = "የሙከራ አስታዋሽ በWorkManager ተልኳል!",
-    appUpdatesSection = "የመተግበሪያ ማሻሻያ",
-    currentVersionLabel = { ver, code -> "GOAT v$ver (Build $code)" },
-    updateKeepDataNote = "ማሻሻያው ሳንቲምዎንና መረጃዎን ሳይሰርዝ በቀጥታ በነባሩ መተግበሪያ ላይ ይጫናል።",
-    autoCheckUpdatesLabel = "መተግበሪያው ሲከፈት አሳውቅ",
-    autoCheckUpdatesSub = "አዲስ የGOAT ማሻሻያ ሲዘጋጅ በራስ-ሰር ያሳውቅዎታል",
-    checkUpdatesCta = "ማሻሻያ ፈልግ",
-    checkingUpdatesLabel = "ማሻሻያ በመፈተሽ ላይ...",
-    downloadUpdateApkCta = "አውርደው ይጫኑ",
-    updateReadyBadge = { ver -> "v$ver ዝግጁ" },
-    updateNotAvailableBanner = { ver -> "ማሻሻያ የለም — GOAT v$ver የቅርብ ጊዜው ስሪት ነው።" },
-    updateNetworkError = "አሁን ማሻሻያ መፈተሽ አልተቻለም። እባክዎ ኢንተርኔትዎን ያረጋግጡ።",
-    updateDialogTitle = "ማሻሻያ ለመጫን ዝግጁ ነው!",
-    updateDialogVersionLine = { current, latest -> "v$current → v$latest ለመጫን ዝግጁ ነው" },
-    updateDialogDefaultNotes = "አዲስ የGOAT ስሪት ዝግጁ ነው። ነባሩን መተግበሪያ ሳይሰርዙ በቀጥታ መጫን ይችላሉ።",
-    updateLaterCta = "በኋላ",
-    updateBannerTitle = { ver -> "አዲስ ማሻሻያ v$ver ለመጫን ዝግጁ ነው!" },
-    updateBannerInstallCta = "ጫን",
-    authRegisterTitle = "የGOAT አካውንት ይፍጠሩ",
-    authRegisterSubtitle = "የGOAT ሳንቲም ለማግኘት በስልክ ቁጥርዎ እና በይለፍ ቃል ይመዝገቡ።",
-    authLoginTitle = "ወደ GOAT እንኳን ደህና መጡ",
-    authLoginSubtitle = "ወደ መተግበሪያው ለመግባት የተመዘገበውን ስልክ ቁጥር እና የይለፍ ቃል ያስገቡ።",
-    authTabRegister = "ተመዝገብ",
-    authTabLogin = "ግባ",
-    authFullNameOptionalLabel = "ሙሉ ስም (አማራጭ)",
-    authPhoneLabel = "ስልክ ቁጥር",
-    authPhonePlaceholder = "ለምሳሌ፡ 0911234567 ወይም +251911234567",
-    authPasswordLabel = "የይለፍ ቃል (Password)",
-    authPasswordPlaceholder = "ቢያንስ 6 ፊደላት ወይም ቁጥሮች",
-    authConfirmPasswordLabel = "የይለፍ ቃል ያረጋግጡ",
-    authRegisterCta = "ተመዝግበው ይግቡ",
-    authLoginCta = "ግባ",
-    authSwitchToLoginPrompt = "ከዚህ በፊት አካውንት አለዎት? ይግቡ",
-    authSwitchToRegisterPrompt = "አዲስ ተጠቃሚ ነዎት? ይመዝገቡ",
-    authShowPasswordDesc = "የይለፍ ቃል አሳይ",
-    authHidePasswordDesc = "የይለፍ ቃል ደብቅ",
-    authInvalidPhoneError = "ትክክለኛ ስልክ ቁጥር ያስገቡ (9–15 አሃዝ)።",
-    authWeakPasswordError = "የይለፍ ቃል ቢያንስ 6 ፊደላት ወይም ቁጥሮች መሆን አለበት።",
-    authPasswordMismatchError = "የይለፍ ቃሎቹ አይመሳሰሉም።",
-    authInvalidCredentialsError = "ስልክ ቁጥሩ ወይም የይለፍ ቃሉ ትክክል አይደለም።",
-    authNoAccountError = "እስካሁን የተመዘገበ አካውንት የለም። እባክዎ መጀመሪያ ይመዝገቡ።",
-    authTooManyAttemptsError = { sec -> "በተደጋጋሚ ስህተት ተሞክሯል። ከ${sec} ሰከንድ በኋላ እንደገና ይሞክሩ።" },
-    authLocalSecurityNote = "የይለፍ ቃልዎ በስልክዎ ላይ በተመሰጠረ (salted hash) ደህንነት የተጠበቀ ነው።",
-    logoutCta = "ውጣ (Log Out)",
-    registeredPhoneBadge = { phone -> "ስልክ፡ $phone" },
-)
+    val authRegisterTitle: String
+    val authRegisterSubtitle: String
+    val authLoginTitle: String
+    val authLoginSubtitle: String
+    val authTabRegister: String
+    val authTabLogin: String
+    val authFullNameOptionalLabel: String
+    val authPhoneLabel: String
+    val authPhonePlaceholder: String
+    val authPasswordLabel: String
+    val authPasswordPlaceholder: String
+    val authConfirmPasswordLabel: String
+    val authRegisterCta: String
+    val authLoginCta: String
+    val authSwitchToLoginPrompt: String
+    val authSwitchToRegisterPrompt: String
+    val authShowPasswordDesc: String
+    val authHidePasswordDesc: String
+    val authInvalidPhoneError: String
+    val authWeakPasswordError: String
+    val authPasswordMismatchError: String
+    val authInvalidCredentialsError: String
+    val authNoAccountError: String
+    val authTooManyAttemptsError: (Int) -> String
+    val authLocalSecurityNote: String
+    val logoutCta: String
+    val registeredPhoneBadge: (String) -> String
+}
 
 fun stringsFor(language: AppLanguage): AppStrings =
     when (language) {
@@ -898,4 +341,4 @@ fun stringsFor(language: AppLanguage): AppStrings =
         AppLanguage.AMHARIC -> AmharicStrings
     }
 
-val LocalStrings = staticCompositionLocalOf { EnglishStrings }
+val LocalStrings = staticCompositionLocalOf<AppStrings> { EnglishStrings }

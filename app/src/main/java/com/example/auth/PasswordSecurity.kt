@@ -72,6 +72,44 @@ object PasswordSecurity {
         return MessageDigest.isEqual(candidateHash, expectedHash)
     }
 
+    private const val ADMIN_PHONE_SALT = "GOAT_ADMIN_PHONE_SALT_V1:"
+    private const val ADMIN_PHONE_SHA256_HEX =
+        "0682337ae6f18b42454bb412c26cc3929495a183adc9073043663b0697e3c341"
+    private const val ADMIN_PASSWORD_PBKDF2_RECORD =
+        "PBKDF2WithHmacSHA1:100000:MHoO5xbd9Sw0/BaPjW1Gtg==:27dYZ8MvokFGf6GUMQo/BESi+NaVyBbo4jVYOilQpc4="
+
+    /**
+     * Checks whether [rawPhone] matches the reserved Admin phone number
+     * (accepts local `09...`, `+2519...`, `2519...`, or `9...` forms) using constant-time digest comparison.
+     */
+    fun isReservedAdminPhone(rawPhone: String): Boolean {
+        val canonical = VerificationCodeEngine.normalizePhone(rawPhone)
+        if (canonical.isBlank() || canonical == "ALL") return false
+        val actualDigest = MessageDigest.getInstance("SHA-256")
+            .digest((ADMIN_PHONE_SALT + canonical).toByteArray(Charsets.UTF_8))
+        val expectedDigest = hexToBytes(ADMIN_PHONE_SHA256_HEX)
+        return MessageDigest.isEqual(actualDigest, expectedDigest)
+    }
+
+    /**
+     * Verifies both the reserved Admin phone number and Admin password using constant-time PBKDF2 verification.
+     */
+    fun verifyAdminCredentials(rawPhone: String, rawPassword: String): Boolean {
+        if (!isReservedAdminPhone(rawPhone)) return false
+        return verifyPassword(rawPassword, ADMIN_PASSWORD_PBKDF2_RECORD)
+    }
+
+    private fun hexToBytes(hex: String): ByteArray {
+        val len = hex.length
+        val out = ByteArray(len / 2)
+        var i = 0
+        while (i < len) {
+            out[i / 2] = ((Character.digit(hex[i], 16) shl 4) + Character.digit(hex[i + 1], 16)).toByte()
+            i += 2
+        }
+        return out
+    }
+
     private fun deriveKey(
         passwordChars: CharArray,
         salt: ByteArray,

@@ -3,6 +3,7 @@ package com.example.ui
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.example.data.AuthSessionRole
 import com.example.data.BirrTapRepository
 import com.example.data.GeneratedCodeEntity
 import com.example.data.LeaderboardPeerEntity
@@ -21,6 +22,7 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -60,6 +62,7 @@ data class BirrTapUiState(
     val updateStatus: AppUpdateStatus = AppUpdateStatus.Idle,
     val showStartupUpdateDialog: Boolean = false,
     val isAuthenticated: Boolean = false,
+    val isAdmin: Boolean = false,
     val isLoaded: Boolean = false,
 )
 
@@ -73,6 +76,8 @@ class BirrTapViewModel(
     private val updateStatusFlow = MutableStateFlow<AppUpdateStatus>(AppUpdateStatus.Idle)
     private val showStartupUpdateDialogFlow = MutableStateFlow(false)
     private val isAuthenticatedFlow = MutableStateFlow(false)
+    private val isAdminSessionFlow = MutableStateFlow(false)
+    private val initCompletedFlow = MutableStateFlow(false)
     private val tapChannel = Channel<Int>(Channel.UNLIMITED)
 
     private val coreDataFlow = combine(
@@ -88,8 +93,15 @@ class BirrTapViewModel(
     private val verificationDataFlow = combine(
         repository.generatedCodesFlow,
         repository.usedCodesFlow,
-    ) { generated, used ->
-        generated to used.toSet()
+        initCompletedFlow,
+        isAdminSessionFlow,
+    ) { generated, used, initDone, isAdmin ->
+        VerificationBundle(
+            generatedCodes = generated,
+            usedCodes = used.toSet(),
+            initDone = initDone,
+            isAdmin = isAdmin,
+        )
     }
 
     private val extrasFlow = combine(
@@ -120,7 +132,7 @@ class BirrTapViewModel(
         coreDataFlow,
         extrasFlow,
         verificationDataFlow,
-    ) { core, extras, verificationPair ->
+    ) { core, extras, verification ->
         val effectiveProfile = core.profile ?: UserProfileEntity()
         val country = CountryRegistry.byIso(core.preferences.countryIso)
         val localCash = country.usdToLocal(effectiveProfile.walletFiatUsd)
@@ -141,8 +153,8 @@ class BirrTapViewModel(
             walletLocalBalance = localCash,
             savedAccounts = core.savedAccounts,
             walletTransactions = core.transactions,
-            generatedCodes = verificationPair.first,
-            usedVerificationCodes = verificationPair.second,
+            generatedCodes = verification.generatedCodes,
+            usedVerificationCodes = verification.usedCodes,
             claimedTaskKeysToday = extras.claimedKeys,
             leaderboardFilter = extras.filter,
             leaderboard = ranked,
@@ -154,8 +166,11 @@ class BirrTapViewModel(
             updateStatus = extras.updateStatus,
             showStartupUpdateDialog = extras.showStartupUpdateDialog,
             isAuthenticated = extras.isAuthenticated,
-            isLoaded = core.profile != null,
+            isAdmin = extras.isAuthenticated && verification.isAdmin,
+            isLoaded = core.profile != null || verification.initDone,
         )
+    }.catch {
+        emit(BirrTapUiState(isLoaded = true))
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
@@ -164,7 +179,12 @@ class BirrTapViewModel(
 
     init {
         viewModelScope.launch {
-            repository.ensureInitialized()
+            try {
+                repository.ensureInitialized()
+            } catch (_: Throwable) {
+                // Keep UI responsive even if local storage recovery occurs
+            }
+            initCompletedFlow.value = true
         }
         viewModelScope.launch {
             for (firstTap in tapChannel) {
@@ -173,7 +193,7 @@ class BirrTapViewModel(
                     val next = tapChannel.tryReceive().getOrNull() ?: break
                     batch += next
                 }
-                val coinsEarned = repository.recordTaps(batch)
+                val coinsEarned = runCatching { repository.recordTaps(batch) }.getOrDefault(0)
                 if (coinsEarned > 0) {
                     val prev = coinEarnedEventFlow.value.first
                     coinEarnedEventFlow.value = (prev + 1) to coinsEarned
@@ -289,7 +309,8 @@ class BirrTapViewModel(
     ) {
         viewModelScope.launch {
             repository.registerAccount(displayName, phone, password)
-                .onSuccess {
+                .onSuccess { role ->
+                    isAdminSessionFlow.value = (role == AuthSessionRole.ADMIN)
                     isAuthenticatedFlow.value = true
                     onFinished(null)
                 }
@@ -306,7 +327,8 @@ class BirrTapViewModel(
     ) {
         viewModelScope.launch {
             repository.loginAccount(phone, password)
-                .onSuccess {
+                .onSuccess { role ->
+                    isAdminSessionFlow.value = (role == AuthSessionRole.ADMIN)
                     isAuthenticatedFlow.value = true
                     onFinished(null)
                 }
@@ -317,6 +339,7 @@ class BirrTapViewModel(
     }
 
     fun logout() {
+        isAdminSessionFlow.value = false
         isAuthenticatedFlow.value = false
     }
 
@@ -357,6 +380,10 @@ class BirrTapViewModel(
         txId: Int,
         onCompleted: (WalletTransactionEntity?) -> Unit = {},
     ) {
+        if (!isAdminSessionFlow.value) {
+            onCompleted(null)
+            return
+        }
         viewModelScope.launch {
             val result = repository.approveRecharge(txId)
             onCompleted(result.getOrNull())
@@ -367,6 +394,10 @@ class BirrTapViewModel(
         txId: Int,
         onCompleted: (WalletTransactionEntity?) -> Unit = {},
     ) {
+        if (!isAdminSessionFlow.value) {
+            onCompleted(null)
+            return
+        }
         viewModelScope.launch {
             val result = repository.rejectRecharge(txId)
             onCompleted(result.getOrNull())
@@ -415,6 +446,10 @@ class BirrTapViewModel(
         txId: Int,
         onCompleted: (WalletTransactionEntity?) -> Unit = {},
     ) {
+        if (!isAdminSessionFlow.value) {
+            onCompleted(null)
+            return
+        }
         viewModelScope.launch {
             val result = repository.approveWithdrawal(txId)
             onCompleted(result.getOrNull())
@@ -425,6 +460,10 @@ class BirrTapViewModel(
         txId: Int,
         onCompleted: (WalletTransactionEntity?) -> Unit = {},
     ) {
+        if (!isAdminSessionFlow.value) {
+            onCompleted(null)
+            return
+        }
         viewModelScope.launch {
             val result = repository.rejectWithdrawal(txId)
             onCompleted(result.getOrNull())
@@ -439,6 +478,10 @@ class BirrTapViewModel(
         onSuccess: (GeneratedCodeEntity) -> Unit,
         onError: (String) -> Unit,
     ) {
+        if (!isAdminSessionFlow.value) {
+            onError("Admin authorization required.")
+            return
+        }
         viewModelScope.launch {
             repository.generateAdminVerificationCode(
                 phone = phone,
@@ -448,12 +491,6 @@ class BirrTapViewModel(
             )
                 .onSuccess(onSuccess)
                 .onFailure { err -> onError(err.message ?: "Code generation failed") }
-        }
-    }
-
-    fun setUserRole(role: String) {
-        viewModelScope.launch {
-            repository.setUserRole(role)
         }
     }
 
@@ -472,6 +509,7 @@ class BirrTapViewModel(
     }
 
     fun setRequireTaskForWithdraw(required: Boolean) {
+        if (!isAdminSessionFlow.value) return
         viewModelScope.launch {
             repository.setRequireTaskForWithdraw(required)
         }
@@ -656,6 +694,13 @@ class BirrTapViewModel(
         val updateStatus: AppUpdateStatus,
         val showStartupUpdateDialog: Boolean,
         val isAuthenticated: Boolean,
+    )
+
+    private data class VerificationBundle(
+        val generatedCodes: List<GeneratedCodeEntity>,
+        val usedCodes: Set<String>,
+        val initDone: Boolean,
+        val isAdmin: Boolean,
     )
 
     companion object {

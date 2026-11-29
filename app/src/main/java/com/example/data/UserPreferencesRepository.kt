@@ -5,12 +5,14 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.example.domain.CountryRegistry
 import com.example.localization.AppLanguage
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
 
 private val Context.goatDataStore: DataStore<Preferences> by preferencesDataStore(
@@ -40,9 +42,6 @@ data class UserPreferences(
     val hasRegisteredAccount: Boolean
         get() = registeredPhone.isNotBlank() && registeredPasswordHash.isNotBlank()
 
-    val isAdmin: Boolean
-        get() = userRole == "admin"
-
     val hasRegisteredWithdrawalAccount: Boolean
         get() = withdrawalProviderId.isNotBlank() && withdrawalAccNo.isNotBlank() && withdrawalAccName.isNotBlank()
 }
@@ -69,10 +68,12 @@ class UserPreferencesRepository(private val context: Context) {
     }
 
     private val detectedIso: String by lazy {
-        CountryRegistry.detectDeviceCountryIso(context)
+        runCatching { CountryRegistry.detectDeviceCountryIso(context) }.getOrDefault("ET")
     }
 
-    val preferencesFlow: Flow<UserPreferences> = context.goatDataStore.data.map { prefs ->
+    val preferencesFlow: Flow<UserPreferences> = context.goatDataStore.data
+        .catch { emit(emptyPreferences()) }
+        .map { prefs ->
         val manualIso = prefs[Keys.COUNTRY_OVERRIDE]
         val activeIso = if (!manualIso.isNullOrBlank()) {
             CountryRegistry.normalizeIso(manualIso)
@@ -93,12 +94,14 @@ class UserPreferencesRepository(private val context: Context) {
             lastNotifiedUpdateVersion = prefs[Keys.LAST_NOTIFIED_UPDATE_VERSION].orEmpty(),
             registeredPhone = prefs[Keys.REGISTERED_PHONE].orEmpty(),
             registeredPasswordHash = prefs[Keys.REGISTERED_PASSWORD_HASH].orEmpty(),
-            userRole = if (prefs[Keys.USER_ROLE] == "admin") "admin" else "user",
+            userRole = "user",
             withdrawalProviderId = prefs[Keys.WITHDRAWAL_PROVIDER_ID].orEmpty(),
             withdrawalAccNo = prefs[Keys.WITHDRAWAL_ACC_NO].orEmpty(),
             withdrawalAccName = prefs[Keys.WITHDRAWAL_ACC_NAME].orEmpty(),
             requireTaskForWithdraw = prefs[Keys.REQUIRE_TASK_FOR_WITHDRAW] ?: false,
         )
+    }.catch {
+        emit(UserPreferences())
     }
 
     suspend fun setLanguage(language: AppLanguage) {
@@ -169,13 +172,6 @@ class UserPreferencesRepository(private val context: Context) {
         context.goatDataStore.edit { prefs ->
             prefs[Keys.REGISTERED_PHONE] = normalizedPhone
             prefs[Keys.REGISTERED_PASSWORD_HASH] = passwordHash
-        }
-    }
-
-    suspend fun setUserRole(role: String) {
-        val safeRole = if (role == "admin") "admin" else "user"
-        context.goatDataStore.edit { prefs ->
-            prefs[Keys.USER_ROLE] = safeRole
         }
     }
 

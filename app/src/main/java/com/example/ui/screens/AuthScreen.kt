@@ -49,6 +49,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -96,7 +97,8 @@ fun AuthScreen(
     val strings = LocalStrings.current
     val extended = LocalBirrTapColors.current
     val focusManager = LocalFocusManager.current
-    val isRegisterMode = !hasRegisteredAccount
+    var forceLoginMode by remember(hasRegisteredAccount) { mutableStateOf(false) }
+    val isRegisterMode = !hasRegisteredAccount && !forceLoginMode
 
     var displayName by remember { mutableStateOf("") }
     var phone by remember(hasRegisteredAccount, savedPhone) {
@@ -542,6 +544,30 @@ fun AuthScreen(
                                 text = if (isRegisterMode) strings.authRegisterCta else strings.authLoginCta,
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.ExtraBold,
+                            )
+                        }
+                    }
+
+                    if (!hasRegisteredAccount) {
+                        TextButton(
+                            onClick = {
+                                forceLoginMode = !forceLoginMode
+                                errorMessage = null
+                            },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .defaultMinSize(minHeight = 48.dp)
+                                .testTag("auth_switch_mode_button"),
+                        ) {
+                            Text(
+                                text = if (isRegisterMode) {
+                                    "${strings.authTabLogin} →"
+                                } else {
+                                    "← ${strings.authTabRegister}"
+                                },
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold,
+                                color = extended.goldText,
                             )
                         }
                     }

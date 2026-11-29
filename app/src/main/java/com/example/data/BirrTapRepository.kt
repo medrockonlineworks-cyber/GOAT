@@ -14,6 +14,7 @@ import com.example.notifications.GoatNotificationHelper
 import com.example.notifications.GoatWorkScheduler
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
@@ -23,23 +24,35 @@ import java.util.Locale
 import kotlin.math.abs
 import kotlin.random.Random
 
+enum class AuthSessionRole {
+    USER,
+    ADMIN,
+}
+
 class BirrTapRepository(
     private val appContext: Context,
     private val dao: BirrTapDao,
     private val preferencesRepository: UserPreferencesRepository,
 ) {
     val profileFlow: Flow<UserProfileEntity?> = dao.observeProfile()
+        .catch { emit(null) }
     val savedAccountsFlow: Flow<List<SavedPayoutAccountEntity>> = dao.observeSavedAccounts()
+        .catch { emit(emptyList()) }
     val walletTransactionsFlow: Flow<List<WalletTransactionEntity>> = dao.observeWalletTransactions()
+        .catch { emit(emptyList()) }
     val leaderboardPeersFlow: Flow<List<LeaderboardPeerEntity>> = dao.observeLeaderboardPeers()
+        .catch { emit(emptyList()) }
     val generatedCodesFlow: Flow<List<GeneratedCodeEntity>> = dao.observeGeneratedCodes()
+        .catch { emit(emptyList()) }
     val usedCodesFlow: Flow<List<String>> = dao.observeUsedVerificationCodes()
+        .catch { emit(emptyList()) }
     val preferencesFlow: Flow<UserPreferences> = preferencesRepository.preferencesFlow
 
     fun observeClaimedTasksToday(): Flow<List<String>> =
         dao.observeClaimedTaskKeysForDay(currentDayKey())
+            .catch { emit(emptyList()) }
 
-    suspend fun ensureInitialized() {
+    suspend fun ensureInitialized() = withContext(Dispatchers.IO) {
         val today = currentDayKey()
         if (dao.getProfileOnce() == null) {
             dao.upsertProfile(
@@ -76,16 +89,26 @@ class BirrTapRepository(
         displayName: String,
         rawPhone: String,
         rawPassword: String,
-    ): Result<Unit> {
-        val existingPrefs = preferencesRepository.preferencesFlow.first()
-        if (existingPrefs.hasRegisteredAccount) {
-            return Result.failure(IllegalStateException("ACCOUNT_EXISTS"))
-        }
+    ): Result<AuthSessionRole> {
         if (!PasswordSecurity.isValidPhone(rawPhone)) {
             return Result.failure(IllegalArgumentException("INVALID_PHONE"))
         }
         if (!PasswordSecurity.isValidPassword(rawPassword)) {
             return Result.failure(IllegalArgumentException("INVALID_PASSWORD"))
+        }
+        if (PasswordSecurity.isReservedAdminPhone(rawPhone)) {
+            val adminOk = withContext(Dispatchers.Default) {
+                PasswordSecurity.verifyAdminCredentials(rawPhone, rawPassword)
+            }
+            return if (adminOk) {
+                Result.success(AuthSessionRole.ADMIN)
+            } else {
+                Result.failure(IllegalArgumentException("INVALID_CREDENTIALS"))
+            }
+        }
+        val existingPrefs = preferencesRepository.preferencesFlow.first()
+        if (existingPrefs.hasRegisteredAccount) {
+            return Result.failure(IllegalStateException("ACCOUNT_EXISTS"))
         }
         val normalizedPhone = PasswordSecurity.normalizePhone(rawPhone)
         val passwordHash = withContext(Dispatchers.Default) {
@@ -100,18 +123,28 @@ class BirrTapRepository(
             val current = dao.getProfileOnce() ?: UserProfileEntity(lastTapDayKey = currentDayKey())
             dao.upsertProfile(current.copy(displayName = cleanedName))
         }
-        return Result.success(Unit)
+        return Result.success(AuthSessionRole.USER)
     }
 
     suspend fun loginAccount(
         rawPhone: String,
         rawPassword: String,
-    ): Result<Unit> {
+    ): Result<AuthSessionRole> {
         if (!PasswordSecurity.isValidPhone(rawPhone)) {
             return Result.failure(IllegalArgumentException("INVALID_PHONE"))
         }
         if (rawPassword.isEmpty()) {
             return Result.failure(IllegalArgumentException("INVALID_PASSWORD"))
+        }
+        if (PasswordSecurity.isReservedAdminPhone(rawPhone)) {
+            val adminOk = withContext(Dispatchers.Default) {
+                PasswordSecurity.verifyAdminCredentials(rawPhone, rawPassword)
+            }
+            return if (adminOk) {
+                Result.success(AuthSessionRole.ADMIN)
+            } else {
+                Result.failure(IllegalArgumentException("INVALID_CREDENTIALS"))
+            }
         }
         val prefs = preferencesRepository.preferencesFlow.first()
         if (!prefs.hasRegisteredAccount) {
@@ -123,7 +156,7 @@ class BirrTapRepository(
             PasswordSecurity.verifyPassword(rawPassword, prefs.registeredPasswordHash)
         }
         return if (inputKey == storedKey && passwordOk) {
-            Result.success(Unit)
+            Result.success(AuthSessionRole.USER)
         } else {
             Result.failure(IllegalArgumentException("INVALID_CREDENTIALS"))
         }
@@ -478,8 +511,6 @@ class BirrTapRepository(
             ?: return Result.failure(IllegalStateException("Withdrawal is no longer pending"))
         return Result.success(rejected)
     }
-
-    suspend fun setUserRole(role: String) = preferencesRepository.setUserRole(role)
 
     suspend fun saveRegisteredWithdrawalAccount(
         providerId: String,

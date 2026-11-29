@@ -119,7 +119,6 @@ private data class NavDestinationItem(
     val testTag: String,
 )
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun BirrTapApp(
     uiState: BirrTapUiState,
@@ -128,79 +127,8 @@ fun BirrTapApp(
     onConsumedNavRoute: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
-    val navController = rememberNavController()
-    val context = LocalContext.current
     val strings = LocalStrings.current
     val extended = LocalBirrTapColors.current
-
-    var hasNotificationPermission by remember {
-        mutableStateOf(GoatNotificationHelper.hasNotificationPermission(context))
-    }
-    var hasAutoRequestedPermission by remember { mutableStateOf(false) }
-
-    val notificationPermissionLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestPermission(),
-    ) { granted ->
-        hasNotificationPermission = granted || GoatNotificationHelper.hasNotificationPermission(context)
-    }
-
-    val requestNotificationPermission: () -> Unit = {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-        } else {
-            hasNotificationPermission = GoatNotificationHelper.hasNotificationPermission(context)
-        }
-    }
-
-    // Request POST_NOTIFICATIONS runtime permission once on Android 13+ after authentication
-    LaunchedEffect(uiState.isLoaded, uiState.isAuthenticated) {
-        if (uiState.isLoaded && uiState.isAuthenticated && !hasAutoRequestedPermission) {
-            hasAutoRequestedPermission = true
-            hasNotificationPermission = GoatNotificationHelper.hasNotificationPermission(context)
-            if (
-                Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-                !hasNotificationPermission &&
-                (uiState.preferences.dailyRemindersEnabled || uiState.preferences.transactionAlertsEnabled)
-            ) {
-                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-            }
-        }
-    }
-
-    // Keep WorkManager periodic daily task reminder synchronized with saved user preferences
-    LaunchedEffect(
-        uiState.isLoaded,
-        uiState.isAuthenticated,
-        uiState.preferences.dailyRemindersEnabled,
-        uiState.preferences.reminderHour,
-    ) {
-        if (uiState.isLoaded && uiState.isAuthenticated) {
-            GoatWorkScheduler.syncDailyTaskReminder(
-                context = context,
-                enabled = uiState.preferences.dailyRemindersEnabled,
-                reminderHour = uiState.preferences.reminderHour,
-            )
-        }
-    }
-
-    // Automatically check for a newer GOAT update after sign-in and keep periodic background checks synced
-    var hasAutoCheckedUpdates by remember { mutableStateOf(false) }
-    LaunchedEffect(
-        uiState.isLoaded,
-        uiState.isAuthenticated,
-        uiState.preferences.autoCheckUpdates,
-    ) {
-        if (uiState.isLoaded && uiState.isAuthenticated) {
-            GoatWorkScheduler.syncPeriodicUpdateCheck(
-                context = context,
-                enabled = uiState.preferences.autoCheckUpdates,
-            )
-            if (!hasAutoCheckedUpdates && uiState.preferences.autoCheckUpdates) {
-                hasAutoCheckedUpdates = true
-                viewModel.checkForAppUpdate(isAutoCheck = true)
-            }
-        }
-    }
 
     // Gate access: wait for local storage to load, then require Register (new user) or Log In (returning user)
     if (!uiState.isLoaded) {
@@ -242,6 +170,92 @@ fun BirrTapApp(
             modifier = modifier,
         )
         return
+    }
+
+    AuthenticatedBirrTapShell(
+        uiState = uiState,
+        viewModel = viewModel,
+        pendingNavRoute = pendingNavRoute,
+        onConsumedNavRoute = onConsumedNavRoute,
+        modifier = modifier,
+    )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun AuthenticatedBirrTapShell(
+    uiState: BirrTapUiState,
+    viewModel: BirrTapViewModel,
+    pendingNavRoute: String? = null,
+    onConsumedNavRoute: () -> Unit = {},
+    modifier: Modifier = Modifier,
+) {
+    val navController = rememberNavController()
+    val context = LocalContext.current
+    val strings = LocalStrings.current
+    val extended = LocalBirrTapColors.current
+
+    var hasNotificationPermission by remember {
+        mutableStateOf(GoatNotificationHelper.hasNotificationPermission(context))
+    }
+    var hasAutoRequestedPermission by remember { mutableStateOf(false) }
+
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        hasNotificationPermission = granted || GoatNotificationHelper.hasNotificationPermission(context)
+    }
+
+    val requestNotificationPermission: () -> Unit = {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            runCatching {
+                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            }
+        } else {
+            hasNotificationPermission = GoatNotificationHelper.hasNotificationPermission(context)
+        }
+    }
+
+    // Request POST_NOTIFICATIONS runtime permission once on Android 13+ after authentication
+    LaunchedEffect(Unit) {
+        if (!hasAutoRequestedPermission) {
+            hasAutoRequestedPermission = true
+            hasNotificationPermission = GoatNotificationHelper.hasNotificationPermission(context)
+            if (
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                !hasNotificationPermission &&
+                (uiState.preferences.dailyRemindersEnabled || uiState.preferences.transactionAlertsEnabled)
+            ) {
+                runCatching {
+                    notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                }
+            }
+        }
+    }
+
+    // Keep WorkManager periodic daily task reminder synchronized with saved user preferences
+    LaunchedEffect(
+        uiState.preferences.dailyRemindersEnabled,
+        uiState.preferences.reminderHour,
+    ) {
+        GoatWorkScheduler.syncDailyTaskReminder(
+            context = context,
+            enabled = uiState.preferences.dailyRemindersEnabled,
+            reminderHour = uiState.preferences.reminderHour,
+        )
+    }
+
+    // Automatically check for a newer GOAT update after sign-in and keep periodic background checks synced
+    var hasAutoCheckedUpdates by remember { mutableStateOf(false) }
+    LaunchedEffect(uiState.preferences.autoCheckUpdates) {
+        GoatWorkScheduler.syncPeriodicUpdateCheck(
+            context = context,
+            enabled = uiState.preferences.autoCheckUpdates,
+        )
+        if (!hasAutoCheckedUpdates && uiState.preferences.autoCheckUpdates) {
+            hasAutoCheckedUpdates = true
+            viewModel.checkForAppUpdate(isAutoCheck = true)
+        }
     }
 
     val navItems = listOf(
@@ -381,7 +395,7 @@ fun BirrTapApp(
                             onToggle = viewModel::toggleLanguage,
                             modifier = Modifier.padding(end = 4.dp),
                         )
-                        if (!isSecondaryRoute && uiState.preferences.isAdmin) {
+                        if (!isSecondaryRoute && uiState.isAdmin) {
                             IconButton(
                                 onClick = {
                                     navController.navigate(BirrTapRoutes.ADMIN) {
@@ -507,7 +521,7 @@ fun BirrTapApp(
 
                 val bannerUpdate = uiState.updateStatus as? AppUpdateStatus.UpdateAvailable
                 Column(modifier = Modifier.weight(1f).fillMaxSize()) {
-                    if (!isSettingsRoute && bannerUpdate != null) {
+                    if (!isSecondaryRoute && bannerUpdate != null) {
                         Surface(
                             shape = RoundedCornerShape(14.dp),
                             color = extended.gold.copy(alpha = 0.16f),
@@ -691,25 +705,32 @@ private fun BirrTapNavHost(
                 onCheckForUpdates = { viewModel.checkForAppUpdate(isAutoCheck = false) },
                 onUpdateProfile = viewModel::updateProfile,
                 onDeleteSavedAccount = viewModel::deleteSavedAccount,
-                onSetUserRole = viewModel::setUserRole,
                 onOpenAdminConsole = {
-                    navController.navigate(BirrTapRoutes.ADMIN) {
-                        launchSingleTop = true
+                    if (uiState.isAdmin) {
+                        navController.navigate(BirrTapRoutes.ADMIN) {
+                            launchSingleTop = true
+                        }
                     }
                 },
                 onLogout = viewModel::logout,
             )
         }
         composable(BirrTapRoutes.ADMIN) {
-            AdminConsoleScreen(
-                uiState = uiState,
-                onGenerateCode = viewModel::generateAdminCode,
-                onApproveRecharge = viewModel::approveRecharge,
-                onRejectRecharge = viewModel::rejectRecharge,
-                onApproveWithdrawal = viewModel::approveWithdrawal,
-                onRejectWithdrawal = viewModel::rejectWithdrawal,
-                onToggleRequireTaskForWithdraw = viewModel::setRequireTaskForWithdraw,
-            )
+            if (uiState.isAdmin) {
+                AdminConsoleScreen(
+                    uiState = uiState,
+                    onGenerateCode = viewModel::generateAdminCode,
+                    onApproveRecharge = viewModel::approveRecharge,
+                    onRejectRecharge = viewModel::rejectRecharge,
+                    onApproveWithdrawal = viewModel::approveWithdrawal,
+                    onRejectWithdrawal = viewModel::rejectWithdrawal,
+                    onToggleRequireTaskForWithdraw = viewModel::setRequireTaskForWithdraw,
+                )
+            } else {
+                LaunchedEffect(Unit) {
+                    navController.popBackStack()
+                }
+            }
         }
     }
 }
