@@ -11,6 +11,7 @@ import com.example.localization.AppLanguage
 import com.example.localization.stringsFor
 import com.example.ui.components.BankLogoLoader
 import com.example.update.AppUpdateChecker
+import com.example.update.InAppUpdateInstaller
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -151,5 +152,31 @@ class ExampleUnitTest {
             "https://raw.githubusercontent.com/medrockonlineworks-cyber/GOAT/main/bank-logos/telebirr.webp",
             BankLogoLoader.buildRemoteLogoUrl("telebirr", branch = "main", extension = "webp"),
         )
+    }
+
+    @Test
+    fun inAppUpdateInstaller_validatesHostsAndFormatsProgress() {
+        assertTrue(
+            AppUpdateChecker.isSafeUpdateUrl(
+                "https://github.com/medrockonlineworks-cyber/GOAT/releases/download/v1.0.12/GOAT-v1.0.12.apk",
+            ),
+        )
+        assertTrue(
+            AppUpdateChecker.isSafeUpdateUrl(
+                "https://objects.githubusercontent.com/github-production-release-asset-2e65be/asset.apk",
+            ),
+        )
+        assertFalse(
+            AppUpdateChecker.isSafeUpdateUrl(
+                "http://github.com/medrockonlineworks-cyber/GOAT/releases/download/v1.0.12/GOAT.apk",
+            ),
+        )
+        assertFalse(
+            AppUpdateChecker.isSafeUpdateUrl("https://evil.example.com/fake.apk"),
+        )
+
+        assertEquals("1.0.12", InAppUpdateInstaller.sanitizeVersionForFileName("1.0.12"))
+        assertEquals("v1.0.12__bad", InAppUpdateInstaller.sanitizeVersionForFileName("v1.0.12//bad"))
+        assertEquals("5.0 MB", InAppUpdateInstaller.formatBytesMb(5L * 1024L * 1024L))
     }
 }

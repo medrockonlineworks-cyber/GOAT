@@ -18,6 +18,9 @@ import com.example.BuildConfig
 import com.example.localization.AppLanguage
 import com.example.update.AppUpdateChecker
 import com.example.update.AppUpdateStatus
+import com.example.update.InAppUpdateDownloadState
+import com.example.update.InstallLaunchResult
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -60,6 +63,7 @@ data class BirrTapUiState(
     val lastCoinsMintedBatch: Int = 1,
     val latestTransactionReceipt: WalletTransactionEntity? = null,
     val updateStatus: AppUpdateStatus = AppUpdateStatus.Idle,
+    val updateDownloadState: InAppUpdateDownloadState = InAppUpdateDownloadState.Idle,
     val showStartupUpdateDialog: Boolean = false,
     val isAuthenticated: Boolean = false,
     val isAdmin: Boolean = false,
@@ -74,11 +78,13 @@ class BirrTapViewModel(
     private val coinEarnedEventFlow = MutableStateFlow(0 to 1)
     private val latestReceiptFlow = MutableStateFlow<WalletTransactionEntity?>(null)
     private val updateStatusFlow = MutableStateFlow<AppUpdateStatus>(AppUpdateStatus.Idle)
+    private val updateDownloadStateFlow = MutableStateFlow<InAppUpdateDownloadState>(InAppUpdateDownloadState.Idle)
     private val showStartupUpdateDialogFlow = MutableStateFlow(false)
     private val isAuthenticatedFlow = MutableStateFlow(false)
     private val isAdminSessionFlow = MutableStateFlow(false)
     private val initCompletedFlow = MutableStateFlow(false)
     private val tapChannel = Channel<Int>(Channel.UNLIMITED)
+    private var updateDownloadJob: Job? = null
 
     private val coreDataFlow = combine(
         repository.profileFlow,
@@ -111,10 +117,11 @@ class BirrTapViewModel(
         latestReceiptFlow,
         combine(
             updateStatusFlow,
+            updateDownloadStateFlow,
             showStartupUpdateDialogFlow,
             isAuthenticatedFlow,
-        ) { status, showDialog, isAuth ->
-            Triple(status, showDialog, isAuth)
+        ) { status, downloadState, showDialog, isAuth ->
+            UpdateSessionBundle(status, downloadState, showDialog, isAuth)
         },
     ) { claimedKeys, filter, coinEvent, latestReceipt, updateBundle ->
         ExtrasBundle(
@@ -122,9 +129,10 @@ class BirrTapViewModel(
             filter = filter,
             coinEvent = coinEvent,
             latestReceipt = latestReceipt,
-            updateStatus = updateBundle.first,
-            showStartupUpdateDialog = updateBundle.second,
-            isAuthenticated = updateBundle.third,
+            updateStatus = updateBundle.updateStatus,
+            updateDownloadState = updateBundle.updateDownloadState,
+            showStartupUpdateDialog = updateBundle.showStartupUpdateDialog,
+            isAuthenticated = updateBundle.isAuthenticated,
         )
     }
 
@@ -164,6 +172,7 @@ class BirrTapViewModel(
             lastCoinsMintedBatch = extras.coinEvent.second,
             latestTransactionReceipt = extras.latestReceipt,
             updateStatus = extras.updateStatus,
+            updateDownloadState = extras.updateDownloadState,
             showStartupUpdateDialog = extras.showStartupUpdateDialog,
             isAuthenticated = extras.isAuthenticated,
             isAdmin = extras.isAuthenticated && verification.isAdmin,
@@ -286,11 +295,106 @@ class BirrTapViewModel(
         }
     }
 
+    fun openUpdateDialog() {
+        showStartupUpdateDialogFlow.value = true
+    }
+
     fun dismissUpdateDialog(versionToSnooze: String?) {
         showStartupUpdateDialogFlow.value = false
         if (!versionToSnooze.isNullOrBlank()) {
             viewModelScope.launch {
                 repository.setDismissedUpdateVersion(versionToSnooze)
+            }
+        }
+    }
+
+    fun startInAppUpdateDownload(update: AppUpdateStatus.UpdateAvailable) {
+        val current = updateDownloadStateFlow.value
+        if (current is InAppUpdateDownloadState.Downloading && current.version == update.latestVersion) {
+            return
+        }
+        updateDownloadJob?.cancel()
+        updateDownloadStateFlow.value = InAppUpdateDownloadState.Downloading(
+            version = update.latestVersion,
+            downloadedBytes = 0L,
+            totalBytes = -1L,
+        )
+        updateDownloadJob = viewModelScope.launch {
+            val result = repository.downloadUpdateApk(
+                version = update.latestVersion,
+                downloadUrl = update.downloadUrl,
+                onProgress = { downloaded, total ->
+                    updateDownloadStateFlow.value = InAppUpdateDownloadState.Downloading(
+                        version = update.latestVersion,
+                        downloadedBytes = downloaded,
+                        totalBytes = total,
+                    )
+                },
+            )
+            result.onSuccess { apkFile ->
+                triggerApkInstall(update.latestVersion, apkFile.absolutePath)
+            }.onFailure { err ->
+                updateDownloadStateFlow.value = InAppUpdateDownloadState.Error(
+                    version = update.latestVersion,
+                    message = err.message ?: "Download failed. Please try again.",
+                )
+            }
+        }
+    }
+
+    fun cancelInAppUpdateDownload() {
+        updateDownloadJob?.cancel()
+        updateDownloadJob = null
+        updateDownloadStateFlow.value = InAppUpdateDownloadState.Idle
+    }
+
+    fun installDownloadedUpdate() {
+        when (val state = updateDownloadStateFlow.value) {
+            is InAppUpdateDownloadState.ReadyToInstall -> {
+                triggerApkInstall(state.version, state.apkFilePath)
+            }
+            is InAppUpdateDownloadState.PermissionRequired -> {
+                triggerApkInstall(state.version, state.apkFilePath)
+            }
+            else -> {
+                val available = updateStatusFlow.value as? AppUpdateStatus.UpdateAvailable
+                if (available != null) {
+                    startInAppUpdateDownload(available)
+                }
+            }
+        }
+    }
+
+    private fun triggerApkInstall(version: String, apkFilePath: String) {
+        when (repository.launchDownloadedUpdateInstaller(apkFilePath)) {
+            InstallLaunchResult.LAUNCHED -> {
+                updateDownloadStateFlow.value = InAppUpdateDownloadState.ReadyToInstall(
+                    version = version,
+                    apkFilePath = apkFilePath,
+                )
+            }
+            InstallLaunchResult.NEEDS_PERMISSION -> {
+                updateDownloadStateFlow.value = InAppUpdateDownloadState.PermissionRequired(
+                    version = version,
+                    apkFilePath = apkFilePath,
+                )
+            }
+            InstallLaunchResult.FILE_MISSING -> {
+                val available = updateStatusFlow.value as? AppUpdateStatus.UpdateAvailable
+                if (available != null) {
+                    startInAppUpdateDownload(available)
+                } else {
+                    updateDownloadStateFlow.value = InAppUpdateDownloadState.Error(
+                        version = version,
+                        message = "Downloaded update file was cleared. Tap retry to download again.",
+                    )
+                }
+            }
+            InstallLaunchResult.FAILED -> {
+                updateDownloadStateFlow.value = InAppUpdateDownloadState.Error(
+                    version = version,
+                    message = "Unable to start Android package installer on this device.",
+                )
             }
         }
     }
@@ -704,12 +808,20 @@ class BirrTapViewModel(
         val peers: List<LeaderboardPeerEntity>,
     )
 
+    private data class UpdateSessionBundle(
+        val updateStatus: AppUpdateStatus,
+        val updateDownloadState: InAppUpdateDownloadState,
+        val showStartupUpdateDialog: Boolean,
+        val isAuthenticated: Boolean,
+    )
+
     private data class ExtrasBundle(
         val claimedKeys: Set<String>,
         val filter: LeaderboardFilter,
         val coinEvent: Pair<Int, Int>,
         val latestReceipt: WalletTransactionEntity?,
         val updateStatus: AppUpdateStatus,
+        val updateDownloadState: InAppUpdateDownloadState,
         val showStartupUpdateDialog: Boolean,
         val isAuthenticated: Boolean,
     )

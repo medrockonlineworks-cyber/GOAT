@@ -12,11 +12,14 @@ import com.example.domain.SupportedCountry
 import com.example.localization.AppLanguage
 import com.example.notifications.GoatNotificationHelper
 import com.example.notifications.GoatWorkScheduler
+import com.example.update.InAppUpdateInstaller
+import com.example.update.InstallLaunchResult
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
+import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -717,6 +720,23 @@ class BirrTapRepository(
             preferencesRepository.setLastNotifiedUpdateVersion(latestVersion)
         }
     }
+
+    suspend fun downloadUpdateApk(
+        version: String,
+        downloadUrl: String,
+        onProgress: (downloadedBytes: Long, totalBytes: Long) -> Unit,
+    ): Result<File> = InAppUpdateInstaller.downloadUpdateApk(
+        context = appContext,
+        version = version,
+        downloadUrl = downloadUrl,
+        onProgress = onProgress,
+    )
+
+    fun launchDownloadedUpdateInstaller(apkFilePath: String): InstallLaunchResult =
+        InAppUpdateInstaller.launchApkInstaller(
+            context = appContext,
+            apkFilePath = apkFilePath,
+        )
 
     fun currentDayKey(): String {
         val sdf = SimpleDateFormat("yyyy-MM-dd", Locale.US)

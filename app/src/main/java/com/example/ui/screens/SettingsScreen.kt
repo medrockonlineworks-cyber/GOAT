@@ -100,6 +100,10 @@ fun SettingsScreen(
     onSendTestReminder: () -> Unit,
     onToggleAutoCheckUpdates: (Boolean) -> Unit,
     onCheckForUpdates: () -> Unit,
+    onStartInAppDownload: (com.example.update.AppUpdateStatus.UpdateAvailable) -> Unit,
+    onCancelInAppDownload: () -> Unit,
+    onInstallDownloadedUpdate: () -> Unit,
+    onOpenInstallPermissionSettings: () -> Unit,
     onUpdateProfile: (String, Long) -> Unit,
     onDeleteSavedAccount: (Int) -> Unit,
     onOpenAdminConsole: () -> Unit,
@@ -585,8 +589,13 @@ fun SettingsScreen(
                 AppUpdateSettingsCard(
                     autoCheckUpdates = prefs.autoCheckUpdates,
                     updateStatus = uiState.updateStatus,
+                    downloadState = uiState.updateDownloadState,
                     onToggleAutoCheckUpdates = onToggleAutoCheckUpdates,
                     onCheckForUpdates = onCheckForUpdates,
+                    onStartInAppDownload = onStartInAppDownload,
+                    onCancelDownload = onCancelInAppDownload,
+                    onInstallDownloaded = onInstallDownloadedUpdate,
+                    onOpenInstallPermissionSettings = onOpenInstallPermissionSettings,
                 )
             }
 

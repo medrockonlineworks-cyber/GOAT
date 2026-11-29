@@ -99,8 +99,9 @@ import com.example.ui.screens.TapArenaScreen
 import com.example.ui.screens.TasksLevelsScreen
 import com.example.ui.screens.WalletScreen
 import com.example.ui.theme.LocalBirrTapColors
-import com.example.update.AppUpdateChecker
 import com.example.update.AppUpdateStatus
+import com.example.update.InAppUpdateDownloadState
+import com.example.update.InAppUpdateInstaller
 import kotlinx.coroutines.delay
 
 object BirrTapRoutes {
@@ -192,6 +193,22 @@ private fun AuthenticatedBirrTapShell(
         contract = ActivityResultContracts.RequestPermission(),
     ) { granted ->
         hasNotificationPermission = granted || GoatNotificationHelper.hasNotificationPermission(context)
+    }
+
+    val unknownSourcesPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult(),
+    ) {
+        if (InAppUpdateInstaller.canRequestPackageInstalls(context)) {
+            viewModel.installDownloadedUpdate()
+        }
+    }
+
+    val openInstallPermissionSettings: () -> Unit = {
+        runCatching {
+            unknownSourcesPermissionLauncher.launch(
+                InAppUpdateInstaller.createUnknownSourcesSettingsIntent(context),
+            )
+        }
     }
 
     val requestNotificationPermission: () -> Unit = {
@@ -545,9 +562,13 @@ private fun AuthenticatedBirrTapShell(
                                     )
                                 }
                                 Spacer(modifier = Modifier.width(8.dp))
+                                val isDownloadingBanner = uiState.updateDownloadState is InAppUpdateDownloadState.Downloading
                                 Button(
                                     onClick = {
-                                        AppUpdateChecker.openSafeUpdateUrl(context, bannerUpdate.downloadUrl)
+                                        viewModel.openUpdateDialog()
+                                        if (!isDownloadingBanner) {
+                                            viewModel.startInAppUpdateDownload(bannerUpdate)
+                                        }
                                     },
                                     shape = RoundedCornerShape(10.dp),
                                     colors = ButtonDefaults.buttonColors(
@@ -560,7 +581,12 @@ private fun AuthenticatedBirrTapShell(
                                         .testTag("in_app_update_install_button"),
                                 ) {
                                     Text(
-                                        text = strings.updateBannerInstallCta,
+                                        text = if (isDownloadingBanner) {
+                                            val pct = (uiState.updateDownloadState as? InAppUpdateDownloadState.Downloading)?.percent
+                                            pct?.let { "$it%" } ?: "..."
+                                        } else {
+                                            strings.updateBannerInstallCta
+                                        },
                                         style = MaterialTheme.typography.labelMedium,
                                         fontWeight = FontWeight.ExtraBold,
                                     )
@@ -575,6 +601,7 @@ private fun AuthenticatedBirrTapShell(
                         viewModel = viewModel,
                         hasNotificationPermission = hasNotificationPermission,
                         onRequestNotificationPermission = requestNotificationPermission,
+                        onOpenInstallPermissionSettings = openInstallPermissionSettings,
                         onNavigateToTab = navigateToTab,
                         modifier = Modifier.weight(1f),
                     )
@@ -586,11 +613,12 @@ private fun AuthenticatedBirrTapShell(
         if (uiState.showStartupUpdateDialog && pendingUpdate != null) {
             AppUpdatePromptDialog(
                 update = pendingUpdate,
+                downloadState = uiState.updateDownloadState,
                 onDismissLater = { viewModel.dismissUpdateDialog(pendingUpdate.latestVersion) },
-                onDownloadClick = {
-                    AppUpdateChecker.openSafeUpdateUrl(context, pendingUpdate.downloadUrl)
-                    viewModel.dismissUpdateDialog(null)
-                },
+                onStartInAppDownload = { viewModel.startInAppUpdateDownload(pendingUpdate) },
+                onCancelDownload = viewModel::cancelInAppUpdateDownload,
+                onInstallDownloaded = viewModel::installDownloadedUpdate,
+                onOpenInstallPermissionSettings = openInstallPermissionSettings,
             )
         }
     }
@@ -603,6 +631,7 @@ private fun BirrTapNavHost(
     viewModel: BirrTapViewModel,
     hasNotificationPermission: Boolean,
     onRequestNotificationPermission: () -> Unit,
+    onOpenInstallPermissionSettings: () -> Unit,
     onNavigateToTab: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -694,6 +723,10 @@ private fun BirrTapNavHost(
                 },
                 onToggleAutoCheckUpdates = viewModel::setAutoCheckUpdates,
                 onCheckForUpdates = { viewModel.checkForAppUpdate(isAutoCheck = false) },
+                onStartInAppDownload = viewModel::startInAppUpdateDownload,
+                onCancelInAppDownload = viewModel::cancelInAppUpdateDownload,
+                onInstallDownloadedUpdate = viewModel::installDownloadedUpdate,
+                onOpenInstallPermissionSettings = onOpenInstallPermissionSettings,
                 onUpdateProfile = viewModel::updateProfile,
                 onDeleteSavedAccount = viewModel::deleteSavedAccount,
                 onOpenAdminConsole = {

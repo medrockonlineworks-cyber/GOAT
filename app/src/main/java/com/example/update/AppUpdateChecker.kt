@@ -1,9 +1,5 @@
 package com.example.update
 
-import android.content.ActivityNotFoundException
-import android.content.Context
-import android.content.Intent
-import android.net.Uri
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
@@ -41,27 +37,12 @@ object AppUpdateChecker {
     private const val MAX_RESPONSE_CHARS = 262_144
 
     fun isSafeUpdateUrl(rawUrl: String): Boolean {
-        val uri = runCatching { Uri.parse(rawUrl.trim()) }.getOrNull() ?: return false
-        if (!uri.scheme.equals("https", ignoreCase = true)) return false
-        val host = uri.host?.lowercase() ?: return false
-        return host in ALLOWED_DOWNLOAD_HOSTS
-    }
-
-    /**
-     * Opens the verified HTTPS update APK download URL in the system browser
-     * using Intent.ACTION_VIEW (no REQUEST_INSTALL_PACKAGES or dynamic code execution).
-     */
-    fun openSafeUpdateUrl(context: Context, rawUrl: String): Boolean {
-        if (!isSafeUpdateUrl(rawUrl)) return false
-        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(rawUrl)).apply {
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        }
-        return try {
-            context.startActivity(intent)
-            true
-        } catch (_: ActivityNotFoundException) {
-            false
-        }
+        val trimmed = rawUrl.trim()
+        if (trimmed.isEmpty()) return false
+        val parsed = runCatching { URL(trimmed) }.getOrNull() ?: return false
+        if (!parsed.protocol.equals("https", ignoreCase = true)) return false
+        val host = parsed.host?.lowercase() ?: return false
+        return host in ALLOWED_DOWNLOAD_HOSTS || host.endsWith(".githubusercontent.com")
     }
 
     /**

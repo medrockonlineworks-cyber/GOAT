@@ -14,10 +14,14 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.CloudDownload
 import androidx.compose.material.icons.rounded.CloudOff
+import androidx.compose.material.icons.rounded.ErrorOutline
+import androidx.compose.material.icons.rounded.InstallMobile
 import androidx.compose.material.icons.rounded.NewReleases
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Security
 import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -27,6 +31,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -36,8 +41,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -45,21 +50,27 @@ import androidx.compose.ui.unit.dp
 import com.example.BuildConfig
 import com.example.localization.LocalStrings
 import com.example.ui.theme.LocalBirrTapColors
-import com.example.update.AppUpdateChecker
 import com.example.update.AppUpdateStatus
+import com.example.update.InAppUpdateDownloadState
+import com.example.update.InAppUpdateInstaller
 
 @Composable
 fun AppUpdateSettingsCard(
     autoCheckUpdates: Boolean,
     updateStatus: AppUpdateStatus,
+    downloadState: InAppUpdateDownloadState,
     onToggleAutoCheckUpdates: (Boolean) -> Unit,
     onCheckForUpdates: () -> Unit,
+    onStartInAppDownload: (AppUpdateStatus.UpdateAvailable) -> Unit,
+    onCancelDownload: () -> Unit,
+    onInstallDownloaded: () -> Unit,
+    onOpenInstallPermissionSettings: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val strings = LocalStrings.current
     val extended = LocalBirrTapColors.current
-    val context = LocalContext.current
     val isUpdateReady = updateStatus is AppUpdateStatus.UpdateAvailable
+    val isDownloading = downloadState is InAppUpdateDownloadState.Downloading
 
     Card(
         shape = RoundedCornerShape(22.dp),
@@ -164,7 +175,7 @@ fun AppUpdateSettingsCard(
 
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
-            // Clean Update Status Banner (Ready to Install vs Not Available)
+            // Clean Update Status Banner (In-app Download & Install — never redirects outside app)
             when (updateStatus) {
                 AppUpdateStatus.Idle -> Unit
 
@@ -222,7 +233,7 @@ fun AppUpdateSettingsCard(
                     ) {
                         Column(
                             modifier = Modifier.padding(14.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
                             Text(
                                 text = strings.updateDialogVersionLine(
@@ -240,32 +251,15 @@ fun AppUpdateSettingsCard(
                                 maxLines = 4,
                                 overflow = TextOverflow.Ellipsis,
                             )
-                            Button(
-                                onClick = {
-                                    AppUpdateChecker.openSafeUpdateUrl(context, updateStatus.downloadUrl)
-                                },
-                                shape = RoundedCornerShape(14.dp),
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = extended.gold,
-                                    contentColor = extended.onGold,
-                                ),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .defaultMinSize(minHeight = 48.dp)
-                                    .testTag("settings_download_update_apk_button"),
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.CloudDownload,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(18.dp),
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text(
-                                    text = strings.downloadUpdateApkCta,
-                                    style = MaterialTheme.typography.labelLarge,
-                                    fontWeight = FontWeight.ExtraBold,
-                                )
-                            }
+
+                            InAppDownloadControls(
+                                update = updateStatus,
+                                downloadState = downloadState,
+                                onStartDownload = { onStartInAppDownload(updateStatus) },
+                                onCancelDownload = onCancelDownload,
+                                onInstallDownloaded = onInstallDownloaded,
+                                onOpenInstallPermissionSettings = onOpenInstallPermissionSettings,
+                            )
                         }
                     }
                 }
@@ -300,7 +294,7 @@ fun AppUpdateSettingsCard(
             // Single clean Check for Updates button
             OutlinedButton(
                 onClick = onCheckForUpdates,
-                enabled = updateStatus !is AppUpdateStatus.Checking,
+                enabled = updateStatus !is AppUpdateStatus.Checking && !isDownloading,
                 shape = RoundedCornerShape(14.dp),
                 border = BorderStroke(1.5.dp, extended.goldText),
                 modifier = Modifier
@@ -329,16 +323,295 @@ fun AppUpdateSettingsCard(
 }
 
 @Composable
-fun AppUpdatePromptDialog(
+private fun InAppDownloadControls(
     update: AppUpdateStatus.UpdateAvailable,
-    onDismissLater: () -> Unit,
-    onDownloadClick: () -> Unit,
+    downloadState: InAppUpdateDownloadState,
+    onStartDownload: () -> Unit,
+    onCancelDownload: () -> Unit,
+    onInstallDownloaded: () -> Unit,
+    onOpenInstallPermissionSettings: () -> Unit,
 ) {
     val strings = LocalStrings.current
     val extended = LocalBirrTapColors.current
 
+    when (downloadState) {
+        InAppUpdateDownloadState.Idle -> {
+            Button(
+                onClick = onStartDownload,
+                shape = RoundedCornerShape(14.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = extended.gold,
+                    contentColor = extended.onGold,
+                ),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .defaultMinSize(minHeight = 48.dp)
+                    .testTag("settings_download_update_apk_button"),
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.CloudDownload,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = strings.downloadUpdateApkCta,
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.ExtraBold,
+                )
+            }
+        }
+
+        is InAppUpdateDownloadState.Downloading -> {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("in_app_update_progress_section"),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = downloadState.percent?.let { "Downloading in app... $it%" }
+                            ?: "Downloading in app...",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = extended.goldText,
+                    )
+                    val sizeLabel = if (downloadState.totalBytes > 0L) {
+                        "${InAppUpdateInstaller.formatBytesMb(downloadState.downloadedBytes)} / ${InAppUpdateInstaller.formatBytesMb(downloadState.totalBytes)}"
+                    } else if (downloadState.downloadedBytes > 0L) {
+                        InAppUpdateInstaller.formatBytesMb(downloadState.downloadedBytes)
+                    } else {
+                        "Connecting..."
+                    }
+                    Text(
+                        text = sizeLabel,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+
+                val progress = downloadState.progress
+                if (progress != null) {
+                    LinearProgressIndicator(
+                        progress = { progress },
+                        color = extended.gold,
+                        trackColor = MaterialTheme.colorScheme.surfaceVariant,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(8.dp)
+                            .clip(RoundedCornerShape(50)),
+                    )
+                } else {
+                    LinearProgressIndicator(
+                        color = extended.gold,
+                        trackColor = MaterialTheme.colorScheme.surfaceVariant,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(8.dp)
+                            .clip(RoundedCornerShape(50)),
+                    )
+                }
+
+                OutlinedButton(
+                    onClick = onCancelDownload,
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .defaultMinSize(minHeight = 48.dp)
+                        .testTag("cancel_in_app_update_button"),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Close,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp),
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = "Cancel Download",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+            }
+        }
+
+        is InAppUpdateDownloadState.ReadyToInstall -> {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.CheckCircle,
+                        contentDescription = null,
+                        tint = extended.emerald,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Text(
+                        text = "GOAT v${downloadState.version} downloaded and ready to install.",
+                        style = MaterialTheme.typography.bodySmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = extended.emeraldText,
+                    )
+                }
+                Button(
+                    onClick = onInstallDownloaded,
+                    shape = RoundedCornerShape(14.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = extended.emerald,
+                        contentColor = Color(0xFF002114),
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .defaultMinSize(minHeight = 48.dp)
+                        .testTag("install_downloaded_update_button"),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.InstallMobile,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = "Install Update Now",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.ExtraBold,
+                    )
+                }
+            }
+        }
+
+        is InAppUpdateDownloadState.PermissionRequired -> {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerHighest,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Row(
+                        modifier = Modifier.padding(10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Security,
+                            contentDescription = null,
+                            tint = extended.gold,
+                            modifier = Modifier.size(20.dp),
+                        )
+                        Text(
+                            text = "Update downloaded! Enable \"Allow from this source\" for GOAT once — installation will start automatically when you return.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                    }
+                }
+                Button(
+                    onClick = onOpenInstallPermissionSettings,
+                    shape = RoundedCornerShape(14.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = extended.gold,
+                        contentColor = extended.onGold,
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .defaultMinSize(minHeight = 48.dp)
+                        .testTag("allow_unknown_sources_install_button"),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.InstallMobile,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = "Allow & Install Update",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.ExtraBold,
+                    )
+                }
+            }
+        }
+
+        is InAppUpdateDownloadState.Error -> {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.ErrorOutline,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Text(
+                        text = downloadState.message,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
+                Button(
+                    onClick = onStartDownload,
+                    shape = RoundedCornerShape(14.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = extended.gold,
+                        contentColor = extended.onGold,
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .defaultMinSize(minHeight = 48.dp)
+                        .testTag("retry_in_app_update_button"),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Refresh,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = "Retry Download (v${update.latestVersion})",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.ExtraBold,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun AppUpdatePromptDialog(
+    update: AppUpdateStatus.UpdateAvailable,
+    downloadState: InAppUpdateDownloadState,
+    onDismissLater: () -> Unit,
+    onStartInAppDownload: () -> Unit,
+    onCancelDownload: () -> Unit,
+    onInstallDownloaded: () -> Unit,
+    onOpenInstallPermissionSettings: () -> Unit,
+) {
+    val strings = LocalStrings.current
+    val extended = LocalBirrTapColors.current
+    val isDownloading = downloadState is InAppUpdateDownloadState.Downloading
+
     AlertDialog(
-        onDismissRequest = onDismissLater,
+        onDismissRequest = {
+            if (!isDownloading) onDismissLater()
+        },
         icon = {
             Icon(
                 imageVector = Icons.Rounded.SystemUpdate,
@@ -375,48 +648,189 @@ fun AppUpdatePromptDialog(
                     text = update.releaseNotes.ifBlank { strings.updateDialogDefaultNotes },
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 6,
+                    maxLines = 5,
                     overflow = TextOverflow.Ellipsis,
                 )
-                Spacer(modifier = Modifier.height(2.dp))
-                Text(
-                    text = strings.updateKeepDataNote,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+
+                when (downloadState) {
+                    is InAppUpdateDownloadState.Downloading -> {
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = downloadState.percent?.let { "Downloading... $it%" }
+                                    ?: "Downloading...",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = extended.goldText,
+                            )
+                            val sizeLabel = if (downloadState.totalBytes > 0L) {
+                                "${InAppUpdateInstaller.formatBytesMb(downloadState.downloadedBytes)} / ${InAppUpdateInstaller.formatBytesMb(downloadState.totalBytes)}"
+                            } else if (downloadState.downloadedBytes > 0L) {
+                                InAppUpdateInstaller.formatBytesMb(downloadState.downloadedBytes)
+                            } else {
+                                "Starting..."
+                            }
+                            Text(
+                                text = sizeLabel,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        val progress = downloadState.progress
+                        if (progress != null) {
+                            LinearProgressIndicator(
+                                progress = { progress },
+                                color = extended.gold,
+                                trackColor = MaterialTheme.colorScheme.surfaceVariant,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(8.dp)
+                                    .clip(RoundedCornerShape(50)),
+                            )
+                        } else {
+                            LinearProgressIndicator(
+                                color = extended.gold,
+                                trackColor = MaterialTheme.colorScheme.surfaceVariant,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(8.dp)
+                                    .clip(RoundedCornerShape(50)),
+                            )
+                        }
+                    }
+
+                    is InAppUpdateDownloadState.ReadyToInstall -> {
+                        Text(
+                            text = "Download complete! Tap Install Update Now to upgrade GOAT.",
+                            style = MaterialTheme.typography.bodySmall,
+                            fontWeight = FontWeight.Bold,
+                            color = extended.emeraldText,
+                        )
+                    }
+
+                    is InAppUpdateDownloadState.PermissionRequired -> {
+                        Text(
+                            text = "Download complete! Allow GOAT to install updates once — installation will start automatically when you return.",
+                            style = MaterialTheme.typography.bodySmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = extended.goldText,
+                        )
+                    }
+
+                    is InAppUpdateDownloadState.Error -> {
+                        Text(
+                            text = downloadState.message,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                    }
+
+                    InAppUpdateDownloadState.Idle -> {
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = strings.updateKeepDataNote,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
             }
         },
         dismissButton = {
             OutlinedButton(
-                onClick = onDismissLater,
+                onClick = {
+                    if (isDownloading) onCancelDownload() else onDismissLater()
+                },
                 modifier = Modifier
                     .defaultMinSize(minHeight = 48.dp)
                     .testTag("update_dialog_later_button"),
             ) {
-                Text(strings.updateLaterCta)
+                Text(if (isDownloading) "Cancel" else strings.updateLaterCta)
             }
         },
         confirmButton = {
-            Button(
-                onClick = onDownloadClick,
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = extended.gold,
-                    contentColor = extended.onGold,
-                ),
-                modifier = Modifier
-                    .defaultMinSize(minHeight = 48.dp)
-                    .testTag("update_dialog_download_button"),
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.CloudDownload,
-                    contentDescription = null,
-                    modifier = Modifier.size(18.dp),
-                )
-                Spacer(modifier = Modifier.width(6.dp))
-                Text(
-                    text = strings.downloadUpdateApkCta,
-                    fontWeight = FontWeight.ExtraBold,
-                )
+            when (downloadState) {
+                is InAppUpdateDownloadState.Downloading -> Unit
+
+                is InAppUpdateDownloadState.ReadyToInstall -> {
+                    Button(
+                        onClick = onInstallDownloaded,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = extended.emerald,
+                            contentColor = Color(0xFF002114),
+                        ),
+                        modifier = Modifier
+                            .defaultMinSize(minHeight = 48.dp)
+                            .testTag("update_dialog_install_now_button"),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.InstallMobile,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = "Install Now",
+                            fontWeight = FontWeight.ExtraBold,
+                        )
+                    }
+                }
+
+                is InAppUpdateDownloadState.PermissionRequired -> {
+                    Button(
+                        onClick = onOpenInstallPermissionSettings,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = extended.gold,
+                            contentColor = extended.onGold,
+                        ),
+                        modifier = Modifier
+                            .defaultMinSize(minHeight = 48.dp)
+                            .testTag("update_dialog_allow_install_button"),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Security,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = "Allow & Install",
+                            fontWeight = FontWeight.ExtraBold,
+                        )
+                    }
+                }
+
+                else -> {
+                    Button(
+                        onClick = onStartInAppDownload,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = extended.gold,
+                            contentColor = extended.onGold,
+                        ),
+                        modifier = Modifier
+                            .defaultMinSize(minHeight = 48.dp)
+                            .testTag("update_dialog_download_button"),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.CloudDownload,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = if (downloadState is InAppUpdateDownloadState.Error) {
+                                "Retry Download"
+                            } else {
+                                strings.downloadUpdateApkCta
+                            },
+                            fontWeight = FontWeight.ExtraBold,
+                        )
+                    }
+                }
             }
         },
     )
