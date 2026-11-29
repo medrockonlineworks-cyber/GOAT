@@ -188,6 +188,13 @@ class UserPreferencesRepository(private val context: Context) {
         context.goatDataStore.edit { prefs ->
             prefs[Keys.REGISTERED_PHONE] = normalizedPhone
             prefs[Keys.REGISTERED_PASSWORD_HASH] = passwordHash
+            prefs[Keys.PASSKEY_RECOVERY_ENABLED] = false
+            prefs.remove(Keys.TEMP_RECOVERY_PASSWORD_HASH)
+            prefs.remove(Keys.TEMP_RECOVERY_PASSWORD_EXPIRY_MS)
+            prefs.remove(Keys.WITHDRAWAL_PROVIDER_ID)
+            prefs.remove(Keys.WITHDRAWAL_ACC_NO)
+            prefs.remove(Keys.WITHDRAWAL_ACC_NAME)
+            prefs.remove(Keys.REMEMBERED_PASSWORD_CIPHER)
         }
     }
 

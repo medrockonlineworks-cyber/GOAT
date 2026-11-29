@@ -118,8 +118,7 @@ fun AuthScreen(
     val strings = LocalStrings.current
     val extended = LocalBirrTapColors.current
     val focusManager = LocalFocusManager.current
-    var forceLoginMode by remember(hasRegisteredAccount) { mutableStateOf(false) }
-    val isRegisterMode = !hasRegisteredAccount && !forceLoginMode
+    var isRegisterMode by remember(hasRegisteredAccount) { mutableStateOf(!hasRegisteredAccount) }
 
     var displayName by remember { mutableStateOf("") }
     var phone by remember(hasRegisteredAccount, savedPhone) {
@@ -141,6 +140,7 @@ fun AuthScreen(
     var errorMessage by remember { mutableStateOf<String?>(null) }
     var recoverySuccessBanner by remember { mutableStateOf<String?>(null) }
     var showPasskeyNotActivatedDialog by remember { mutableStateOf(false) }
+    var showReplaceAccountConfirmDialog by remember { mutableStateOf(false) }
     var isSubmitting by remember { mutableStateOf(false) }
 
     // Login brute-force throttling
@@ -250,8 +250,18 @@ fun AuthScreen(
         "INVALID_PHONE" -> strings.authInvalidPhoneError
         "INVALID_PASSWORD" -> strings.authWeakPasswordError
         "NO_ACCOUNT" -> strings.authNoAccountError
-        "ACCOUNT_EXISTS" -> strings.authLoginSubtitle
+        "ACCOUNT_EXISTS" -> "This phone number is already registered on this device. Please log in instead."
         else -> strings.authInvalidCredentialsError
+    }
+
+    fun executeRegistration() {
+        isSubmitting = true
+        onRegister(displayName, phone, password, rememberMe) { errorCode ->
+            isSubmitting = false
+            if (errorCode != null) {
+                errorMessage = mapErrorCode(errorCode)
+            }
+        }
     }
 
     fun handleSubmit() {
@@ -273,13 +283,17 @@ fun AuthScreen(
                 errorMessage = strings.authPasswordMismatchError
                 return
             }
-            isSubmitting = true
-            onRegister(displayName, phone, password, rememberMe) { errorCode ->
-                isSubmitting = false
-                if (errorCode != null) {
-                    errorMessage = mapErrorCode(errorCode)
+            if (hasRegisteredAccount && !PasswordSecurity.isReservedAdminPhone(phone)) {
+                val inputKey = PasswordSecurity.phoneMatchKey(phone)
+                val storedKey = PasswordSecurity.phoneMatchKey(savedPhone)
+                if (inputKey == storedKey) {
+                    errorMessage = mapErrorCode("ACCOUNT_EXISTS")
+                    return
                 }
+                showReplaceAccountConfirmDialog = true
+                return
             }
+            executeRegistration()
         } else {
             if (password.isEmpty()) {
                 errorMessage = strings.authWeakPasswordError
@@ -747,29 +761,41 @@ fun AuthScreen(
                         }
                     }
 
-                    if (!hasRegisteredAccount) {
-                        TextButton(
-                            onClick = {
-                                forceLoginMode = !forceLoginMode
-                                errorMessage = null
-                                recoverySuccessBanner = null
-                            },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .defaultMinSize(minHeight = 48.dp)
-                                .testTag("auth_switch_mode_button"),
-                        ) {
-                            Text(
-                                text = if (isRegisterMode) {
-                                    "${strings.authTabLogin} →"
+                    TextButton(
+                        onClick = {
+                            val nextRegister = !isRegisterMode
+                            isRegisterMode = nextRegister
+                            errorMessage = null
+                            recoverySuccessBanner = null
+                            confirmPassword = ""
+                            if (nextRegister) {
+                                phone = ""
+                                password = ""
+                            } else {
+                                phone = if (hasRegisteredAccount) savedPhone else ""
+                                password = if (hasRegisteredAccount && rememberMeEnabled && rememberedPassword.isNotEmpty()) {
+                                    rememberedPassword
                                 } else {
-                                    "← ${strings.authTabRegister}"
-                                },
-                                style = MaterialTheme.typography.labelLarge,
-                                fontWeight = FontWeight.Bold,
-                                color = extended.goldText,
-                            )
-                        }
+                                    ""
+                                }
+                            }
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .defaultMinSize(minHeight = 48.dp)
+                            .testTag("auth_switch_mode_button"),
+                    ) {
+                        Text(
+                            text = if (isRegisterMode) {
+                                strings.authSwitchToLoginPrompt
+                            } else {
+                                strings.authSwitchToRegisterPrompt
+                            },
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = extended.goldText,
+                            textAlign = TextAlign.Center,
+                        )
                     }
                 }
             }
@@ -840,6 +866,59 @@ fun AuthScreen(
                         .testTag("passkey_not_activated_ok_button"),
                 ) {
                     Text("Understood", fontWeight = FontWeight.Bold)
+                }
+            },
+        )
+    }
+
+    if (showReplaceAccountConfirmDialog) {
+        AlertDialog(
+            onDismissRequest = { showReplaceAccountConfirmDialog = false },
+            icon = {
+                Icon(
+                    imageVector = Icons.Rounded.PersonAdd,
+                    contentDescription = null,
+                    tint = extended.gold,
+                    modifier = Modifier.size(32.dp),
+                )
+            },
+            title = {
+                Text(
+                    text = "Register New Account?",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                )
+            },
+            text = {
+                Text(
+                    text = "This device already has a local GOAT account ($savedPhone). Creating a new account will start a fresh Starter wallet on this device with 0 coins and clear the previous local session.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { showReplaceAccountConfirmDialog = false },
+                    modifier = Modifier.defaultMinSize(minHeight = 48.dp),
+                ) {
+                    Text("Cancel")
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showReplaceAccountConfirmDialog = false
+                        executeRegistration()
+                    },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = extended.gold,
+                        contentColor = extended.onGold,
+                    ),
+                    modifier = Modifier
+                        .defaultMinSize(minHeight = 48.dp)
+                        .testTag("confirm_replace_account_button"),
+                ) {
+                    Text("Create Account", fontWeight = FontWeight.Bold)
                 }
             },
         )

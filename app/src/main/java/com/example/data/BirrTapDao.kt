@@ -124,6 +124,31 @@ interface BirrTapDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertLeaderboardPeers(peers: List<LeaderboardPeerEntity>)
 
+    @Query("DELETE FROM saved_payout_accounts")
+    suspend fun clearSavedAccounts()
+
+    @Query("DELETE FROM wallet_transactions")
+    suspend fun clearWalletTransactions()
+
+    @Query("DELETE FROM task_claims")
+    suspend fun clearTaskClaims()
+
+    @Transaction
+    suspend fun resetLocalAccountDataTransaction(displayName: String, todayKey: String) {
+        val cleaned = displayName.trim().take(28).ifEmpty { "GOAT Earner" }
+        clearSavedAccounts()
+        clearWalletTransactions()
+        clearTaskClaims()
+        upsertProfile(
+            UserProfileEntity(
+                id = 1,
+                displayName = cleaned,
+                avatarColorLong = 0xFFF5B700L,
+                lastTapDayKey = todayKey,
+            )
+        )
+    }
+
     private fun resetDailyIfNeeded(profile: UserProfileEntity, todayKey: String): UserProfileEntity {
         return if (profile.lastTapDayKey == todayKey) {
             profile

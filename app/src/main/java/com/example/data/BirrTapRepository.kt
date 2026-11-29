@@ -132,12 +132,27 @@ class BirrTapRepository(
             }
         }
         val existingPrefs = preferencesRepository.preferencesFlow.first()
-        if (existingPrefs.hasRegisteredAccount) {
-            return Result.failure(IllegalStateException("ACCOUNT_EXISTS"))
+        val replacingExistingAccount = existingPrefs.hasRegisteredAccount
+        if (replacingExistingAccount) {
+            val inputKey = PasswordSecurity.phoneMatchKey(rawPhone)
+            val storedKey = PasswordSecurity.phoneMatchKey(existingPrefs.registeredPhone)
+            if (inputKey == storedKey) {
+                return Result.failure(IllegalStateException("ACCOUNT_EXISTS"))
+            }
         }
         val normalizedPhone = PasswordSecurity.normalizePhone(rawPhone)
         val passwordHash = withContext(Dispatchers.Default) {
             PasswordSecurity.hashPassword(rawPassword)
+        }
+        val cleanedName = displayName.trim().take(28)
+        if (replacingExistingAccount) {
+            dao.resetLocalAccountDataTransaction(
+                displayName = cleanedName,
+                todayKey = currentDayKey(),
+            )
+        } else if (cleanedName.isNotEmpty()) {
+            val current = dao.getProfileOnce() ?: UserProfileEntity(lastTapDayKey = currentDayKey())
+            dao.upsertProfile(current.copy(displayName = cleanedName))
         }
         preferencesRepository.saveRegisteredAccount(
             normalizedPhone = normalizedPhone,
@@ -150,11 +165,6 @@ class BirrTapRepository(
             preferencesRepository.setRememberMe(enabled = encrypted.isNotBlank(), encryptedPassword = encrypted)
         } else {
             preferencesRepository.setRememberMe(enabled = false)
-        }
-        val cleanedName = displayName.trim().take(28)
-        if (cleanedName.isNotEmpty()) {
-            val current = dao.getProfileOnce() ?: UserProfileEntity(lastTapDayKey = currentDayKey())
-            dao.upsertProfile(current.copy(displayName = cleanedName))
         }
         return Result.success(AuthSessionRole.USER)
     }
