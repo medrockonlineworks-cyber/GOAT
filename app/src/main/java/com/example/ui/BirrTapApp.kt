@@ -152,10 +152,14 @@ fun BirrTapApp(
         AuthScreen(
             hasRegisteredAccount = uiState.preferences.hasRegisteredAccount,
             savedPhone = uiState.preferences.registeredPhone,
+            rememberMeEnabled = uiState.preferences.rememberMeEnabled,
+            rememberedPassword = uiState.rememberedPassword,
             language = uiState.preferences.language,
             onSelectLanguage = viewModel::setLanguage,
             onRegister = viewModel::registerWithPhone,
             onLogin = viewModel::loginWithPhone,
+            onCheckRecoveryEligibility = viewModel::checkPasskeyRecoveryEligibility,
+            onIssueRecoveryPassword = viewModel::issueShortTimeRecoveryPassword,
             modifier = modifier,
         )
         return
@@ -618,6 +622,57 @@ private fun AuthenticatedBirrTapShell(
                         }
                     }
 
+                    if (uiState.loggedInWithTempPassword && !isSettingsRoute) {
+                        Surface(
+                            color = extended.gold.copy(alpha = 0.16f),
+                            border = BorderStroke(1.dp, extended.gold),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 6.dp)
+                                .clip(RoundedCornerShape(14.dp))
+                                .testTag("temp_password_top_banner"),
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                            ) {
+                                Text(
+                                    text = "Temporary password used. Set a new password in Settings.",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Button(
+                                    onClick = {
+                                        navController.navigate(BirrTapRoutes.SETTINGS) {
+                                            launchSingleTop = true
+                                        }
+                                    },
+                                    shape = RoundedCornerShape(10.dp),
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = extended.gold,
+                                        contentColor = extended.onGold,
+                                    ),
+                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                                    modifier = Modifier
+                                        .defaultMinSize(minHeight = 48.dp)
+                                        .testTag("temp_password_go_settings_button"),
+                                ) {
+                                    Text(
+                                        text = "Change",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.ExtraBold,
+                                    )
+                                }
+                            }
+                        }
+                    }
+
                     BirrTapNavHost(
                         navController = navController,
                         uiState = uiState,
@@ -752,6 +807,8 @@ private fun BirrTapNavHost(
                 onOpenInstallPermissionSettings = onOpenInstallPermissionSettings,
                 onUpdateProfile = viewModel::updateProfile,
                 onDeleteSavedAccount = viewModel::deleteSavedAccount,
+                onSetPasskeyRecoveryEnabled = viewModel::setPasskeyRecoveryEnabled,
+                onChangePassword = viewModel::changeAccountPassword,
                 onOpenAdminConsole = {
                     if (uiState.isAdmin) {
                         navController.navigate(BirrTapRoutes.ADMIN) {

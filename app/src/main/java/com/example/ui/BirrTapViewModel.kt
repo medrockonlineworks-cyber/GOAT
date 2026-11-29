@@ -7,6 +7,8 @@ import com.example.data.AuthSessionRole
 import com.example.data.BirrTapRepository
 import com.example.data.GeneratedCodeEntity
 import com.example.data.LeaderboardPeerEntity
+import com.example.data.PasskeyRecoveryEligibility
+import com.example.data.RecoveryPasswordIssued
 import com.example.data.SavedPayoutAccountEntity
 import com.example.data.UserPreferences
 import com.example.data.UserProfileEntity
@@ -67,6 +69,8 @@ data class BirrTapUiState(
     val showStartupUpdateDialog: Boolean = false,
     val isAuthenticated: Boolean = false,
     val isAdmin: Boolean = false,
+    val rememberedPassword: String = "",
+    val loggedInWithTempPassword: Boolean = false,
     val isLoaded: Boolean = false,
 )
 
@@ -82,6 +86,8 @@ class BirrTapViewModel(
     private val showStartupUpdateDialogFlow = MutableStateFlow(false)
     private val isAuthenticatedFlow = MutableStateFlow(false)
     private val isAdminSessionFlow = MutableStateFlow(false)
+    private val rememberedPasswordFlow = MutableStateFlow("")
+    private val loggedInWithTempPasswordFlow = MutableStateFlow(false)
     private val initCompletedFlow = MutableStateFlow(false)
     private val tapChannel = Channel<Int>(Channel.UNLIMITED)
     private var updateDownloadJob: Job? = null
@@ -101,12 +107,17 @@ class BirrTapViewModel(
         repository.usedCodesFlow,
         initCompletedFlow,
         isAdminSessionFlow,
-    ) { generated, used, initDone, isAdmin ->
+        combine(rememberedPasswordFlow, loggedInWithTempPasswordFlow) { remembered, usedTemp ->
+            remembered to usedTemp
+        },
+    ) { generated, used, initDone, isAdmin, authMeta ->
         VerificationBundle(
             generatedCodes = generated,
             usedCodes = used.toSet(),
             initDone = initDone,
             isAdmin = isAdmin,
+            rememberedPassword = authMeta.first,
+            loggedInWithTempPassword = authMeta.second,
         )
     }
 
@@ -176,6 +187,8 @@ class BirrTapViewModel(
             showStartupUpdateDialog = extras.showStartupUpdateDialog,
             isAuthenticated = extras.isAuthenticated,
             isAdmin = extras.isAuthenticated && verification.isAdmin,
+            rememberedPassword = verification.rememberedPassword,
+            loggedInWithTempPassword = extras.isAuthenticated && verification.loggedInWithTempPassword,
             isLoaded = core.profile != null || verification.initDone,
         )
     }.catch {
@@ -190,6 +203,7 @@ class BirrTapViewModel(
         viewModelScope.launch {
             try {
                 repository.ensureInitialized()
+                rememberedPasswordFlow.value = repository.getRememberedPassword()
             } catch (_: Throwable) {
                 // Keep UI responsive even if local storage recovery occurs
             }
@@ -427,11 +441,14 @@ class BirrTapViewModel(
         displayName: String,
         phone: String,
         password: String,
+        rememberMe: Boolean,
         onFinished: (String?) -> Unit,
     ) {
         viewModelScope.launch {
-            repository.registerAccount(displayName, phone, password)
+            repository.registerAccount(displayName, phone, password, rememberMe)
                 .onSuccess { role ->
+                    rememberedPasswordFlow.value = if (rememberMe && role == AuthSessionRole.USER) password else ""
+                    loggedInWithTempPasswordFlow.value = false
                     isAdminSessionFlow.value = (role == AuthSessionRole.ADMIN)
                     isAuthenticatedFlow.value = true
                     onFinished(null)
@@ -445,12 +462,23 @@ class BirrTapViewModel(
     fun loginWithPhone(
         phone: String,
         password: String,
+        rememberMe: Boolean,
         onFinished: (String?) -> Unit,
     ) {
         viewModelScope.launch {
-            repository.loginAccount(phone, password)
-                .onSuccess { role ->
-                    isAdminSessionFlow.value = (role == AuthSessionRole.ADMIN)
+            repository.loginAccount(phone, password, rememberMe)
+                .onSuccess { outcome ->
+                    rememberedPasswordFlow.value = if (
+                        rememberMe &&
+                        outcome.role == AuthSessionRole.USER &&
+                        !outcome.usedTempRecoveryPassword
+                    ) {
+                        password
+                    } else {
+                        ""
+                    }
+                    loggedInWithTempPasswordFlow.value = outcome.usedTempRecoveryPassword
+                    isAdminSessionFlow.value = (outcome.role == AuthSessionRole.ADMIN)
                     isAuthenticatedFlow.value = true
                     onFinished(null)
                 }
@@ -460,9 +488,60 @@ class BirrTapViewModel(
         }
     }
 
+    fun checkPasskeyRecoveryEligibility(
+        phone: String,
+        onResult: (PasskeyRecoveryEligibility) -> Unit,
+    ) {
+        viewModelScope.launch {
+            val eligibility = repository.checkPasskeyRecoveryEligibility(phone)
+            onResult(eligibility)
+        }
+    }
+
+    fun issueShortTimeRecoveryPassword(
+        phone: String,
+        onResult: (Result<RecoveryPasswordIssued>) -> Unit,
+    ) {
+        viewModelScope.launch {
+            val result = repository.issueShortTimeRecoveryPassword(phone)
+            onResult(result)
+        }
+    }
+
+    fun setPasskeyRecoveryEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            repository.setPasskeyRecoveryEnabled(enabled)
+        }
+    }
+
+    fun changeAccountPassword(
+        currentPassword: String,
+        newPassword: String,
+        onResult: (String?) -> Unit,
+    ) {
+        viewModelScope.launch {
+            val allowBypass = loggedInWithTempPasswordFlow.value
+            repository.changeAccountPassword(
+                currentPassword = currentPassword,
+                newPassword = newPassword,
+                allowRecoveryBypass = allowBypass,
+            ).onSuccess {
+                loggedInWithTempPasswordFlow.value = false
+                rememberedPasswordFlow.value = repository.getRememberedPassword()
+                onResult(null)
+            }.onFailure { err ->
+                onResult(err.message ?: "FAILED")
+            }
+        }
+    }
+
     fun logout() {
         isAdminSessionFlow.value = false
+        loggedInWithTempPasswordFlow.value = false
         isAuthenticatedFlow.value = false
+        viewModelScope.launch {
+            rememberedPasswordFlow.value = repository.getRememberedPassword()
+        }
     }
 
     fun deleteSavedAccount(id: Int) {
@@ -850,6 +929,8 @@ class BirrTapViewModel(
         val usedCodes: Set<String>,
         val initDone: Boolean,
         val isAdmin: Boolean,
+        val rememberedPassword: String,
+        val loggedInWithTempPassword: Boolean,
     )
 
     companion object {

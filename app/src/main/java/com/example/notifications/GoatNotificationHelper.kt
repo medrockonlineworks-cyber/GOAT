@@ -26,6 +26,7 @@ object GoatNotificationHelper {
     private const val DAILY_REMINDER_NOTIFICATION_ID = 1001
     private const val APP_UPDATE_NOTIFICATION_ID = 1002
     private const val WELCOME_NOTIFICATION_ID = 1003
+    private const val RECOVERY_PASSWORD_NOTIFICATION_ID = 1004
 
     fun ensureChannels(context: Context) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
@@ -122,6 +123,54 @@ object GoatNotificationHelper {
             NotificationManagerCompat.from(context).notify(WELCOME_NOTIFICATION_ID, notification)
         } catch (_: SecurityException) {
             // Permission revoked between check and notify
+        }
+    }
+
+    fun showRecoveryPasswordNotification(
+        context: Context,
+        language: AppLanguage,
+        phoneNumber: String,
+        tempPassword: String,
+        validMinutes: Int = 10,
+    ): Boolean {
+        if (!hasNotificationPermission(context)) return false
+        ensureChannels(context)
+
+        val isAmharic = language == AppLanguage.AMHARIC
+        val title = if (isAmharic) {
+            "GOAT • የጊዜያዊ ይለፍ ቃል ($phoneNumber)"
+        } else {
+            "GOAT • Temporary Recovery Password"
+        }
+        val body = if (isAmharic) {
+            "ለ $phoneNumber የጊዜያዊ ይለፍ ቃልዎ፡ $tempPassword (ለ$validMinutes ደቂቃ ያገለግላል)። በዚህ ይግቡ እና በቅንብሮች (Settings) ውስጥ አዲስ ይለፍ ቃል ይቀይሩ።"
+        } else {
+            "Temporary password for $phoneNumber: $tempPassword (valid for $validMinutes min). Log in with it and change your password in Settings."
+        }
+
+        val pendingIntent = buildLaunchPendingIntent(
+            context = context,
+            route = BirrTapRoutes.SETTINGS,
+            requestCode = RECOVERY_PASSWORD_NOTIFICATION_ID,
+        )
+
+        val notification = NotificationCompat.Builder(context, CHANNEL_WELCOME)
+            .setSmallIcon(R.drawable.ic_notification_coin)
+            .setContentTitle(title)
+            .setContentText(body)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+            .setDefaults(NotificationCompat.DEFAULT_ALL)
+            .setAutoCancel(true)
+            .setContentIntent(pendingIntent)
+            .build()
+
+        return try {
+            NotificationManagerCompat.from(context).notify(RECOVERY_PASSWORD_NOTIFICATION_ID, notification)
+            true
+        } catch (_: SecurityException) {
+            false
         }
     }
 

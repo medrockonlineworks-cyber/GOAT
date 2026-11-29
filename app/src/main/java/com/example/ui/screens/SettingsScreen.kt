@@ -111,6 +111,8 @@ fun SettingsScreen(
     onOpenInstallPermissionSettings: () -> Unit,
     onUpdateProfile: (String, Long) -> Unit,
     onDeleteSavedAccount: (Int) -> Unit,
+    onSetPasskeyRecoveryEnabled: (Boolean) -> Unit,
+    onChangePassword: (currentPassword: String, newPassword: String, onResult: (String?) -> Unit) -> Unit,
     onOpenAdminConsole: () -> Unit,
     onLogout: () -> Unit,
     modifier: Modifier = Modifier,
@@ -257,6 +259,20 @@ fun SettingsScreen(
                             )
                         }
                     }
+                }
+            }
+
+            // Account Security Card (Device Passkey Recovery & Change Password)
+            if (prefs.hasRegisteredAccount && !uiState.isAdmin) {
+                item(key = "account_security_card") {
+                    SectionHeader(title = "Account Security & Passkey")
+                    Spacer(modifier = Modifier.height(8.dp))
+                    AccountSecuritySettingsCard(
+                        passkeyRecoveryEnabled = prefs.passkeyRecoveryEnabled,
+                        loggedInWithTempPassword = uiState.loggedInWithTempPassword,
+                        onSetPasskeyRecoveryEnabled = onSetPasskeyRecoveryEnabled,
+                        onChangePassword = onChangePassword,
+                    )
                 }
             }
 

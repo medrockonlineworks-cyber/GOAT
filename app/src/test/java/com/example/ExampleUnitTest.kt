@@ -227,4 +227,15 @@ class ExampleUnitTest {
         assertEquals(10_000, tenKTapsTask!!.targetValue)
         assertEquals(5, tenKTapsTask.baseCoins)
     }
+
+    @Test
+    fun shortTimeRecoveryPassword_generatesStrongUniquePasswordAndVerifies() {
+        val pwd1 = PasswordSecurity.generateShortTimeRecoveryPassword(8)
+        val pwd2 = PasswordSecurity.generateShortTimeRecoveryPassword(8)
+        assertEquals(8, pwd1.length)
+        assertEquals(8, pwd2.length)
+        assertTrue(PasswordSecurity.isValidPassword(pwd1))
+        assertTrue(pwd1.all { it in "ABCDEFGHJKLMNPQRSTUVWXYZ23456789" })
+        assertTrue(pwd1 != pwd2)
+    }
 }

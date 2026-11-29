@@ -44,6 +44,21 @@ object PasswordSecurity {
         return rawPassword.length in MIN_PASSWORD_LENGTH..MAX_PASSWORD_LENGTH
     }
 
+    private const val RECOVERY_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+
+    /**
+     * Generates a cryptographically strong, unambiguous short-time recovery password
+     * (default 8 characters) using [SecureRandom].
+     */
+    fun generateShortTimeRecoveryPassword(length: Int = 8): String {
+        val safeLength = length.coerceIn(6, 16)
+        val random = SecureRandom()
+        val chars = CharArray(safeLength) {
+            RECOVERY_ALPHABET[random.nextInt(RECOVERY_ALPHABET.length)]
+        }
+        return String(chars)
+    }
+
     fun hashPassword(password: String): String {
         val salt = ByteArray(SALT_BYTES)
         SecureRandom().nextBytes(salt)

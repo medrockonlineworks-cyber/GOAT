@@ -1,9 +1,15 @@
 package com.example.ui.screens
 
+import android.Manifest
+import android.app.Activity
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -28,7 +34,9 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Login
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.ErrorOutline
+import androidx.compose.material.icons.rounded.Fingerprint
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.PersonAdd
@@ -37,10 +45,13 @@ import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.VerifiedUser
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -62,6 +73,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -74,9 +86,13 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.R
+import com.example.auth.DevicePasskeyAuthenticator
 import com.example.auth.PasswordSecurity
+import com.example.data.PasskeyRecoveryEligibility
+import com.example.data.RecoveryPasswordIssued
 import com.example.localization.AppLanguage
 import com.example.localization.LocalStrings
+import com.example.notifications.GoatNotificationHelper
 import com.example.ui.components.LanguageTogglePill
 import com.example.ui.theme.LocalBirrTapColors
 import kotlinx.coroutines.delay
@@ -88,12 +104,17 @@ private const val LOCKOUT_DURATION_SECONDS = 30
 fun AuthScreen(
     hasRegisteredAccount: Boolean,
     savedPhone: String,
+    rememberMeEnabled: Boolean,
+    rememberedPassword: String,
     language: AppLanguage,
     onSelectLanguage: (AppLanguage) -> Unit,
-    onRegister: (displayName: String, phone: String, password: String, onFinished: (String?) -> Unit) -> Unit,
-    onLogin: (phone: String, password: String, onFinished: (String?) -> Unit) -> Unit,
+    onRegister: (displayName: String, phone: String, password: String, rememberMe: Boolean, onFinished: (String?) -> Unit) -> Unit,
+    onLogin: (phone: String, password: String, rememberMe: Boolean, onFinished: (String?) -> Unit) -> Unit,
+    onCheckRecoveryEligibility: (phone: String, onResult: (PasskeyRecoveryEligibility) -> Unit) -> Unit,
+    onIssueRecoveryPassword: (phone: String, onResult: (Result<RecoveryPasswordIssued>) -> Unit) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val context = LocalContext.current
     val strings = LocalStrings.current
     val extended = LocalBirrTapColors.current
     val focusManager = LocalFocusManager.current
@@ -104,16 +125,115 @@ fun AuthScreen(
     var phone by remember(hasRegisteredAccount, savedPhone) {
         mutableStateOf(if (hasRegisteredAccount) savedPhone else "")
     }
-    var password by remember { mutableStateOf("") }
+    var rememberMe by remember(rememberMeEnabled) { mutableStateOf(rememberMeEnabled) }
+    var password by remember(hasRegisteredAccount, rememberMeEnabled, rememberedPassword) {
+        mutableStateOf(
+            if (hasRegisteredAccount && rememberMeEnabled && rememberedPassword.isNotEmpty()) {
+                rememberedPassword
+            } else {
+                ""
+            },
+        )
+    }
     var confirmPassword by remember { mutableStateOf("") }
     var passwordVisible by remember { mutableStateOf(false) }
     var confirmPasswordVisible by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
+    var recoverySuccessBanner by remember { mutableStateOf<String?>(null) }
+    var showPasskeyNotActivatedDialog by remember { mutableStateOf(false) }
     var isSubmitting by remember { mutableStateOf(false) }
 
     // Login brute-force throttling
     var failedAttempts by remember { mutableIntStateOf(0) }
     var lockoutSeconds by remember { mutableIntStateOf(0) }
+
+    fun completeVerifiedRecovery() {
+        onIssueRecoveryPassword(phone) { result ->
+            result.onSuccess { issued ->
+                errorMessage = null
+                recoverySuccessBanner = if (issued.notificationSent) {
+                    "Identity verified! A temporary password for ${issued.phoneNumber} (valid for ${issued.validMinutes} min) was sent to your notification bar. Log in with it and change your password in Settings."
+                } else {
+                    "Identity verified, but notifications are blocked for GOAT. Please enable notifications in Android Settings and tap Forgot Password again to receive your temporary password."
+                }
+            }.onFailure {
+                errorMessage = "Unable to generate a temporary recovery password. Please try again."
+            }
+        }
+    }
+
+    val legacyPasskeyLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult(),
+    ) { result ->
+        if (result.resultCode == Activity.RESULT_OK) {
+            completeVerifiedRecovery()
+        } else {
+            errorMessage = "Device passkey verification was canceled."
+        }
+    }
+
+    fun launchDevicePasskeyRecovery() {
+        DevicePasskeyAuthenticator.authenticate(
+            context = context,
+            title = "Verify It's You",
+            subtitle = "Use your Fingerprint, Face ID, PIN, or Pattern to receive a short-time GOAT recovery password.",
+            onVerified = { completeVerifiedRecovery() },
+            onError = { msg -> errorMessage = msg },
+            onLaunchLegacyCredentialIntent = { intent -> legacyPasskeyLauncher.launch(intent) },
+        )
+    }
+
+    // Ensure POST_NOTIFICATIONS permission on Android 13+ before issuing recovery notification
+    val recoveryNotificationPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        if (granted || GoatNotificationHelper.hasNotificationPermission(context)) {
+            launchDevicePasskeyRecovery()
+        } else {
+            errorMessage = "Please allow GOAT notifications so we can deliver your short-time recovery password."
+        }
+    }
+
+    fun handleForgotPasswordClick() {
+        if (isSubmitting || lockoutSeconds > 0) return
+        focusManager.clearFocus()
+        errorMessage = null
+        recoverySuccessBanner = null
+
+        onCheckRecoveryEligibility(phone) { eligibility ->
+            when (eligibility) {
+                PasskeyRecoveryEligibility.INVALID_PHONE -> {
+                    errorMessage = strings.authInvalidPhoneError
+                }
+                PasskeyRecoveryEligibility.NO_ACCOUNT -> {
+                    errorMessage = strings.authNoAccountError
+                }
+                PasskeyRecoveryEligibility.PHONE_MISMATCH -> {
+                    errorMessage = "Entered phone number does not match the registered GOAT account on this device."
+                }
+                PasskeyRecoveryEligibility.ADMIN_NOT_SUPPORTED -> {
+                    errorMessage = "Admin account does not support passkey password recovery."
+                }
+                PasskeyRecoveryEligibility.PASSKEY_NOT_ACTIVATED -> {
+                    showPasskeyNotActivatedDialog = true
+                }
+                PasskeyRecoveryEligibility.ELIGIBLE -> {
+                    if (
+                        Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                        !GoatNotificationHelper.hasNotificationPermission(context)
+                    ) {
+                        runCatching {
+                            recoveryNotificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                        }.onFailure {
+                            launchDevicePasskeyRecovery()
+                        }
+                    } else {
+                        launchDevicePasskeyRecovery()
+                    }
+                }
+            }
+        }
+    }
 
     LaunchedEffect(lockoutSeconds) {
         if (lockoutSeconds > 0) {
@@ -154,7 +274,7 @@ fun AuthScreen(
                 return
             }
             isSubmitting = true
-            onRegister(displayName, phone, password) { errorCode ->
+            onRegister(displayName, phone, password, rememberMe) { errorCode ->
                 isSubmitting = false
                 if (errorCode != null) {
                     errorMessage = mapErrorCode(errorCode)
@@ -166,7 +286,7 @@ fun AuthScreen(
                 return
             }
             isSubmitting = true
-            onLogin(phone, password) { errorCode ->
+            onLogin(phone, password, rememberMe) { errorCode ->
                 isSubmitting = false
                 if (errorCode != null) {
                     failedAttempts += 1
@@ -213,7 +333,7 @@ fun AuthScreen(
                 .padding(horizontal = 24.dp, vertical = 16.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            // Top bar with instant EN / Amharic toggle
+            // Top bar with expandable multi-language dropdown
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.End,
@@ -313,7 +433,7 @@ fun AuthScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(20.dp),
-                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     if (isRegisterMode) {
                         OutlinedTextField(
@@ -481,6 +601,87 @@ fun AuthScreen(
                         )
                     }
 
+                    // Remember Me checkbox + Forgot Password? action
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(10.dp))
+                                .defaultMinSize(minHeight = 48.dp)
+                                .clickable { rememberMe = !rememberMe }
+                                .padding(end = 6.dp)
+                                .testTag("auth_remember_me_row"),
+                        ) {
+                            Checkbox(
+                                checked = rememberMe,
+                                onCheckedChange = { rememberMe = it },
+                                colors = CheckboxDefaults.colors(
+                                    checkedColor = extended.gold,
+                                    checkmarkColor = extended.onGold,
+                                ),
+                                modifier = Modifier.testTag("auth_remember_me_checkbox"),
+                            )
+                            Text(
+                                text = "Remember me",
+                                style = MaterialTheme.typography.bodySmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                        }
+
+                        if (!isRegisterMode) {
+                            TextButton(
+                                onClick = { handleForgotPasswordClick() },
+                                modifier = Modifier
+                                    .defaultMinSize(minHeight = 48.dp)
+                                    .testTag("auth_forgot_password_button"),
+                            ) {
+                                Text(
+                                    text = "Forgot Password?",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = extended.goldText,
+                                )
+                            }
+                        }
+                    }
+
+                    if (recoverySuccessBanner != null) {
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = extended.emeraldContainer,
+                            border = BorderStroke(1.dp, extended.emerald),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("auth_recovery_success_banner"),
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.CheckCircle,
+                                    contentDescription = null,
+                                    tint = extended.emerald,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    text = recoverySuccessBanner.orEmpty(),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                )
+                            }
+                        }
+                    }
+
                     val activeBannerText = when {
                         lockoutSeconds > 0 -> strings.authTooManyAttemptsError(lockoutSeconds)
                         errorMessage != null -> errorMessage
@@ -518,8 +719,6 @@ fun AuthScreen(
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(2.dp))
-
                     Button(
                         onClick = { handleSubmit() },
                         enabled = !isSubmitting && lockoutSeconds == 0,
@@ -553,6 +752,7 @@ fun AuthScreen(
                             onClick = {
                                 forceLoginMode = !forceLoginMode
                                 errorMessage = null
+                                recoverySuccessBanner = null
                             },
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -601,5 +801,47 @@ fun AuthScreen(
 
             Spacer(modifier = Modifier.height(24.dp))
         }
+    }
+
+    if (showPasskeyNotActivatedDialog) {
+        AlertDialog(
+            onDismissRequest = { showPasskeyNotActivatedDialog = false },
+            icon = {
+                Icon(
+                    imageVector = Icons.Rounded.Fingerprint,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.size(34.dp),
+                )
+            },
+            title = {
+                Text(
+                    text = "Passkey Not Activated",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                )
+            },
+            text = {
+                Text(
+                    text = "This account cannot be recovered because Device Passkey Recovery was not activated inside GOAT Settings beforehand. To use Forgot Password recovery in the future, enable Device Passkey Recovery in Settings after logging in.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = { showPasskeyNotActivatedDialog = false },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = extended.gold,
+                        contentColor = extended.onGold,
+                    ),
+                    modifier = Modifier
+                        .defaultMinSize(minHeight = 48.dp)
+                        .testTag("passkey_not_activated_ok_button"),
+                ) {
+                    Text("Understood", fontWeight = FontWeight.Bold)
+                }
+            },
+        )
     }
 }

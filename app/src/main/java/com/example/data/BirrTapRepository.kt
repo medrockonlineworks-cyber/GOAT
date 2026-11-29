@@ -2,6 +2,7 @@ package com.example.data
 
 import android.content.Context
 import com.example.auth.PasswordSecurity
+import com.example.auth.SecureCredentialVault
 import com.example.auth.VerificationCodeEngine
 import com.example.auth.VerificationResult
 import com.example.domain.CountryRegistry
@@ -31,6 +32,26 @@ enum class AuthSessionRole {
     USER,
     ADMIN,
 }
+
+data class AuthLoginOutcome(
+    val role: AuthSessionRole,
+    val usedTempRecoveryPassword: Boolean = false,
+)
+
+enum class PasskeyRecoveryEligibility {
+    ELIGIBLE,
+    INVALID_PHONE,
+    NO_ACCOUNT,
+    PHONE_MISMATCH,
+    PASSKEY_NOT_ACTIVATED,
+    ADMIN_NOT_SUPPORTED,
+}
+
+data class RecoveryPasswordIssued(
+    val phoneNumber: String,
+    val notificationSent: Boolean,
+    val validMinutes: Int,
+)
 
 class BirrTapRepository(
     private val appContext: Context,
@@ -92,6 +113,7 @@ class BirrTapRepository(
         displayName: String,
         rawPhone: String,
         rawPassword: String,
+        rememberMe: Boolean = false,
     ): Result<AuthSessionRole> {
         if (!PasswordSecurity.isValidPhone(rawPhone)) {
             return Result.failure(IllegalArgumentException("INVALID_PHONE"))
@@ -121,6 +143,14 @@ class BirrTapRepository(
             normalizedPhone = normalizedPhone,
             passwordHash = passwordHash,
         )
+        if (rememberMe) {
+            val encrypted = withContext(Dispatchers.Default) {
+                SecureCredentialVault.encryptForRememberMe(rawPassword)
+            }
+            preferencesRepository.setRememberMe(enabled = encrypted.isNotBlank(), encryptedPassword = encrypted)
+        } else {
+            preferencesRepository.setRememberMe(enabled = false)
+        }
         val cleanedName = displayName.trim().take(28)
         if (cleanedName.isNotEmpty()) {
             val current = dao.getProfileOnce() ?: UserProfileEntity(lastTapDayKey = currentDayKey())
@@ -132,7 +162,8 @@ class BirrTapRepository(
     suspend fun loginAccount(
         rawPhone: String,
         rawPassword: String,
-    ): Result<AuthSessionRole> {
+        rememberMe: Boolean = false,
+    ): Result<AuthLoginOutcome> {
         if (!PasswordSecurity.isValidPhone(rawPhone)) {
             return Result.failure(IllegalArgumentException("INVALID_PHONE"))
         }
@@ -144,7 +175,7 @@ class BirrTapRepository(
                 PasswordSecurity.verifyAdminCredentials(rawPhone, rawPassword)
             }
             return if (adminOk) {
-                Result.success(AuthSessionRole.ADMIN)
+                Result.success(AuthLoginOutcome(role = AuthSessionRole.ADMIN))
             } else {
                 Result.failure(IllegalArgumentException("INVALID_CREDENTIALS"))
             }
@@ -155,14 +186,151 @@ class BirrTapRepository(
         }
         val inputKey = PasswordSecurity.phoneMatchKey(rawPhone)
         val storedKey = PasswordSecurity.phoneMatchKey(prefs.registeredPhone)
-        val passwordOk = withContext(Dispatchers.Default) {
+        if (inputKey != storedKey) {
+            return Result.failure(IllegalArgumentException("INVALID_CREDENTIALS"))
+        }
+
+        val permanentOk = withContext(Dispatchers.Default) {
             PasswordSecurity.verifyPassword(rawPassword, prefs.registeredPasswordHash)
         }
-        return if (inputKey == storedKey && passwordOk) {
-            Result.success(AuthSessionRole.USER)
-        } else {
-            Result.failure(IllegalArgumentException("INVALID_CREDENTIALS"))
+        if (permanentOk) {
+            if (prefs.tempRecoveryPasswordHash.isNotBlank()) {
+                preferencesRepository.clearTempRecoveryPassword()
+            }
+            if (rememberMe) {
+                val encrypted = withContext(Dispatchers.Default) {
+                    SecureCredentialVault.encryptForRememberMe(rawPassword)
+                }
+                preferencesRepository.setRememberMe(enabled = encrypted.isNotBlank(), encryptedPassword = encrypted)
+            } else {
+                preferencesRepository.setRememberMe(enabled = false)
+            }
+            return Result.success(AuthLoginOutcome(role = AuthSessionRole.USER, usedTempRecoveryPassword = false))
         }
+
+        // Check short-time recovery password if passkey recovery was activated and not expired
+        val nowMs = System.currentTimeMillis()
+        val hasValidTemp = prefs.passkeyRecoveryEnabled &&
+            prefs.tempRecoveryPasswordHash.isNotBlank() &&
+            nowMs <= prefs.tempRecoveryPasswordExpiryMs
+        if (hasValidTemp) {
+            val candidateTemp = rawPassword.trim()
+            val tempOk = withContext(Dispatchers.Default) {
+                PasswordSecurity.verifyPassword(candidateTemp, prefs.tempRecoveryPasswordHash) ||
+                    PasswordSecurity.verifyPassword(candidateTemp.uppercase(Locale.US), prefs.tempRecoveryPasswordHash)
+            }
+            if (tempOk) {
+                // One-time use: invalidate the temporary recovery password right after login
+                preferencesRepository.clearTempRecoveryPassword()
+                // Never persist a temporary recovery password in Remember Me
+                preferencesRepository.setRememberMe(enabled = false)
+                return Result.success(AuthLoginOutcome(role = AuthSessionRole.USER, usedTempRecoveryPassword = true))
+            }
+        } else if (prefs.tempRecoveryPasswordHash.isNotBlank() && nowMs > prefs.tempRecoveryPasswordExpiryMs) {
+            preferencesRepository.clearTempRecoveryPassword()
+        }
+
+        return Result.failure(IllegalArgumentException("INVALID_CREDENTIALS"))
+    }
+
+    suspend fun getRememberedPassword(): String {
+        val prefs = preferencesRepository.preferencesFlow.first()
+        if (!prefs.rememberMeEnabled || prefs.rememberedPasswordCipher.isBlank()) return ""
+        return withContext(Dispatchers.Default) {
+            SecureCredentialVault.decryptRememberMe(prefs.rememberedPasswordCipher)
+        }
+    }
+
+    suspend fun setPasskeyRecoveryEnabled(enabled: Boolean) {
+        preferencesRepository.setPasskeyRecoveryEnabled(enabled)
+    }
+
+    suspend fun checkPasskeyRecoveryEligibility(rawPhone: String): PasskeyRecoveryEligibility {
+        if (!PasswordSecurity.isValidPhone(rawPhone)) {
+            return PasskeyRecoveryEligibility.INVALID_PHONE
+        }
+        if (PasswordSecurity.isReservedAdminPhone(rawPhone)) {
+            return PasskeyRecoveryEligibility.ADMIN_NOT_SUPPORTED
+        }
+        val prefs = preferencesRepository.preferencesFlow.first()
+        if (!prefs.hasRegisteredAccount) {
+            return PasskeyRecoveryEligibility.NO_ACCOUNT
+        }
+        val inputKey = PasswordSecurity.phoneMatchKey(rawPhone)
+        val storedKey = PasswordSecurity.phoneMatchKey(prefs.registeredPhone)
+        if (inputKey != storedKey) {
+            return PasskeyRecoveryEligibility.PHONE_MISMATCH
+        }
+        if (!prefs.passkeyRecoveryEnabled) {
+            return PasskeyRecoveryEligibility.PASSKEY_NOT_ACTIVATED
+        }
+        return PasskeyRecoveryEligibility.ELIGIBLE
+    }
+
+    suspend fun issueShortTimeRecoveryPassword(rawPhone: String): Result<RecoveryPasswordIssued> {
+        val eligibility = checkPasskeyRecoveryEligibility(rawPhone)
+        if (eligibility != PasskeyRecoveryEligibility.ELIGIBLE) {
+            return Result.failure(IllegalStateException(eligibility.name))
+        }
+        val prefs = preferencesRepository.preferencesFlow.first()
+        val validMinutes = 10
+        val tempPassword = PasswordSecurity.generateShortTimeRecoveryPassword(length = 8)
+        val tempHash = withContext(Dispatchers.Default) {
+            PasswordSecurity.hashPassword(tempPassword)
+        }
+        val expiryMs = System.currentTimeMillis() + validMinutes * 60_000L
+        preferencesRepository.saveTempRecoveryPassword(passwordHash = tempHash, expiryMs = expiryMs)
+        val notificationSent = GoatNotificationHelper.showRecoveryPasswordNotification(
+            context = appContext,
+            language = prefs.language,
+            phoneNumber = prefs.registeredPhone,
+            tempPassword = tempPassword,
+            validMinutes = validMinutes,
+        )
+        return Result.success(
+            RecoveryPasswordIssued(
+                phoneNumber = prefs.registeredPhone,
+                notificationSent = notificationSent,
+                validMinutes = validMinutes,
+            ),
+        )
+    }
+
+    suspend fun changeAccountPassword(
+        currentPassword: String,
+        newPassword: String,
+        allowRecoveryBypass: Boolean,
+    ): Result<Unit> {
+        if (!PasswordSecurity.isValidPassword(newPassword)) {
+            return Result.failure(IllegalArgumentException("INVALID_NEW_PASSWORD"))
+        }
+        val prefs = preferencesRepository.preferencesFlow.first()
+        if (!prefs.hasRegisteredAccount) {
+            return Result.failure(IllegalStateException("NO_ACCOUNT"))
+        }
+        if (!allowRecoveryBypass) {
+            val currentOk = withContext(Dispatchers.Default) {
+                PasswordSecurity.verifyPassword(currentPassword, prefs.registeredPasswordHash)
+            }
+            if (!currentOk) {
+                return Result.failure(IllegalArgumentException("WRONG_CURRENT_PASSWORD"))
+            }
+        }
+        val newHash = withContext(Dispatchers.Default) {
+            PasswordSecurity.hashPassword(newPassword)
+        }
+        val updatedRememberCipher = if (prefs.rememberMeEnabled) {
+            withContext(Dispatchers.Default) {
+                SecureCredentialVault.encryptForRememberMe(newPassword)
+            }
+        } else {
+            null
+        }
+        preferencesRepository.updatePasswordHash(
+            newPasswordHash = newHash,
+            updatedEncryptedRememberMe = updatedRememberCipher,
+        )
+        return Result.success(Unit)
     }
 
     suspend fun rechargeWallet(

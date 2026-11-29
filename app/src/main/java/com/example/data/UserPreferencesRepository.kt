@@ -7,6 +7,7 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.example.domain.CountryRegistry
@@ -38,6 +39,11 @@ data class UserPreferences(
     val withdrawalAccNo: String = "",
     val withdrawalAccName: String = "",
     val requireTaskForWithdraw: Boolean = false,
+    val rememberMeEnabled: Boolean = false,
+    val rememberedPasswordCipher: String = "",
+    val passkeyRecoveryEnabled: Boolean = false,
+    val tempRecoveryPasswordHash: String = "",
+    val tempRecoveryPasswordExpiryMs: Long = 0L,
 ) {
     val hasRegisteredAccount: Boolean
         get() = registeredPhone.isNotBlank() && registeredPasswordHash.isNotBlank()
@@ -65,6 +71,11 @@ class UserPreferencesRepository(private val context: Context) {
         val WITHDRAWAL_ACC_NO = stringPreferencesKey("withdrawal_acc_no")
         val WITHDRAWAL_ACC_NAME = stringPreferencesKey("withdrawal_acc_name")
         val REQUIRE_TASK_FOR_WITHDRAW = booleanPreferencesKey("require_task_for_withdraw")
+        val REMEMBER_ME_ENABLED = booleanPreferencesKey("remember_me_enabled")
+        val REMEMBERED_PASSWORD_CIPHER = stringPreferencesKey("remembered_password_cipher")
+        val PASSKEY_RECOVERY_ENABLED = booleanPreferencesKey("passkey_recovery_enabled")
+        val TEMP_RECOVERY_PASSWORD_HASH = stringPreferencesKey("temp_recovery_password_hash")
+        val TEMP_RECOVERY_PASSWORD_EXPIRY_MS = longPreferencesKey("temp_recovery_password_expiry_ms")
     }
 
     private val detectedIso: String by lazy {
@@ -99,6 +110,11 @@ class UserPreferencesRepository(private val context: Context) {
             withdrawalAccNo = prefs[Keys.WITHDRAWAL_ACC_NO].orEmpty(),
             withdrawalAccName = prefs[Keys.WITHDRAWAL_ACC_NAME].orEmpty(),
             requireTaskForWithdraw = prefs[Keys.REQUIRE_TASK_FOR_WITHDRAW] ?: false,
+            rememberMeEnabled = prefs[Keys.REMEMBER_ME_ENABLED] ?: false,
+            rememberedPasswordCipher = prefs[Keys.REMEMBERED_PASSWORD_CIPHER].orEmpty(),
+            passkeyRecoveryEnabled = prefs[Keys.PASSKEY_RECOVERY_ENABLED] ?: false,
+            tempRecoveryPasswordHash = prefs[Keys.TEMP_RECOVERY_PASSWORD_HASH].orEmpty(),
+            tempRecoveryPasswordExpiryMs = prefs[Keys.TEMP_RECOVERY_PASSWORD_EXPIRY_MS] ?: 0L,
         )
     }.catch {
         emit(UserPreferences())
@@ -190,6 +206,55 @@ class UserPreferencesRepository(private val context: Context) {
     suspend fun setRequireTaskForWithdraw(required: Boolean) {
         context.goatDataStore.edit { prefs ->
             prefs[Keys.REQUIRE_TASK_FOR_WITHDRAW] = required
+        }
+    }
+
+    suspend fun setRememberMe(enabled: Boolean, encryptedPassword: String = "") {
+        context.goatDataStore.edit { prefs ->
+            prefs[Keys.REMEMBER_ME_ENABLED] = enabled
+            if (enabled && encryptedPassword.isNotBlank()) {
+                prefs[Keys.REMEMBERED_PASSWORD_CIPHER] = encryptedPassword
+            } else {
+                prefs.remove(Keys.REMEMBERED_PASSWORD_CIPHER)
+            }
+        }
+    }
+
+    suspend fun setPasskeyRecoveryEnabled(enabled: Boolean) {
+        context.goatDataStore.edit { prefs ->
+            prefs[Keys.PASSKEY_RECOVERY_ENABLED] = enabled
+            if (!enabled) {
+                prefs.remove(Keys.TEMP_RECOVERY_PASSWORD_HASH)
+                prefs.remove(Keys.TEMP_RECOVERY_PASSWORD_EXPIRY_MS)
+            }
+        }
+    }
+
+    suspend fun saveTempRecoveryPassword(passwordHash: String, expiryMs: Long) {
+        context.goatDataStore.edit { prefs ->
+            prefs[Keys.TEMP_RECOVERY_PASSWORD_HASH] = passwordHash
+            prefs[Keys.TEMP_RECOVERY_PASSWORD_EXPIRY_MS] = expiryMs
+        }
+    }
+
+    suspend fun clearTempRecoveryPassword() {
+        context.goatDataStore.edit { prefs ->
+            prefs.remove(Keys.TEMP_RECOVERY_PASSWORD_HASH)
+            prefs.remove(Keys.TEMP_RECOVERY_PASSWORD_EXPIRY_MS)
+        }
+    }
+
+    suspend fun updatePasswordHash(newPasswordHash: String, updatedEncryptedRememberMe: String?) {
+        context.goatDataStore.edit { prefs ->
+            prefs[Keys.REGISTERED_PASSWORD_HASH] = newPasswordHash
+            prefs.remove(Keys.TEMP_RECOVERY_PASSWORD_HASH)
+            prefs.remove(Keys.TEMP_RECOVERY_PASSWORD_EXPIRY_MS)
+            val rememberOn = prefs[Keys.REMEMBER_ME_ENABLED] ?: false
+            if (rememberOn && !updatedEncryptedRememberMe.isNullOrBlank()) {
+                prefs[Keys.REMEMBERED_PASSWORD_CIPHER] = updatedEncryptedRememberMe
+            } else if (!rememberOn) {
+                prefs.remove(Keys.REMEMBERED_PASSWORD_CIPHER)
+            }
         }
     }
 }
