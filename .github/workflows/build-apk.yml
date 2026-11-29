@@ -52,11 +52,36 @@ jobs:
         with:
           gradle-version: "9.3.1"
 
+      - name: Restore cached signing keystore (fallback if not in repo or secrets)
+        uses: actions/cache@v4
+        with:
+          path: .ci-signing
+          key: goat-signing-keystore-v1
+
       - name: Prepare consistent signing keystore
+        env:
+          SECRET_KEYSTORE_B64: ${{ secrets.GOAT_KEYSTORE_BASE64 }}
         run: |
-          if [ -f debug.keystore.base64 ]; then
-            tr -d '\r\n ' < debug.keystore.base64 | base64 -d > debug.keystore || rm -f debug.keystore
+          KEYSTORE_SOURCE=""
+          if [ -n "$SECRET_KEYSTORE_B64" ]; then
+            printf '%s' "$SECRET_KEYSTORE_B64" | tr -d '\r\n ' | base64 -d > debug.keystore || rm -f debug.keystore
+            if [ -s debug.keystore ]; then
+              KEYSTORE_SOURCE="GitHub Secret (GOAT_KEYSTORE_BASE64)"
+            fi
           fi
+
+          if [ ! -s debug.keystore ] && [ -f debug.keystore.base64 ]; then
+            tr -d '\r\n ' < debug.keystore.base64 | base64 -d > debug.keystore || rm -f debug.keystore
+            if [ -s debug.keystore ]; then
+              KEYSTORE_SOURCE="Repository debug.keystore.base64"
+            fi
+          fi
+
+          if [ ! -s debug.keystore ] && [ -s .ci-signing/debug.keystore ]; then
+            cp -f .ci-signing/debug.keystore debug.keystore
+            KEYSTORE_SOURCE="Persistent Actions Cache (goat-signing-keystore-v1)"
+          fi
+
           if [ ! -s debug.keystore ]; then
             keytool -genkeypair -v \
               -keystore debug.keystore \
@@ -67,7 +92,19 @@ jobs:
               -keysize 2048 \
               -validity 10000 \
               -dname "CN=Android Debug,O=Android,C=US"
+            mkdir -p .ci-signing
+            cp -f debug.keystore .ci-signing/debug.keystore
+            KEYSTORE_SOURCE="Newly Generated & Cached (goat-signing-keystore-v1)"
           fi
+
+          SHA256_FP="$(keytool -list -v -keystore debug.keystore -storepass android -alias androiddebugkey | awk '/SHA256:/ {print $2; exit}')"
+          echo "Signing keystore source: ${KEYSTORE_SOURCE}"
+          echo "Signing certificate SHA-256: ${SHA256_FP}"
+          {
+            echo "### GOAT APK Signing Verification"
+            echo "- **Keystore Source:** ${KEYSTORE_SOURCE}"
+            echo "- **Certificate SHA-256:** \`${SHA256_FP}\`"
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Determine release version for automatic in-place upgrade
         id: version

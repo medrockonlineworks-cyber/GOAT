@@ -390,6 +390,24 @@ class BirrTapViewModel(
                     )
                 }
             }
+            InstallLaunchResult.SIGNATURE_MISMATCH -> {
+                updateDownloadStateFlow.value = InAppUpdateDownloadState.Error(
+                    version = version,
+                    message = "Update v$version uses a different signing key than your older GOAT install. Uninstall GOAT once and install v$version fresh — all future updates will install automatically without conflicts.",
+                )
+            }
+            InstallLaunchResult.PACKAGE_MISMATCH -> {
+                updateDownloadStateFlow.value = InAppUpdateDownloadState.Error(
+                    version = version,
+                    message = "Downloaded package does not match GOAT's app ID.",
+                )
+            }
+            InstallLaunchResult.VERSION_DOWNGRADE -> {
+                updateDownloadStateFlow.value = InAppUpdateDownloadState.Error(
+                    version = version,
+                    message = "Your installed GOAT build is already newer than v$version.",
+                )
+            }
             InstallLaunchResult.FAILED -> {
                 updateDownloadStateFlow.value = InAppUpdateDownloadState.Error(
                     version = version,

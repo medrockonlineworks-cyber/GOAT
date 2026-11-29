@@ -3,10 +3,13 @@ package com.example.update
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageInfo
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import androidx.core.content.FileProvider
+import androidx.core.content.pm.PackageInfoCompat
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
@@ -15,6 +18,7 @@ import java.io.FileOutputStream
 import java.io.RandomAccessFile
 import java.net.HttpURLConnection
 import java.net.URL
+import java.security.MessageDigest
 import java.util.Locale
 import kotlin.coroutines.coroutineContext
 
@@ -57,6 +61,9 @@ enum class InstallLaunchResult {
     LAUNCHED,
     NEEDS_PERMISSION,
     FILE_MISSING,
+    SIGNATURE_MISMATCH,
+    PACKAGE_MISMATCH,
+    VERSION_DOWNGRADE,
     FAILED,
 }
 
@@ -205,12 +212,107 @@ object InAppUpdateInstaller {
     }
 
     /**
+     * Checks package ID, versionCode, and signing certificate SHA-256 against the
+     * currently installed GOAT app before invoking Android's Package Installer.
+     */
+    fun checkApkCompatibility(context: Context, apkFile: File): InstallLaunchResult? {
+        val pm = context.packageManager
+        val archiveInfo = readArchivePackageInfo(pm, apkFile.absolutePath) ?: return null
+        val archivePackage = archiveInfo.packageName
+        if (!archivePackage.isNullOrBlank() && archivePackage != context.packageName) {
+            return InstallLaunchResult.PACKAGE_MISMATCH
+        }
+
+        val installedInfo = readInstalledPackageInfo(pm, context.packageName) ?: return null
+        val archiveVersionCode = PackageInfoCompat.getLongVersionCode(archiveInfo)
+        val installedVersionCode = PackageInfoCompat.getLongVersionCode(installedInfo)
+        if (archiveVersionCode > 0L && installedVersionCode > 0L && archiveVersionCode < installedVersionCode) {
+            return InstallLaunchResult.VERSION_DOWNGRADE
+        }
+
+        val archiveSigners = extractSignerSha256Set(archiveInfo)
+        val installedSigners = extractSignerSha256Set(installedInfo)
+        if (archiveSigners.isNotEmpty() && installedSigners.isNotEmpty()) {
+            val sharesSigner = archiveSigners.any { it in installedSigners }
+            if (!sharesSigner) {
+                return InstallLaunchResult.SIGNATURE_MISMATCH
+            }
+        }
+        return null
+    }
+
+    @Suppress("DEPRECATION")
+    private fun readArchivePackageInfo(pm: PackageManager, apkPath: String): PackageInfo? {
+        return runCatching {
+            val flags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                PackageManager.GET_SIGNING_CERTIFICATES
+            } else {
+                PackageManager.GET_SIGNATURES
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                pm.getPackageArchiveInfo(apkPath, PackageManager.PackageInfoFlags.of(flags.toLong()))
+            } else {
+                pm.getPackageArchiveInfo(apkPath, flags)
+            }
+        }.getOrNull()
+    }
+
+    @Suppress("DEPRECATION")
+    private fun readInstalledPackageInfo(pm: PackageManager, packageName: String): PackageInfo? {
+        return runCatching {
+            val flags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                PackageManager.GET_SIGNING_CERTIFICATES
+            } else {
+                PackageManager.GET_SIGNATURES
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                pm.getPackageInfo(packageName, PackageManager.PackageInfoFlags.of(flags.toLong()))
+            } else {
+                pm.getPackageInfo(packageName, flags)
+            }
+        }.getOrNull()
+    }
+
+    @Suppress("DEPRECATION")
+    private fun extractSignerSha256Set(info: PackageInfo): Set<String> {
+        val rawBytesList = mutableListOf<ByteArray>()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            val signingInfo = info.signingInfo
+            if (signingInfo != null) {
+                val signers = if (signingInfo.hasMultipleSigners()) {
+                    signingInfo.apkContentsSigners
+                } else {
+                    signingInfo.signingCertificateHistory
+                }
+                signers?.forEach { sig -> rawBytesList += sig.toByteArray() }
+            }
+        }
+        if (rawBytesList.isEmpty()) {
+            info.signatures?.forEach { sig -> rawBytesList += sig.toByteArray() }
+        }
+        return rawBytesList.mapNotNull { certBytes ->
+            runCatching { sha256Hex(certBytes) }.getOrNull()
+        }.toSet()
+    }
+
+    internal fun sha256Hex(bytes: ByteArray): String {
+        val digest = MessageDigest.getInstance("SHA-256").digest(bytes)
+        return digest.joinToString(separator = "") { b -> "%02X".format(Locale.US, b) }
+    }
+
+    /**
      * Launches the Android system package installer directly over GOAT using FileProvider.
      */
     fun launchApkInstaller(context: Context, apkFilePath: String): InstallLaunchResult {
         val apkFile = File(apkFilePath)
         if (!apkFile.exists() || !isValidApkFile(apkFile)) {
             return InstallLaunchResult.FILE_MISSING
+        }
+
+        // Pre-verify package ID, versionCode, and signing certificate compatibility
+        checkApkCompatibility(context, apkFile)?.let { incompatibility ->
+            runCatching { apkFile.delete() }
+            return incompatibility
         }
 
         if (!canRequestPackageInstalls(context)) {
