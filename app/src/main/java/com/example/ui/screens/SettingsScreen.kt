@@ -30,6 +30,8 @@ import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.ExpandLess
+import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.NotificationsActive
@@ -43,6 +45,8 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -310,8 +314,9 @@ fun SettingsScreen(
                 }
             }
 
-            // Prominent Language Settings Card (English / Amharic)
+            // Expandable Multi-Language Selector Card (Default: English)
             item(key = "language_card") {
+                var languageMenuExpanded by remember { mutableStateOf(false) }
                 SectionHeader(title = strings.languageSection)
                 Spacer(modifier = Modifier.height(8.dp))
                 Card(
@@ -340,30 +345,112 @@ fun SettingsScreen(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        ) {
-                            LanguageOptionCard(
-                                title = "English",
-                                subtitle = "International",
-                                badge = "EN",
-                                selected = prefs.language == AppLanguage.ENGLISH,
-                                onClick = { onSelectLanguage(AppLanguage.ENGLISH) },
+
+                        Box(modifier = Modifier.fillMaxWidth()) {
+                            Surface(
+                                shape = RoundedCornerShape(14.dp),
+                                color = MaterialTheme.colorScheme.surface,
+                                border = BorderStroke(1.2.dp, extended.gold.copy(alpha = 0.65f)),
                                 modifier = Modifier
-                                    .weight(1f)
-                                    .testTag("select_language_en"),
-                            )
-                            LanguageOptionCard(
-                                title = "አማርኛ",
-                                subtitle = "Amharic (ET)",
-                                badge = "አማ",
-                                selected = prefs.language == AppLanguage.AMHARIC,
-                                onClick = { onSelectLanguage(AppLanguage.AMHARIC) },
+                                    .fillMaxWidth()
+                                    .defaultMinSize(minHeight = 56.dp)
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .clickable { languageMenuExpanded = !languageMenuExpanded }
+                                    .testTag("settings_language_dropdown_button"),
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                        modifier = Modifier.weight(1f),
+                                    ) {
+                                        Text(
+                                            text = prefs.language.flagEmoji,
+                                            style = MaterialTheme.typography.headlineSmall,
+                                        )
+                                        Column {
+                                            Text(
+                                                text = prefs.language.nativeLabel,
+                                                style = MaterialTheme.typography.titleSmall,
+                                                fontWeight = FontWeight.Bold,
+                                                color = MaterialTheme.colorScheme.onSurface,
+                                            )
+                                            Text(
+                                                text = "${prefs.language.englishName} (${prefs.language.shortBadge})",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            )
+                                        }
+                                    }
+                                    Icon(
+                                        imageVector = if (languageMenuExpanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                                        contentDescription = strings.languageSection,
+                                        tint = extended.goldText,
+                                        modifier = Modifier.size(24.dp),
+                                    )
+                                }
+                            }
+
+                            DropdownMenu(
+                                expanded = languageMenuExpanded,
+                                onDismissRequest = { languageMenuExpanded = false },
                                 modifier = Modifier
-                                    .weight(1f)
-                                    .testTag("select_language_am"),
-                            )
+                                    .fillMaxWidth(0.84f)
+                                    .testTag("settings_language_dropdown_menu"),
+                            ) {
+                                AppLanguage.entries.forEach { lang ->
+                                    val selected = prefs.language == lang
+                                    DropdownMenuItem(
+                                        text = {
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                            ) {
+                                                Text(
+                                                    text = lang.flagEmoji,
+                                                    style = MaterialTheme.typography.titleMedium,
+                                                )
+                                                Column {
+                                                    Text(
+                                                        text = lang.nativeLabel,
+                                                        style = MaterialTheme.typography.bodyMedium,
+                                                        fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.Medium,
+                                                        color = if (selected) extended.goldText else MaterialTheme.colorScheme.onSurface,
+                                                    )
+                                                    Text(
+                                                        text = lang.englishName,
+                                                        style = MaterialTheme.typography.labelSmall,
+                                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    )
+                                                }
+                                            }
+                                        },
+                                        trailingIcon = if (selected) {
+                                            {
+                                                Icon(
+                                                    imageVector = Icons.Rounded.Check,
+                                                    contentDescription = null,
+                                                    tint = extended.goldText,
+                                                    modifier = Modifier.size(18.dp),
+                                                )
+                                            }
+                                        } else {
+                                            null
+                                        },
+                                        onClick = {
+                                            onSelectLanguage(lang)
+                                            languageMenuExpanded = false
+                                        },
+                                        modifier = Modifier.testTag("settings_select_language_${lang.code}"),
+                                    )
+                                }
+                            }
                         }
                     }
                 }

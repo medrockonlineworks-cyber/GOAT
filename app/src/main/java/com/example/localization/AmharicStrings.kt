@@ -26,7 +26,7 @@ object AmharicStrings : AppStrings {
     override val dailyGoalLabel = "የዕለት ግብ"
     override val tapCoinContentDesc = "ሳንቲም ለማግኘት የወርቅ GOAT ሳንቲሙን ይንኩ"
     override val conversionRateNote: (String) -> String = { rate -> "1 GOAT ሳንቲም = $rate" }
-    override val levelBadgeShort: (Int) -> String = { lv -> "ደረጃ $lv" }
+    override val levelBadgeShort: (Int) -> String = { lv -> if (lv == 0) "ጀማሪ" else "ደረጃ $lv" }
     override val countryRegionSection = "ሀገር እና የአካባቢ ገንዘብ"
     override val countryAutoDetectedTag = "በራስ-ሰር የተለየ"
     override val countrySelectedTag = "የተመረጠ"
@@ -197,13 +197,14 @@ object AmharicStrings : AppStrings {
     override val activeBadge = "ንቁ"
     override val lockedBadge = "ተቆልፏል"
     override val buyWithCoinsCta: (Int) -> String = { coins -> "በ$coins ሳንቲም አሳድግ" }
-    override val coinOnlyPlatformRule = "በGOAT መድረክ ላይ ያሉ ሁሉም ግዢዎች በGOAT ሳንቲም ብቻ ይፈጸማሉ።"
+    override val buyLevelLocalCta: (String) -> String = { amount -> "በ$amount አሳድግ" }
+    override val coinOnlyPlatformRule = "ጀማሪ ደረጃ ነፃ ነው። ደረጃ 1–10 በአገርዎ ገንዘብ ቦርሳ ይገዛሉ።"
     override val levelTasksHeader = "ልዩ የደረጃ ተግባራት (ከንክኪ ውጭ)"
     override val startTaskCta = "ተግባር ሥራ"
     override val submitAnswerCta = "አረጋግጥና ተቀበል"
     override val wrongAnswerRetry = "ትክክል አይደለም — እንደገና ይሞክሩ!"
     override val correctRewardToast: (Int) -> String = { coins -> "ተግባሩ ተሳክቷል! +$coins ሳንቲም አግኝተዋል!" }
-    override val needMoreCoinsHint: (String) -> String = { currency -> "ሳንቲም ይፈልጋሉ? በቦርሳ $currency ጨምረው ወደ ሳንቲም ይቀይሩ።" }
+    override val needMoreCoinsHint: (String) -> String = { currency -> "ተጨማሪ ገንዘብ ይፈልጋሉ? በቦርሳ $currency ይሙሉ።" }
     override val leaderboardTitle = "ቀዳሚ አግኚዎች"
     override val filterAllTime = "ሁሉም ጊዜ"
     override val filterWeekly = "ሳምንታዊ"
@@ -233,7 +234,7 @@ object AmharicStrings : AppStrings {
     override val ratesInfoSection = "የGOAT ኢኮኖሚ ሕጎች"
     override val rateTapsPerCoin = "መሠረታዊ ሕግ፡ 50 ንክኪ = 1 ሳንቲም (በደረጃ ይጨምራል)"
     override val rateCoinValue: (String) -> String = { rate -> "የአካባቢዎ ምንዛሪ፡ 1 GOAT ሳንቲም = $rate" }
-    override val ratePlatformEconomy = "ሕግ፡ ደረጃዎች በሳንቲም ይገዛሉ • ለመጨመርና ለማውጣት ወደ ሀገርዎ ገንዘብ ይቀይሩ"
+    override val ratePlatformEconomy = "ጀማሪ ደረጃ ነፃ (50 ንክኪ = 1 ሳንቲም) • ደረጃ 1–10 በሀገርዎ ገንዘብ እስከ 100x ድረስ ይግዙ"
     override val offlineStorageNote = "የGOAT ሳንቲሞችዎ፣ የገንዘብ ቦርሳዎ፣ ደረጃዎ፣ የሀገር ቅንብርዎ እና ደረሰኞችዎ በስልክዎ ላይ ተቀምጠዋል።"
     override val switchLanguageDesc = "ቋንቋ በአማርኛ እና በእንግሊዝኛ ቀይር"
     override val notificationsSection = "ማሳወቂያዎች እና አስታዋሾች"

@@ -364,7 +364,7 @@ fun TapArenaScreen(
                                 )
                                 Spacer(modifier = Modifier.width(4.dp))
                                 Text(
-                                    text = "${strings.levelBadgeShort(profile.currentLevel)} • ${levelSpec.rewardMultiplier}x",
+                                    text = "${strings.levelBadgeShort(profile.currentLevel)} • ${levelSpec.tapMultiplierLabel}",
                                     style = MaterialTheme.typography.labelMedium,
                                     fontWeight = FontWeight.Bold,
                                     color = MaterialTheme.colorScheme.onSurface,
@@ -501,6 +501,26 @@ fun TapArenaScreen(
                         contentScale = ContentScale.Crop,
                         modifier = Modifier.fillMaxSize(),
                     )
+                    if (levelSpec.level >= 1) {
+                        Surface(
+                            shape = RoundedCornerShape(50),
+                            color = extended.gold,
+                            border = BorderStroke(1.5.dp, Color(0xFF1A1200)),
+                            shadowElevation = 6.dp,
+                            modifier = Modifier
+                                .align(Alignment.BottomCenter)
+                                .padding(bottom = 14.dp)
+                                .testTag("tap_multiplier_badge"),
+                        ) {
+                            Text(
+                                text = levelSpec.tapMultiplierLabel,
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Black,
+                                color = Color(0xFF1A1200),
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 3.dp),
+                            )
+                        }
+                    }
                 }
 
                 particles.forEach { particle ->

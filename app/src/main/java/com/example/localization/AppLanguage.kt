@@ -3,9 +3,21 @@ package com.example.localization
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 
-enum class AppLanguage(val code: String, val nativeLabel: String, val shortBadge: String) {
-    ENGLISH("en", "English", "EN"),
-    AMHARIC("am", "አማርኛ", "አማ");
+enum class AppLanguage(
+    val code: String,
+    val nativeLabel: String,
+    val shortBadge: String,
+    val flagEmoji: String,
+    val englishName: String,
+) {
+    ENGLISH("en", "English", "EN", "🇬🇧", "English"),
+    AMHARIC("am", "አማርኛ", "አማ", "🇪🇹", "Amharic"),
+    AFAN_OROMO("om", "Afaan Oromoo", "OM", "🇪🇹", "Afaan Oromo"),
+    TIGRINYA("ti", "ትግርኛ", "ትግ", "🇪🇹", "Tigrinya"),
+    SOMALI("so", "Soomaali", "SO", "🇸🇴", "Somali"),
+    ARABIC("ar", "العربية", "AR", "🇸🇦", "Arabic"),
+    FRENCH("fr", "Français", "FR", "🇫🇷", "French"),
+    SWAHILI("sw", "Kiswahili", "SW", "🇰🇪", "Swahili");
 
     companion object {
         fun fromCode(code: String?): AppLanguage =
@@ -230,6 +242,7 @@ interface AppStrings {
     val activeBadge: String
     val lockedBadge: String
     val buyWithCoinsCta: (Int) -> String
+    val buyLevelLocalCta: (String) -> String
     val coinOnlyPlatformRule: String
     val levelTasksHeader: String
     val startTaskCta: String
@@ -363,6 +376,12 @@ fun stringsFor(language: AppLanguage): AppStrings =
     when (language) {
         AppLanguage.ENGLISH -> EnglishStrings
         AppLanguage.AMHARIC -> AmharicStrings
+        AppLanguage.AFAN_OROMO -> AfanOromoStrings
+        AppLanguage.TIGRINYA -> TigrinyaStrings
+        AppLanguage.SOMALI -> SomaliStrings
+        AppLanguage.ARABIC -> ArabicStrings
+        AppLanguage.FRENCH -> FrenchStrings
+        AppLanguage.SWAHILI -> SwahiliStrings
     }
 
 val LocalStrings = staticCompositionLocalOf<AppStrings> { EnglishStrings }

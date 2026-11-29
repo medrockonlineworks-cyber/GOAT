@@ -487,22 +487,28 @@ interface BirrTapDao {
     }
 
     /**
-     * All platform purchases (VIP Levels) strictly deduct GOAT Coins.
+     * Starter Level (0) is free by default; Levels 1..10 are purchased using Local Currency
+     * from the user's fiat cash wallet (`walletFiatUsd`).
      */
     @Transaction
-    suspend fun purchaseLevelWithCoinsTransaction(
+    suspend fun purchaseLevelWithLocalCurrencyTransaction(
         targetLevel: Int,
+        country: SupportedCountry,
         referenceCode: String,
         todayKey: String,
     ): WalletTransactionEntity? {
         val base = resetDailyIfNeeded(getProfileOnce() ?: UserProfileEntity(lastTapDayKey = todayKey), todayKey)
-        if (targetLevel <= base.currentLevel) return null
+        if (targetLevel <= base.currentLevel || targetLevel <= 0) return null
         val spec = LevelCatalog.forLevel(targetLevel)
-        if (base.coinBalance < spec.priceCoins) return null
+        if (spec.level != targetLevel || spec.priceEtbBase <= 0.0) return null
+
+        val localPrice = spec.priceLocal(country)
+        val usdCost = country.localToUsd(localPrice)
+        if (base.walletFiatUsd + 0.0005 < usdCost) return null
 
         upsertProfile(
             base.copy(
-                coinBalance = base.coinBalance - spec.priceCoins,
+                walletFiatUsd = (base.walletFiatUsd - usdCost).coerceAtLeast(0.0),
                 currentLevel = targetLevel,
             )
         )
@@ -510,14 +516,15 @@ interface BirrTapDao {
             referenceCode = referenceCode,
             type = "LEVEL_PURCHASE",
             providerId = "vip_level",
-            title = "Lv.${spec.level} ${spec.nameEn}",
+            title = spec.nameEn,
             accountHolderName = base.displayName,
-            accountIdentifier = "${spec.priceCoins} GOAT Coins",
-            coinsDelta = -spec.priceCoins,
-            localAmountDelta = 0.0,
-            currencyCode = "COINS",
-            usdEquivalent = spec.priceCoins * BirrTapConfig.USD_PER_COIN,
+            accountIdentifier = "${country.formatAmount(localPrice)} • ${spec.tapMultiplierLabel} Tap-Tap",
+            coinsDelta = 0,
+            localAmountDelta = -localPrice,
+            currencyCode = country.currencyCode,
+            usdEquivalent = usdCost,
             status = "COMPLETED",
+            description = "Upgraded to Level ${spec.level} (${spec.tapMultiplierLabel}: 50 Taps = ${spec.coinsPer50Taps} Coins)",
         )
         val insertedId = insertWalletTransaction(tx)
         return tx.copy(id = insertedId.toInt())

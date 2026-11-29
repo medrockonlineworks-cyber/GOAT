@@ -688,12 +688,13 @@ class BirrTapViewModel(
         }
     }
 
-    fun purchaseLevelWithCoins(
+    fun purchaseLevelWithLocalCurrency(
         targetLevel: Int,
         onError: (String) -> Unit,
     ) {
         viewModelScope.launch {
-            repository.purchaseLevelWithCoins(targetLevel)
+            val country = uiState.value.activeCountry
+            repository.purchaseLevelWithLocalCurrency(targetLevel, country)
                 .onSuccess { receipt -> latestReceiptFlow.value = receipt }
                 .onFailure { err -> onError(err.message ?: "Level purchase failed") }
         }

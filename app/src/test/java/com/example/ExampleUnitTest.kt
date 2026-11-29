@@ -179,4 +179,43 @@ class ExampleUnitTest {
         assertEquals("v1.0.12__bad", InAppUpdateInstaller.sanitizeVersionForFileName("v1.0.12//bad"))
         assertEquals("5.0 MB", InAppUpdateInstaller.formatBytesMb(5L * 1024L * 1024L))
     }
+
+    @Test
+    fun multiLanguageAndLevelsCatalog_matchRequestedPricesAndMultipliers() {
+        // Default language is English; multiple selectable languages exist
+        assertEquals(AppLanguage.ENGLISH, AppLanguage.fromCode(null))
+        assertEquals(AppLanguage.ENGLISH, AppLanguage.fromCode("unknown"))
+        assertTrue(AppLanguage.entries.size >= 8)
+        AppLanguage.entries.forEach { lang ->
+            assertEquals(lang, AppLanguage.fromCode(lang.code))
+            assertTrue(stringsFor(lang).appName.isNotBlank())
+        }
+
+        // Starter (Lv.0) + Levels 1..10 exact ETB prices and 50-tap coin multipliers
+        val et = CountryRegistry.byIso("ET")
+        assertEquals(11, LevelCatalog.levels.size)
+
+        val expectedPricesEtb = listOf(
+            0.0,
+            1_000.0,
+            3_500.0,
+            7_000.0,
+            15_000.0,
+            25_000.0,
+            50_000.0,
+            75_000.0,
+            100_000.0,
+            150_000.0,
+            200_000.0,
+        )
+        val expectedCoinsPer50 = listOf(1, 2, 4, 6, 10, 15, 25, 35, 50, 70, 100)
+
+        for (lvl in 0..10) {
+            val spec = LevelCatalog.forLevel(lvl)
+            assertEquals(lvl, spec.level)
+            assertEquals(expectedPricesEtb[lvl], spec.priceLocal(et), 0.001)
+            assertEquals(expectedCoinsPer50[lvl], spec.coinsPer50Taps)
+            assertEquals("${expectedCoinsPer50[lvl]}x", spec.tapMultiplierLabel)
+        }
+    }
 }

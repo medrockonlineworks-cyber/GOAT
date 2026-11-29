@@ -89,7 +89,7 @@ fun AuthScreen(
     hasRegisteredAccount: Boolean,
     savedPhone: String,
     language: AppLanguage,
-    onToggleLanguage: () -> Unit,
+    onSelectLanguage: (AppLanguage) -> Unit,
     onRegister: (displayName: String, phone: String, password: String, onFinished: (String?) -> Unit) -> Unit,
     onLogin: (phone: String, password: String, onFinished: (String?) -> Unit) -> Unit,
     modifier: Modifier = Modifier,
@@ -221,7 +221,7 @@ fun AuthScreen(
             ) {
                 LanguageTogglePill(
                     currentLanguage = language,
-                    onToggle = onToggleLanguage,
+                    onSelectLanguage = onSelectLanguage,
                 )
             }
 

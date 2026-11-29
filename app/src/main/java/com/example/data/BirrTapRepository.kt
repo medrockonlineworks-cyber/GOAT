@@ -605,14 +605,24 @@ class BirrTapRepository(
         const val DAILY_WITHDRAWAL_LIMIT_USD: Double = 20_000.0 // 2,500,000 ETB daily cap (above 200,000 ETB / 1M tap minimum)
     }
 
-    suspend fun purchaseLevelWithCoins(targetLevel: Int): Result<WalletTransactionEntity> {
-        val saved = dao.purchaseLevelWithCoinsTransaction(
+    suspend fun purchaseLevelWithLocalCurrency(
+        targetLevel: Int,
+        country: SupportedCountry,
+    ): Result<WalletTransactionEntity> {
+        val spec = com.example.domain.LevelCatalog.forLevel(targetLevel)
+        val localPrice = spec.priceLocal(country)
+        val saved = dao.purchaseLevelWithLocalCurrencyTransaction(
             targetLevel = targetLevel,
+            country = country,
             referenceCode = buildReferenceCode("LV$targetLevel"),
             todayKey = currentDayKey(),
         )
         return if (saved != null) Result.success(saved)
-        else Result.failure(IllegalStateException("Insufficient GOAT Coins for level upgrade"))
+        else Result.failure(
+            IllegalStateException(
+                "Insufficient ${country.currencyCode} balance. Need ${country.formatAmount(localPrice)} in Wallet."
+            )
+        )
     }
 
     suspend fun claimTask(

@@ -26,7 +26,7 @@ object EnglishStrings : AppStrings {
     override val dailyGoalLabel = "Daily Goal"
     override val tapCoinContentDesc = "Tap golden GOAT coin to earn taps toward coins"
     override val conversionRateNote: (String) -> String = { rate -> "1 GOAT Coin = $rate" }
-    override val levelBadgeShort: (Int) -> String = { lv -> "Lv.$lv" }
+    override val levelBadgeShort: (Int) -> String = { lv -> if (lv == 0) "Starter" else "Lv.$lv" }
     override val countryRegionSection = "Country & Local Currency"
     override val countryAutoDetectedTag = "Auto-Detected"
     override val countrySelectedTag = "Selected"
@@ -197,13 +197,14 @@ object EnglishStrings : AppStrings {
     override val activeBadge = "Active"
     override val lockedBadge = "Locked"
     override val buyWithCoinsCta: (Int) -> String = { coins -> "Upgrade for $coins Coins" }
-    override val coinOnlyPlatformRule = "All GOAT platform upgrades are strictly paid in GOAT Coins."
+    override val buyLevelLocalCta: (String) -> String = { amount -> "Upgrade for $amount" }
+    override val coinOnlyPlatformRule = "Starter Level is free by default. Upgrade Levels 1–10 using your Local Currency wallet."
     override val levelTasksHeader = "Exclusive Level Tasks (Non-Tap)"
     override val startTaskCta = "Do Task"
     override val submitAnswerCta = "Verify & Claim"
     override val wrongAnswerRetry = "Not quite right — try another answer!"
     override val correctRewardToast: (Int) -> String = { coins -> "Task complete! +$coins GOAT Coins claimed!" }
-    override val needMoreCoinsHint: (String) -> String = { currency -> "Need Coins? Recharge $currency & exchange to Coins in Wallet." }
+    override val needMoreCoinsHint: (String) -> String = { currency -> "Need more cash to upgrade? Recharge $currency in Wallet." }
     override val leaderboardTitle = "Top Earners"
     override val filterAllTime = "All-Time"
     override val filterWeekly = "Weekly"
@@ -233,7 +234,7 @@ object EnglishStrings : AppStrings {
     override val ratesInfoSection = "GOAT Economy Rules"
     override val rateTapsPerCoin = "Base Rate: 50 Taps = 1 Coin (Scales with VIP Level)"
     override val rateCoinValue: (String) -> String = { rate -> "Your Currency Rate: 1 GOAT Coin = $rate" }
-    override val ratePlatformEconomy = "Platform Rule: Buy Levels with Coins • Exchange to your Country Currency to Recharge or Withdraw"
+    override val ratePlatformEconomy = "Starter Level is free (50 Taps = 1 Coin) • Upgrade Levels 1–10 with Local Currency up to 100x Tap Boost"
     override val offlineStorageNote = "Your GOAT Coins, currency wallet, VIP level, country settings, and receipts are stored locally on your device."
     override val switchLanguageDesc = "Toggle language between English and Amharic"
     override val notificationsSection = "Notifications & Reminders"

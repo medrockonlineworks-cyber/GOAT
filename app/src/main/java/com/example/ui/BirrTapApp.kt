@@ -153,7 +153,7 @@ fun BirrTapApp(
             hasRegisteredAccount = uiState.preferences.hasRegisteredAccount,
             savedPhone = uiState.preferences.registeredPhone,
             language = uiState.preferences.language,
-            onToggleLanguage = viewModel::toggleLanguage,
+            onSelectLanguage = viewModel::setLanguage,
             onRegister = viewModel::registerWithPhone,
             onLogin = viewModel::loginWithPhone,
             modifier = modifier,
@@ -397,7 +397,7 @@ private fun AuthenticatedBirrTapShell(
                     actions = {
                         LanguageTogglePill(
                             currentLanguage = uiState.preferences.language,
-                            onToggle = viewModel::toggleLanguage,
+                            onSelectLanguage = viewModel::setLanguage,
                             modifier = Modifier.padding(end = 4.dp),
                         )
                         if (!isSecondaryRoute && uiState.isAdmin) {
@@ -665,7 +665,7 @@ private fun BirrTapNavHost(
                 onClaimTask = { key, coins, isCheckIn, title ->
                     viewModel.claimTask(key, coins, isCheckIn, title)
                 },
-                onPurchaseLevel = viewModel::purchaseLevelWithCoins,
+                onPurchaseLevel = viewModel::purchaseLevelWithLocalCurrency,
                 onNavigateToWallet = { onNavigateToTab(BirrTapRoutes.WALLET) },
                 onDismissReceipt = viewModel::dismissTransactionReceipt,
             )

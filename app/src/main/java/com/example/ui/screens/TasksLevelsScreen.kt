@@ -139,7 +139,7 @@ fun TasksLevelsScreen(
                             )
                             Spacer(modifier = Modifier.width(4.dp))
                             Text(
-                                text = "${strings.levelBadgeShort(profile.currentLevel)} • ${currentLevelSpec.rewardMultiplier}x",
+                                text = "${strings.levelBadgeShort(profile.currentLevel)} • ${currentLevelSpec.tapMultiplierLabel}",
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.ExtraBold,
                                 color = MaterialTheme.colorScheme.onSurface,
@@ -669,10 +669,12 @@ private fun VipLevelCard(
     val strings = LocalStrings.current
     val extended = LocalBirrTapColors.current
     val language = uiState.preferences.language
+    val country = uiState.activeCountry
     val userLevel = uiState.profile.currentLevel
     val isUnlocked = userLevel >= levelSpec.level
     val isCurrent = userLevel == levelSpec.level
     val activeMultiplier = LevelCatalog.forLevel(userLevel).rewardMultiplier
+    val localPrice = levelSpec.priceLocal(country)
 
     Card(
         shape = RoundedCornerShape(22.dp),
@@ -703,14 +705,14 @@ private fun VipLevelCard(
                     Box(
                         contentAlignment = Alignment.Center,
                         modifier = Modifier
-                            .size(44.dp)
+                            .size(46.dp)
                             .clip(CircleShape)
                             .background(levelSpec.badgeColor.copy(alpha = 0.2f))
                             .border(1.5.dp, levelSpec.badgeColor, CircleShape),
                     ) {
                         Text(
-                            text = "L${levelSpec.level}",
-                            style = MaterialTheme.typography.titleSmall,
+                            text = if (levelSpec.level == 0) "1x" else levelSpec.tapMultiplierLabel,
+                            style = MaterialTheme.typography.labelLarge,
                             fontWeight = FontWeight.ExtraBold,
                             color = levelSpec.badgeColor,
                         )
@@ -758,8 +760,8 @@ private fun VipLevelCard(
                 }
             }
 
-            // Purchase button if locked (Strictly paid in GOAT Coins)
-            if (!isUnlocked) {
+            // Starter (level 0) is free by default; Levels 1..10 are purchased using Local Currency
+            if (!isUnlocked && levelSpec.level > 0) {
                 Button(
                     onClick = onBuyLevelWithCoins,
                     shape = RoundedCornerShape(14.dp),
@@ -770,16 +772,16 @@ private fun VipLevelCard(
                     modifier = Modifier
                         .fillMaxWidth()
                         .defaultMinSize(minHeight = 48.dp)
-                        .testTag("buy_level_${levelSpec.level}_coins"),
+                        .testTag("buy_level_${levelSpec.level}_local"),
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.MonetizationOn,
+                        imageVector = Icons.Rounded.AccountBalanceWallet,
                         contentDescription = null,
                         modifier = Modifier.size(18.dp),
                     )
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
-                        text = strings.buyWithCoinsCta(levelSpec.priceCoins),
+                        text = strings.buyLevelLocalCta(country.formatAmount(localPrice)),
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold,
                         maxLines = 1,
