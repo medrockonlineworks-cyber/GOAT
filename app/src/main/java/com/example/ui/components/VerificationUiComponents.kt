@@ -113,6 +113,7 @@ fun BankChannelDropdownSelector(
                         shortCode = selectedProvider.shortCode,
                         brandColor = selectedProvider.brandColor,
                         size = 38.dp,
+                        providerId = selectedProvider.id,
                     )
                     Spacer(modifier = Modifier.width(12.dp))
                     Column {
@@ -164,6 +165,8 @@ fun BankChannelDropdownSelector(
                                     shortCode = provider.shortCode,
                                     brandColor = if (enabled) provider.brandColor else provider.brandColor.copy(alpha = 0.45f),
                                     size = 32.dp,
+                                    providerId = provider.id,
+                                    dimmed = !enabled,
                                 )
                                 Spacer(modifier = Modifier.width(10.dp))
                                 Text(
@@ -235,6 +238,7 @@ fun CustomerServiceBankDetailsCard(
                     shortCode = provider.shortCode,
                     brandColor = provider.brandColor,
                     size = 44.dp,
+                    providerId = provider.id,
                 )
                 Spacer(modifier = Modifier.width(12.dp))
                 Column(modifier = Modifier.weight(1f)) {

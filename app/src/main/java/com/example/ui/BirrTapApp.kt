@@ -93,6 +93,7 @@ import com.example.ui.screens.AppUpdatePromptDialog
 import com.example.ui.screens.AuthScreen
 import com.example.ui.screens.GamesScreen
 import com.example.ui.screens.LeaderboardScreen
+import com.example.ui.screens.RunningGoatSplashScreen
 import com.example.ui.screens.SettingsScreen
 import com.example.ui.screens.TapArenaScreen
 import com.example.ui.screens.TasksLevelsScreen
@@ -100,6 +101,7 @@ import com.example.ui.screens.WalletScreen
 import com.example.ui.theme.LocalBirrTapColors
 import com.example.update.AppUpdateChecker
 import com.example.update.AppUpdateStatus
+import kotlinx.coroutines.delay
 
 object BirrTapRoutes {
     const val TAP = "tap_arena"
@@ -130,32 +132,18 @@ fun BirrTapApp(
     val strings = LocalStrings.current
     val extended = LocalBirrTapColors.current
 
-    // Gate access: wait for local storage to load, then require Register (new user) or Log In (returning user)
-    if (!uiState.isLoaded) {
-        Box(
-            modifier = modifier
-                .fillMaxSize()
-                .background(MaterialTheme.colorScheme.background),
-            contentAlignment = Alignment.Center,
-        ) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Image(
-                    painter = painterResource(id = R.drawable.img_goat_logo),
-                    contentDescription = strings.appName,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier
-                        .size(84.dp)
-                        .clip(CircleShape)
-                        .border(2.dp, extended.gold, CircleShape),
-                )
-                Spacer(modifier = Modifier.height(16.dp))
-                CircularProgressIndicator(
-                    color = extended.gold,
-                    strokeWidth = 3.dp,
-                    modifier = Modifier.size(30.dp),
-                )
-            }
-        }
+    var minSplashElapsed by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        delay(1_900L)
+        minSplashElapsed = true
+    }
+
+    // Animated running-goat loading screen while local storage initializes (and for one full left-to-right sprint)
+    if (!uiState.isLoaded || !minSplashElapsed) {
+        RunningGoatSplashScreen(
+            language = uiState.preferences.language,
+            modifier = modifier,
+        )
         return
     }
 

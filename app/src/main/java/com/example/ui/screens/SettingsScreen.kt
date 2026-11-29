@@ -694,6 +694,7 @@ fun SettingsScreen(
                                         shortCode = provider?.shortCode ?: "PAY",
                                         brandColor = provider?.brandColor ?: extended.gold,
                                         size = 38.dp,
+                                        providerId = provider?.id ?: saved.providerId,
                                     )
                                     Spacer(modifier = Modifier.width(12.dp))
                                     Column(modifier = Modifier.weight(1f)) {

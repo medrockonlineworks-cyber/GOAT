@@ -1330,6 +1330,7 @@ private fun SavedAccountsCarousel(
                                 shortCode = provider.shortCode,
                                 brandColor = provider.brandColor,
                                 size = 36.dp,
+                                providerId = provider.id,
                             )
                             Spacer(modifier = Modifier.width(10.dp))
                             Column {
@@ -1575,6 +1576,7 @@ private fun PendingRechargesReviewSection(
                                     shortCode = provider?.shortCode ?: "RCH",
                                     brandColor = provider?.brandColor ?: extended.gold,
                                     size = 38.dp,
+                                    providerId = provider?.id ?: tx.providerId,
                                 )
                                 Spacer(modifier = Modifier.width(10.dp))
                                 Column {
@@ -1909,6 +1911,8 @@ private fun WalletProviderCard(
                 shortCode = provider.shortCode,
                 brandColor = if (isAvailable) provider.brandColor else provider.brandColor.copy(alpha = 0.42f),
                 size = 46.dp,
+                providerId = provider.id,
+                dimmed = !isAvailable,
             )
             Spacer(modifier = Modifier.width(14.dp))
             Column(modifier = Modifier.weight(1f)) {
@@ -2098,6 +2102,7 @@ private fun WalletTransactionRowCard(
                     shortCode = shortCode,
                     brandColor = badgeColor,
                     size = 42.dp,
+                    providerId = provider?.id,
                 )
                 Spacer(modifier = Modifier.width(12.dp))
                 Column(modifier = Modifier.weight(1f)) {

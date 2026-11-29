@@ -94,6 +94,13 @@ jobs:
           echo "name=$VERSION_NAME" >> "$GITHUB_OUTPUT"
           echo "tag=$RAW_TAG" >> "$GITHUB_OUTPUT"
 
+      - name: Bundle bank logos from bank-logos folder
+        run: |
+          mkdir -p app/src/main/assets/bank-logos
+          if [ -d bank-logos ]; then
+            find bank-logos -maxdepth 2 -type f \( -iname "*.png" -o -iname "*.jpg" -o -iname "*.jpeg" -o -iname "*.webp" \) -exec cp -f {} app/src/main/assets/bank-logos/ \;
+          fi
+
       - name: Build Debug APK
         run: >
           gradle :app:assembleDebug --no-daemon --stacktrace

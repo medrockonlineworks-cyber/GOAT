@@ -1,13 +1,16 @@
 package com.example.ui.components
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -20,11 +23,19 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -83,29 +94,76 @@ fun ProviderMonogramBadge(
     shortCode: String,
     brandColor: Color,
     size: Dp = 44.dp,
+    providerId: String? = null,
+    dimmed: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
-    Box(
-        contentAlignment = Alignment.Center,
-        modifier = modifier
-            .size(size)
-            .clip(RoundedCornerShape(14.dp))
-            .background(
-                Brush.linearGradient(
-                    colors = listOf(
-                        brandColor,
-                        brandColor.copy(alpha = 0.72f),
-                    )
+    val context = LocalContext.current
+    val validId = providerId?.takeIf { BankLogoLoader.isValidProviderId(it) }
+    var logoBitmap by remember(validId) {
+        mutableStateOf(BankLogoLoader.getCached(validId))
+    }
+
+    LaunchedEffect(validId) {
+        if (validId == null) return@LaunchedEffect
+        val local = BankLogoLoader.loadLocalOrCached(context, validId)
+        if (local != null) {
+            logoBitmap = local
+        }
+        val remote = BankLogoLoader.syncFromRemoteIfNeeded(context, validId)
+        if (remote != null) {
+            logoBitmap = remote
+        }
+    }
+
+    val shape = RoundedCornerShape(14.dp)
+    val loaded = logoBitmap
+    if (loaded != null) {
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = modifier
+                .size(size)
+                .clip(shape)
+                .background(if (dimmed) Color(0xFFF1F1F1) else Color.White)
+                .border(
+                    width = 1.dp,
+                    color = brandColor.copy(alpha = if (dimmed) 0.22f else 0.45f),
+                    shape = shape,
                 )
-            ),
-    ) {
-        Text(
-            text = shortCode.take(4),
-            style = MaterialTheme.typography.labelMedium,
-            fontWeight = FontWeight.ExtraBold,
-            color = Color.White,
-            maxLines = 1,
-        )
+                .padding(3.dp),
+        ) {
+            Image(
+                bitmap = loaded,
+                contentDescription = shortCode,
+                contentScale = ContentScale.Fit,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .alpha(if (dimmed) 0.45f else 1f),
+            )
+        }
+    } else {
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = modifier
+                .size(size)
+                .clip(shape)
+                .background(
+                    Brush.linearGradient(
+                        colors = listOf(
+                            brandColor,
+                            brandColor.copy(alpha = 0.72f),
+                        )
+                    )
+                ),
+        ) {
+            Text(
+                text = shortCode.take(4),
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.ExtraBold,
+                color = Color.White,
+                maxLines = 1,
+            )
+        }
     }
 }
 

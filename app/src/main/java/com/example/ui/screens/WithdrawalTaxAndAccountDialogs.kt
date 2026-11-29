@@ -142,6 +142,7 @@ fun RegisteredWithdrawalAccountCard(
                         shortCode = provider.shortCode,
                         brandColor = provider.brandColor,
                         size = 44.dp,
+                        providerId = provider.id,
                     )
                     Spacer(modifier = Modifier.width(12.dp))
                     Column(modifier = Modifier.weight(1f)) {

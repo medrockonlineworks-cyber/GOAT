@@ -9,6 +9,7 @@ import com.example.domain.LevelCatalog
 import com.example.domain.PaymentCatalog
 import com.example.localization.AppLanguage
 import com.example.localization.stringsFor
+import com.example.ui.components.BankLogoLoader
 import com.example.update.AppUpdateChecker
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -126,5 +127,29 @@ class ExampleUnitTest {
         assertTrue(am.comingSoonBadge.isNotBlank())
         assertTrue(AppUpdateChecker.compareVersions("1.0.5", "1.0") > 0)
         assertEquals(0, AppUpdateChecker.compareVersions("v1.0", "1.0.0"))
+    }
+
+    @Test
+    fun bankLogoLoader_validatesIdsAndBuildsGithubRawUrls() {
+        assertTrue(BankLogoLoader.isValidProviderId("cbe"))
+        assertTrue(BankLogoLoader.isValidProviderId("telebirr"))
+        assertTrue(BankLogoLoader.isValidProviderId("dashen"))
+        assertTrue(BankLogoLoader.isValidProviderId("coop"))
+        assertTrue(BankLogoLoader.isValidProviderId("mpesa_et"))
+
+        assertFalse(BankLogoLoader.isValidProviderId(null))
+        assertFalse(BankLogoLoader.isValidProviderId(""))
+        assertFalse(BankLogoLoader.isValidProviderId("../secret"))
+        assertFalse(BankLogoLoader.isValidProviderId("cbe.png"))
+        assertFalse(BankLogoLoader.isValidProviderId("CBE"))
+
+        assertEquals(
+            "https://raw.githubusercontent.com/medrockonlineworks-cyber/GOAT/main/bank-logos/cbe.png",
+            BankLogoLoader.buildRemoteLogoUrl("cbe"),
+        )
+        assertEquals(
+            "https://raw.githubusercontent.com/medrockonlineworks-cyber/GOAT/main/bank-logos/telebirr.webp",
+            BankLogoLoader.buildRemoteLogoUrl("telebirr", branch = "main", extension = "webp"),
+        )
     }
 }

@@ -774,6 +774,7 @@ private fun AdminPendingTxCard(
                     shortCode = provider?.shortCode ?: if (isRecharge) "RCH" else "WD",
                     brandColor = provider?.brandColor ?: extended.gold,
                     size = 42.dp,
+                    providerId = provider?.id ?: tx.providerId,
                 )
                 Spacer(modifier = Modifier.width(10.dp))
                 Column(modifier = Modifier.weight(1f)) {
