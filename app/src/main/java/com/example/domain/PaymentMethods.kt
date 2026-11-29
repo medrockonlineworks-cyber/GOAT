@@ -7,7 +7,13 @@ import com.example.localization.AppStrings
 object BirrTapConfig {
     const val TAPS_PER_COIN: Int = 50
     const val USD_PER_COIN: Double = 0.08 // Canonical anchor: 1 GOAT Coin = $0.08 USD (= 10 ETB in Ethiopia)
-    const val DEFAULT_MIN_WITHDRAWAL_COINS: Int = 5
+    const val MIN_RECHARGE_COINS_EQUIV: Int = 5 // 50 ETB minimum recharge
+    const val MIN_WITHDRAWAL_TAPS: Long = 250_000L // 5,000 coins * 50 taps per coin (= 50,000 ETB)
+    const val MIN_WITHDRAWAL_COINS: Int = 5_000 // 5,000 coins * 10 ETB = 50,000 ETB minimum withdrawal
+    const val DEFAULT_MIN_WITHDRAWAL_COINS: Int = MIN_WITHDRAWAL_COINS
+    const val TAP_PURCHASE_TAPS_PER_COIN_VALUE: Long = 100L // 10 ETB (1 coin unit) -> 100 taps; 500 ETB -> 5,000 taps
+    const val MIN_TAP_PURCHASE_COIN_UNITS: Int = 50 // 500 ETB minimum Tap-Tap purchase
+    const val MAX_TAP_PURCHASE_COIN_UNITS: Int = 5_000 // 50,000 ETB maximum Tap-Tap purchase
     const val DAILY_TAP_GOAL: Int = 250
 }
 
@@ -271,6 +277,34 @@ object PaymentCatalog {
         localProvidersByCountry.values.flatten() + universalProviders
 
     fun findById(id: String): PaymentProvider? = allProviders.firstOrNull { it.id == id }
+
+    // Recharge is exclusively available via Commercial Bank of Ethiopia (CBE); all others show "Coming Soon".
+    const val ACTIVE_RECHARGE_PROVIDER_ID: String = "cbe"
+
+    fun isRechargeProviderAvailable(providerId: String): Boolean =
+        providerId == ACTIVE_RECHARGE_PROVIDER_ID
+
+    fun defaultRechargeProvider(): PaymentProvider =
+        findById(ACTIVE_RECHARGE_PROVIDER_ID) ?: localProvidersForCountry("ET").first()
+
+    /**
+     * Returns local recharge banks with CBE pinned first as the active deposit channel,
+     * followed by the remaining local banks marked as Coming Soon.
+     */
+    fun rechargeLocalProvidersForCountry(isoCode: String): List<PaymentProvider> {
+        val cbe = defaultRechargeProvider()
+        val countryLocal = localProvidersForCountry(isoCode).filterNot { it.id == ACTIVE_RECHARGE_PROVIDER_ID }
+        return listOf(cbe) + countryLocal
+    }
+
+    // Withdrawal payout channels are strictly Telebirr, CBE, Dashen Bank, and Cooperative Bank of Oromia (Coop).
+    val withdrawalProviderIds: List<String> = listOf("telebirr", "cbe", "dashen", "coop")
+
+    val withdrawalProviders: List<PaymentProvider> =
+        withdrawalProviderIds.mapNotNull { id -> findById(id) }
+
+    fun isWithdrawalProviderAllowed(providerId: String): Boolean =
+        providerId in withdrawalProviderIds
 
     fun validateIdentifier(provider: PaymentProvider, rawInput: String): Boolean {
         val cleaned = rawInput.trim().replace(" ", "").replace("-", "")

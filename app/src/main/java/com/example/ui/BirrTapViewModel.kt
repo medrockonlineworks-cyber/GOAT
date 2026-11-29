@@ -539,6 +539,24 @@ class BirrTapViewModel(
         }
     }
 
+    fun purchaseTaps(
+        localAmount: Double,
+        onSuccess: () -> Unit = {},
+        onError: (String) -> Unit,
+    ) {
+        val country = uiState.value.activeCountry
+        viewModelScope.launch {
+            repository.purchaseTaps(localAmount, country)
+                .onSuccess { receipt ->
+                    latestReceiptFlow.value = receipt
+                    onSuccess()
+                }
+                .onFailure { err ->
+                    onError(err.message ?: "Tap purchase failed")
+                }
+        }
+    }
+
     fun submitCurrencyWithdrawal(
         provider: PaymentProvider,
         accountHolderName: String,

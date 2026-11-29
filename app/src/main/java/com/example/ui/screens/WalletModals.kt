@@ -132,10 +132,13 @@ fun RechargeModalSheet(
     val allOptions = remember(availableProviders, provider) {
         if (availableProviders.any { it.id == provider.id }) availableProviders else listOf(provider) + availableProviders
     }
-    var selectedProvider by remember(provider.id) { mutableStateOf(provider) }
+    val initialValidProvider = remember(provider.id) {
+        if (PaymentCatalog.isRechargeProviderAvailable(provider.id)) provider else PaymentCatalog.defaultRechargeProvider()
+    }
+    var selectedProvider by remember(initialValidProvider.id) { mutableStateOf(initialValidProvider) }
 
-    val defaultPreset = country.rechargePresetsLocal.getOrElse(1) { country.minCashTransactionLocal }
-    val minLocal = country.minCashTransactionLocal
+    val defaultPreset = country.rechargePresetsLocal.getOrElse(0) { country.minRechargeLocal }
+    val minLocal = country.minRechargeLocal
 
     var amountInput by remember(country.isoCode) {
         mutableStateOf(formatNumericInput(defaultPreset, country.decimalPlaces))
@@ -168,17 +171,23 @@ fun RechargeModalSheet(
                 color = MaterialTheme.colorScheme.onSurface,
             )
 
-            // Deposit Channel Dropdown Selector with Bank Logos
+            // Deposit Channel Dropdown Selector: CBE active, all other banks marked "Coming Soon"
             BankChannelDropdownSelector(
                 label = "Deposit Channel / Bank",
                 selectedProvider = selectedProvider,
                 providers = allOptions,
                 language = language,
                 onSelect = {
-                    selectedProvider = it
-                    errorMsg = null
+                    if (PaymentCatalog.isRechargeProviderAvailable(it.id)) {
+                        selectedProvider = it
+                        errorMsg = null
+                    } else {
+                        errorMsg = strings.rechargeOnlyCbeNotice
+                    }
                 },
                 testTagName = "recharge_bank_dropdown",
+                isProviderEnabled = { PaymentCatalog.isRechargeProviderAvailable(it.id) },
+                disabledBadgeText = strings.comingSoonBadge,
             )
 
             // Bank Details Card: hides raw account number, provides Customer Service Telegram button
@@ -341,6 +350,9 @@ fun RechargeModalSheet(
                 Button(
                     onClick = {
                         when {
+                            !PaymentCatalog.isRechargeProviderAvailable(selectedProvider.id) -> {
+                                errorMsg = strings.rechargeOnlyCbeNotice
+                            }
                             parsedAmount < minLocal - 0.001 -> {
                                 errorMsg = strings.invalidRechargeAmountError(country.formatAmount(minLocal))
                             }
@@ -356,6 +368,7 @@ fun RechargeModalSheet(
                                     screenshotBase64,
                                 ) { errCode ->
                                     errorMsg = when (errCode) {
+                                        "COMING_SOON" -> strings.rechargeOnlyCbeNotice
                                         "INVALID_TX_REF" -> strings.invalidTransactionRefError
                                         "DUPLICATE_TX_REF" -> strings.duplicateTransactionRefError
                                         else -> errCode
@@ -412,12 +425,16 @@ fun WithdrawModalSheet(
     val extended = LocalBirrTapColors.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
-    val allOptions = remember(availableProviders, provider) {
-        if (availableProviders.any { it.id == provider.id }) availableProviders else listOf(provider) + availableProviders
+    val allowedOptions = remember(availableProviders) {
+        val filtered = availableProviders.filter { PaymentCatalog.isWithdrawalProviderAllowed(it.id) }
+        if (filtered.isNotEmpty()) filtered else PaymentCatalog.withdrawalProviders
     }
-    var selectedProvider by remember(provider.id) { mutableStateOf(provider) }
+    val initialValidWithdrawProvider = remember(provider.id, allowedOptions) {
+        allowedOptions.firstOrNull { it.id == provider.id } ?: allowedOptions.first()
+    }
+    var selectedProvider by remember(initialValidWithdrawProvider.id) { mutableStateOf(initialValidWithdrawProvider) }
 
-    val minLocal = selectedProvider.minCoinsEquivalent * country.currencyPerCoin
+    val minLocal = country.minWithdrawalLocal
     val dailyLimitLocal = country.usdToLocal(BirrTapRepository.DAILY_WITHDRAWAL_LIMIT_USD)
     val allowDecimals = country.decimalPlaces > 0
 
@@ -473,11 +490,11 @@ fun WithdrawModalSheet(
                 fontWeight = FontWeight.ExtraBold,
             )
 
-            // Custom Bank Dropdown with Bank Logos
+            // Custom Bank Dropdown with Bank Logos (Strictly Telebirr, CBE, Dashen Bank, Coop)
             BankChannelDropdownSelector(
                 label = "Payout Bank / Channel",
                 selectedProvider = selectedProvider,
-                providers = allOptions,
+                providers = allowedOptions,
                 language = language,
                 onSelect = {
                     selectedProvider = it
@@ -487,7 +504,7 @@ fun WithdrawModalSheet(
             )
 
             Text(
-                text = "Min: ${country.formatAmount(minLocal)}  •  Daily Limit: ${country.formatAmount(dailyLimitLocal)}  •  Payout: 0–72 hrs",
+                text = "Min: ${country.formatAmount(minLocal)} (5,000 Coins / 250,000 Taps)  •  Daily Limit: ${country.formatAmount(dailyLimitLocal)}  •  Payout: 0–72 hrs",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -720,6 +737,8 @@ fun WithdrawModalSheet(
                                 ) { err ->
                                     errorMessage = when {
                                         err == "TASK_PREREQ_REQUIRED" -> "Complete at least 1 daily task today before withdrawing."
+                                        err == "WITHDRAWAL_CHANNEL_UNSUPPORTED" -> strings.withdrawSupportedBanksNote
+                                        err.startsWith("MIN_WITHDRAWAL:") -> strings.withdrawMinRequirementBody(err.removePrefix("MIN_WITHDRAWAL:"))
                                         err.startsWith("DAILY_LIMIT:") -> "Daily withdrawal limit exceeded. Remaining today: ${err.removePrefix("DAILY_LIMIT:")}"
                                         else -> err
                                     }
@@ -960,6 +979,7 @@ fun WalletReceiptDialog(
             else -> strings.withdrawalSubmittedSub
         }
         "EXCHANGE_SELL", "EXCHANGE_BUY" -> strings.exchangeSuccessSub
+        "PURCHASE_TAPS" -> strings.tapPurchaseSuccessSub
         "LEVEL_PURCHASE" -> strings.levelPurchasedSub
         else -> strings.withdrawalSubmittedSub
     }

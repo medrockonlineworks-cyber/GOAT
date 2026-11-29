@@ -81,6 +81,8 @@ fun BankChannelDropdownSelector(
     onSelect: (PaymentProvider) -> Unit,
     modifier: Modifier = Modifier,
     testTagName: String = "bank_channel_dropdown",
+    isProviderEnabled: (PaymentProvider) -> Boolean = { true },
+    disabledBadgeText: String = "Coming Soon",
 ) {
     var expanded by remember { mutableStateOf(false) }
 
@@ -145,27 +147,57 @@ fun BankChannelDropdownSelector(
                 .heightIn(max = 320.dp),
         ) {
             providers.forEach { provider ->
+                val enabled = isProviderEnabled(provider)
                 DropdownMenuItem(
+                    enabled = enabled,
                     text = {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            ProviderMonogramBadge(
-                                shortCode = provider.shortCode,
-                                brandColor = provider.brandColor,
-                                size = 32.dp,
-                            )
-                            Spacer(modifier = Modifier.width(10.dp))
-                            Text(
-                                text = provider.localizedName(language),
-                                style = MaterialTheme.typography.bodyMedium,
-                                fontWeight = if (provider.id == selectedProvider.id) FontWeight.Bold else FontWeight.Medium,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.weight(1f),
+                            ) {
+                                ProviderMonogramBadge(
+                                    shortCode = provider.shortCode,
+                                    brandColor = if (enabled) provider.brandColor else provider.brandColor.copy(alpha = 0.45f),
+                                    size = 32.dp,
+                                )
+                                Spacer(modifier = Modifier.width(10.dp))
+                                Text(
+                                    text = provider.localizedName(language),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = if (provider.id == selectedProvider.id) FontWeight.Bold else FontWeight.Medium,
+                                    color = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                            if (!enabled) {
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Surface(
+                                    shape = RoundedCornerShape(50),
+                                    color = MaterialTheme.colorScheme.surfaceContainerHighest,
+                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                                ) {
+                                    Text(
+                                        text = disabledBadgeText,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                                    )
+                                }
+                            }
                         }
                     },
                     onClick = {
-                        onSelect(provider)
-                        expanded = false
+                        if (enabled) {
+                            onSelect(provider)
+                            expanded = false
+                        }
                     },
                 )
             }

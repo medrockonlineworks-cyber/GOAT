@@ -111,6 +111,12 @@ private data class FloatingTapParticle(
 fun TapArenaScreen(
     uiState: BirrTapUiState,
     onTapCoin: () -> Unit,
+    onPurchaseTaps: (
+        localAmount: Double,
+        onSuccess: () -> Unit,
+        onError: (String) -> Unit,
+    ) -> Unit,
+    onDismissReceipt: () -> Unit,
     onNavigateToWallet: () -> Unit,
     onNavigateToTasksLevels: () -> Unit,
     onNavigateToLeaderboard: () -> Unit,
@@ -118,6 +124,7 @@ fun TapArenaScreen(
 ) {
     val strings = LocalStrings.current
     val extended = LocalBirrTapColors.current
+    var showTapPurchaseModal by remember { mutableStateOf(false) }
     val haptic = LocalHapticFeedback.current
     val density = LocalDensity.current
 
@@ -565,6 +572,78 @@ fun TapArenaScreen(
 
             Spacer(modifier = Modifier.height(12.dp))
 
+            // Buy Tap-Tap Speed Booster Card (Local Currency Only: 500 Birr = 5,000 Tap-Taps)
+            Card(
+                shape = RoundedCornerShape(18.dp),
+                colors = CardDefaults.cardColors(
+                    containerColor = extended.gold.copy(alpha = 0.14f),
+                ),
+                border = BorderStroke(1.25.dp, extended.gold.copy(alpha = 0.55f)),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("arena_buy_taptap_card"),
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = extended.gold.copy(alpha = 0.24f),
+                            modifier = Modifier.size(40.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Bolt,
+                                contentDescription = null,
+                                tint = extended.goldText,
+                                modifier = Modifier.padding(8.dp),
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(10.dp))
+                        Column {
+                            Text(
+                                text = strings.buyTapTapTitle,
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                            Text(
+                                text = strings.buyTapTapSubtitle(country.formatAmount(country.minTapPurchaseLocal)),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                    Spacer(modifier = Modifier.width(10.dp))
+                    Button(
+                        onClick = { showTapPurchaseModal = true },
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = extended.gold,
+                            contentColor = Color(0xFF1A1200),
+                        ),
+                        modifier = Modifier
+                            .defaultMinSize(minHeight = 48.dp)
+                            .testTag("arena_buy_taptap_button"),
+                    ) {
+                        Text(
+                            text = strings.buyTapTapCta,
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.ExtraBold,
+                        )
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+
             // Metrics Grid Row: Today's Taps, Lifetime Coins, Live Rank
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -643,6 +722,27 @@ fun TapArenaScreen(
 
             Spacer(modifier = Modifier.height(16.dp))
         }
+    }
+
+    if (showTapPurchaseModal) {
+        TapPurchaseModalSheet(
+            country = country,
+            walletLocalBalance = uiState.walletLocalBalance,
+            currentLevel = profile.currentLevel,
+            currentTapProgress = currentProgress,
+            onDismiss = { showTapPurchaseModal = false },
+            onNavigateToRecharge = onNavigateToWallet,
+            onConfirmPurchase = onPurchaseTaps,
+        )
+    }
+
+    val tapReceipt = uiState.latestTransactionReceipt
+    if (tapReceipt != null && tapReceipt.type == "PURCHASE_TAPS") {
+        WalletReceiptDialog(
+            receipt = tapReceipt,
+            language = uiState.preferences.language,
+            onDismiss = onDismissReceipt,
+        )
     }
 }
 

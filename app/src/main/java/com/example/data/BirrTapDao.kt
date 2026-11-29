@@ -164,6 +164,61 @@ interface BirrTapDao {
     }
 
     /**
+     * Atomically purchases Tap-Taps using strictly the user's Local Currency Cash Wallet (walletFiatUsd).
+     * Adds purchasedTaps to totalTaps & dailyTaps and mints GOAT Coins at 50 taps = 1 coin (scaled by VIP level).
+     */
+    @Transaction
+    suspend fun purchaseTapsTransaction(
+        localAmountToSpend: Double,
+        purchasedTaps: Long,
+        country: SupportedCountry,
+        referenceCode: String,
+        todayKey: String,
+    ): WalletTransactionEntity? {
+        if (localAmountToSpend <= 0.0 || purchasedTaps <= 0L) return null
+        val base = resetDailyIfNeeded(getProfileOnce() ?: UserProfileEntity(lastTapDayKey = todayKey), todayKey)
+        val usdCost = country.localToUsd(localAmountToSpend)
+        if (base.walletFiatUsd + 0.0005 < usdCost) return null
+
+        val levelSpec = LevelCatalog.forLevel(base.currentLevel)
+        val totalProgress = base.currentTapProgress.toLong() + purchasedTaps
+        val batchesCompleted = (totalProgress / BirrTapConfig.TAPS_PER_COIN).toInt()
+        val remainderProgress = (totalProgress % BirrTapConfig.TAPS_PER_COIN).toInt()
+        val coinsEarned = batchesCompleted * levelSpec.coinsPer50Taps
+
+        upsertProfile(
+            base.copy(
+                totalTaps = base.totalTaps + purchasedTaps,
+                currentTapProgress = remainderProgress,
+                coinBalance = base.coinBalance + coinsEarned,
+                lifetimeCoinsEarned = base.lifetimeCoinsEarned + coinsEarned,
+                dailyTaps = (base.dailyTaps.toLong() + purchasedTaps).coerceAtMost(Int.MAX_VALUE.toLong()).toInt(),
+                dailyCoinsEarned = base.dailyCoinsEarned + coinsEarned,
+                walletFiatUsd = (base.walletFiatUsd - usdCost).coerceAtLeast(0.0),
+                lastTapDayKey = todayKey,
+            )
+        )
+
+        val formattedTaps = java.lang.String.format(java.util.Locale.US, "%,d", purchasedTaps)
+        val tx = WalletTransactionEntity(
+            referenceCode = referenceCode,
+            type = "PURCHASE_TAPS",
+            providerId = "tap_boost",
+            title = "Buy Tap-Tap",
+            accountHolderName = base.displayName,
+            accountIdentifier = "+$formattedTaps Taps (+$coinsEarned Coins)",
+            coinsDelta = coinsEarned,
+            localAmountDelta = -localAmountToSpend,
+            currencyCode = country.currencyCode,
+            usdEquivalent = usdCost,
+            status = "COMPLETED",
+            description = "Purchased $formattedTaps Tap-Taps using ${country.formatAmount(localAmountToSpend)}",
+        )
+        val insertedId = insertWalletTransaction(tx)
+        return tx.copy(id = insertedId.toInt())
+    }
+
+    /**
      * Submits a recharge deposit proof with status = PENDING_APPROVAL.
      * Does NOT credit walletFiatUsd until an operator/system approves the transaction.
      * Returns null if the same bank transaction/reference ID is already pending or approved.

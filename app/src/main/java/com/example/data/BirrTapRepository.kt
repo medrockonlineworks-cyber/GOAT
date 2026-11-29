@@ -170,9 +170,12 @@ class BirrTapRepository(
         senderName: String,
         screenshotBase64: String = "",
     ): Result<WalletTransactionEntity> {
-        if (localAmount + 0.001 < country.minCashTransactionLocal) {
+        if (!PaymentCatalog.isRechargeProviderAvailable(provider.id)) {
+            return Result.failure(IllegalArgumentException("COMING_SOON"))
+        }
+        if (localAmount + 0.001 < country.minRechargeLocal) {
             return Result.failure(
-                IllegalArgumentException("Minimum recharge is ${country.formatAmount(country.minCashTransactionLocal)}")
+                IllegalArgumentException("Minimum recharge is ${country.formatAmount(country.minRechargeLocal)}")
             )
         }
         val cleanTxRef = transactionReference.trim().uppercase(Locale.US)
@@ -297,6 +300,46 @@ class BirrTapRepository(
         }
     }
 
+    suspend fun purchaseTaps(
+        localAmount: Double,
+        country: SupportedCountry,
+    ): Result<WalletTransactionEntity> {
+        val minLocal = country.minTapPurchaseLocal
+        val maxLocal = country.maxTapPurchaseLocal
+        if (localAmount + 0.001 < minLocal) {
+            return Result.failure(IllegalArgumentException("MIN_TAP_PURCHASE:${country.formatAmount(minLocal)}"))
+        }
+        if (localAmount - 0.001 > maxLocal) {
+            return Result.failure(IllegalArgumentException("MAX_TAP_PURCHASE:${country.formatAmount(maxLocal)}"))
+        }
+        val purchasedTaps = country.calculatePurchasedTaps(localAmount)
+        if (purchasedTaps <= 0L) {
+            return Result.failure(IllegalArgumentException("MIN_TAP_PURCHASE:${country.formatAmount(minLocal)}"))
+        }
+        val saved = dao.purchaseTapsTransaction(
+            localAmountToSpend = localAmount,
+            purchasedTaps = purchasedTaps,
+            country = country,
+            referenceCode = buildReferenceCode("TAP"),
+            todayKey = currentDayKey(),
+        )
+        return if (saved != null) {
+            GoatWorkScheduler.enqueueTransactionNotification(
+                context = appContext,
+                txId = saved.id,
+                txType = saved.type,
+                referenceCode = saved.referenceCode,
+                methodLabel = "Buy Tap-Tap",
+                amountSummary = saved.accountIdentifier,
+                delaySeconds = 1L,
+                markCompleted = false,
+            )
+            Result.success(saved)
+        } else {
+            Result.failure(IllegalStateException("INSUFFICIENT_LOCAL_BALANCE:${country.currencyCode}"))
+        }
+    }
+
     suspend fun requestCurrencyWithdrawal(
         provider: PaymentProvider,
         country: SupportedCountry,
@@ -305,6 +348,15 @@ class BirrTapRepository(
         localAmount: Double,
         saveAccount: Boolean,
     ): Result<WalletTransactionEntity> {
+        if (!PaymentCatalog.isWithdrawalProviderAllowed(provider.id)) {
+            return Result.failure(IllegalArgumentException("WITHDRAWAL_CHANNEL_UNSUPPORTED"))
+        }
+        val minWithdrawLocal = country.minWithdrawalLocal
+        if (localAmount + 0.001 < minWithdrawLocal) {
+            return Result.failure(
+                IllegalArgumentException("MIN_WITHDRAWAL:${country.formatAmount(minWithdrawLocal)}")
+            )
+        }
         val prefs = preferencesRepository.preferencesFlow.first()
         if (prefs.requireTaskForWithdraw) {
             val claimedToday = dao.getClaimedTaskKeysForDayOnce(currentDayKey())
@@ -547,7 +599,7 @@ class BirrTapRepository(
     }
 
     companion object {
-        const val DAILY_WITHDRAWAL_LIMIT_USD: Double = 250.0
+        const val DAILY_WITHDRAWAL_LIMIT_USD: Double = 20_000.0 // 2,500,000 ETB daily cap (above 200,000 ETB / 1M tap minimum)
     }
 
     suspend fun purchaseLevelWithCoins(targetLevel: Int): Result<WalletTransactionEntity> {

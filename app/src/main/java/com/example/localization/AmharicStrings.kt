@@ -290,4 +290,27 @@ object AmharicStrings : AppStrings {
     override val authLocalSecurityNote = "የይለፍ ቃልዎ በስልክዎ ላይ በተመሰጠረ (salted hash) ደህንነት የተጠበቀ ነው።"
     override val logoutCta = "ውጣ (Log Out)"
     override val registeredPhoneBadge: (String) -> String = { phone -> "ስልክ፡ $phone" }
+
+    override val buyTapTapTitle = "ታፕ-ታፕ ይግዙ"
+    override val buyTapTapSubtitle: (String) -> String = { minAmt -> "ጊዜዎን ይቆጥቡ! በሀገር ውስጥ ገንዘብ በ$minAmt 5,000 ታፕ-ታፕ ይግዙ።" }
+    override val buyTapTapCta = "ታፕ-ታፕ ግዛ"
+    override val buyTapTapModalTitle = "ታፕ-ታፕ መጨመሪያ ግዛ"
+    override val buyTapTapLocalOnlyBadge: (String) -> String = { curr -> "ክፍያው በ$curr (የሀገር ውስጥ ገንዘብ) ብቻ ነው" }
+    override val buyTapTapRateSummary: (String, String, String) -> String = { minAmt, maxAmt, sample -> "መደበኛ፡ 50 ታፕ = 1 ሳንቲም  •  ግዢ፡ $sample = 5,000 ታፕ  •  ገደብ፡ $minAmt – $maxAmt" }
+    override val buyTapTapAmountLabel: (String) -> String = { curr -> "የሚከፈል መጠን ($curr)" }
+    override val buyTapTapPreviewTapsLabel = "የሚጨመሩ ታፕ-ታፖች"
+    override val buyTapTapPreviewCoinsLabel = "የሚገኙ GOAT ሳንቲሞች"
+    override val buyTapTapConfirmCta = "የታፕ-ታፕ ግዢን አረጋግጥ"
+    override val buyTapTapMinError: (String) -> String = { minAmt -> "ዝቅተኛው የታፕ-ታፕ ግዢ $minAmt ነው።" }
+    override val buyTapTapMaxError: (String) -> String = { maxAmt -> "ከፍተኛው የታፕ-ታፕ ግዢ $maxAmt ነው።" }
+    override val buyTapTapInsufficientCashError: (String) -> String = { avail -> "በቂ የሀገር ውስጥ ገንዘብ የለዎትም (ያለዎት፡ $avail)። መጀመሪያ በCBE ይጨምሩ።" }
+    override val buyTapTapRechargeNowCta = "በCBE ገንዘብ ጨምር"
+    override val txTypePurchaseTaps = "የታፕ-ታፕ ግዢ"
+    override val tapPurchaseSuccessSub = "ታፕ-ታፖቹ ተጨምረዋል እንዲሁም የGOAT ሳንቲሞችዎ ወዲያውኑ ወደ ሂሳብዎ ገብተዋል!"
+    override val comingSoonBadge = "በቅርቡ ይመጣል"
+    override val availableNowBadge = "ዝግጁ"
+    override val rechargeOnlyCbeNotice = "በቅርቡ ይመጣል — ለአሁን ገንዘብ መጨመር የሚቻለው በኢትዮጵያ ንግድ ባንክ (CBE) ብቻ ነው።"
+    override val withdrawMinRequirementTitle = "ዝቅተኛ የማውጫ መስፈርት"
+    override val withdrawMinRequirementBody: (String) -> String = { minAmt -> "ዝቅተኛው የማውጫ መጠን $minAmt (5,000 GOAT ሳንቲም / 250,000 ታፕ-ታፕ) ነው።" }
+    override val withdrawSupportedBanksNote = "የማውጫ ዘዴዎች፡ ቴሌብር፣ CBE፣ ዳሽን ባንክ እና ኮኦፕ (Coop)"
 }

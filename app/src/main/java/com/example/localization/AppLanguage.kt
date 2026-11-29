@@ -333,6 +333,30 @@ interface AppStrings {
     val authLocalSecurityNote: String
     val logoutCta: String
     val registeredPhoneBadge: (String) -> String
+
+    // Tap-Tap Purchase, CBE-Only Recharge & 1M Tap Minimum Withdrawal
+    val buyTapTapTitle: String
+    val buyTapTapSubtitle: (String) -> String
+    val buyTapTapCta: String
+    val buyTapTapModalTitle: String
+    val buyTapTapLocalOnlyBadge: (String) -> String
+    val buyTapTapRateSummary: (String, String, String) -> String
+    val buyTapTapAmountLabel: (String) -> String
+    val buyTapTapPreviewTapsLabel: String
+    val buyTapTapPreviewCoinsLabel: String
+    val buyTapTapConfirmCta: String
+    val buyTapTapMinError: (String) -> String
+    val buyTapTapMaxError: (String) -> String
+    val buyTapTapInsufficientCashError: (String) -> String
+    val buyTapTapRechargeNowCta: String
+    val txTypePurchaseTaps: String
+    val tapPurchaseSuccessSub: String
+    val comingSoonBadge: String
+    val availableNowBadge: String
+    val rechargeOnlyCbeNotice: String
+    val withdrawMinRequirementTitle: String
+    val withdrawMinRequirementBody: (String) -> String
+    val withdrawSupportedBanksNote: String
 }
 
 fun stringsFor(language: AppLanguage): AppStrings =

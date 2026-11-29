@@ -627,6 +627,8 @@ private fun BirrTapNavHost(
             TapArenaScreen(
                 uiState = uiState,
                 onTapCoin = viewModel::onCoinTapped,
+                onPurchaseTaps = viewModel::purchaseTaps,
+                onDismissReceipt = viewModel::dismissTransactionReceipt,
                 onNavigateToWallet = { onNavigateToTab(BirrTapRoutes.WALLET) },
                 onNavigateToTasksLevels = { onNavigateToTab(BirrTapRoutes.TASKS) },
                 onNavigateToLeaderboard = { onNavigateToTab(BirrTapRoutes.LEADERBOARD) },
@@ -663,6 +665,7 @@ private fun BirrTapNavHost(
                 onRejectRecharge = viewModel::rejectRecharge,
                 onExchangeCoinsToCurrency = viewModel::exchangeCoinsToCurrency,
                 onExchangeCurrencyToCoins = viewModel::exchangeCurrencyToCoins,
+                onPurchaseTaps = viewModel::purchaseTaps,
                 onSubmitCurrencyWithdrawal = viewModel::submitCurrencyWithdrawal,
                 onDismissReceipt = viewModel::dismissTransactionReceipt,
             )

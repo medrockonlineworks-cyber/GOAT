@@ -28,6 +28,7 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowForwardIos
 import androidx.compose.material.icons.rounded.AccountBalance
 import androidx.compose.material.icons.rounded.AccountBalanceWallet
 import androidx.compose.material.icons.rounded.AddCard
+import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.Bookmark
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.CheckCircle
@@ -50,6 +51,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -80,6 +82,7 @@ import kotlinx.coroutines.delay
 import com.example.R
 import com.example.data.SavedPayoutAccountEntity
 import com.example.data.WalletTransactionEntity
+import com.example.domain.BirrTapConfig
 import com.example.domain.PaymentCatalog
 import com.example.domain.PaymentCategory
 import com.example.domain.PaymentProvider
@@ -139,6 +142,11 @@ fun WalletScreen(
     onRejectRecharge: (txId: Int, onCompleted: (WalletTransactionEntity?) -> Unit) -> Unit,
     onExchangeCoinsToCurrency: (coins: Int, onError: (String) -> Unit) -> Unit,
     onExchangeCurrencyToCoins: (localAmount: Double, onError: (String) -> Unit) -> Unit,
+    onPurchaseTaps: (
+        localAmount: Double,
+        onSuccess: () -> Unit,
+        onError: (String) -> Unit,
+    ) -> Unit,
     onSubmitCurrencyWithdrawal: (
         provider: PaymentProvider,
         holderName: String,
@@ -162,6 +170,7 @@ fun WalletScreen(
     var showHistoryView by remember { mutableStateOf(false) }
     var showCountryPicker by remember { mutableStateOf(false) }
     var showRegisterWithdrawalModal by remember { mutableStateOf(false) }
+    var showTapPurchaseModal by remember { mutableStateOf(false) }
     var taxModalTx by remember { mutableStateOf<WalletTransactionEntity?>(null) }
     var previewImagePair by remember { mutableStateOf<Pair<String, String>?>(null) }
 
@@ -177,15 +186,21 @@ fun WalletScreen(
         }
     }
 
-    val providers = remember(selectedCategory, country.isoCode) {
+    val rechargeProviders = remember(selectedCategory, country.isoCode) {
         when (selectedCategory) {
-            PaymentCategory.LOCAL_COUNTRY -> PaymentCatalog.localProvidersForCountry(country.isoCode)
+            PaymentCategory.LOCAL_COUNTRY -> PaymentCatalog.rechargeLocalProvidersForCountry(country.isoCode)
             PaymentCategory.UNIVERSAL_GLOBAL -> PaymentCatalog.universalProviders
         }
     }
 
-    val allCountryAndGlobalProviders = remember(country.isoCode) {
-        PaymentCatalog.localProvidersForCountry(country.isoCode) + PaymentCatalog.universalProviders
+    val allRechargeProviders = remember(country.isoCode) {
+        PaymentCatalog.rechargeLocalProvidersForCountry(country.isoCode) + PaymentCatalog.universalProviders
+    }
+
+    val allowedWithdrawalProviders = remember { PaymentCatalog.withdrawalProviders }
+
+    val allowedSavedWithdrawalAccounts = remember(uiState.savedAccounts) {
+        uiState.savedAccounts.filter { PaymentCatalog.isWithdrawalProviderAllowed(it.providerId) }
     }
 
     val pendingRecharges = remember(uiState.walletTransactions) {
@@ -568,6 +583,12 @@ fun WalletScreen(
                                 onBuyCoins = onExchangeCurrencyToCoins,
                             )
                         }
+                        item(key = "exchange_buy_taptap_card") {
+                            WalletBuyTapTapCard(
+                                country = country,
+                                onBuyClick = { showTapPurchaseModal = true },
+                            )
+                        }
                     }
 
                     WalletMode.RECHARGE, WalletMode.WITHDRAW -> {
@@ -652,6 +673,27 @@ fun WalletScreen(
                             }
                         }
 
+                        // Quick Buy Tap-Tap Booster Card in Recharge mode (spend recharged local Birr directly on Tap-Taps)
+                        if (!isWithdraw) {
+                            item(key = "recharge_buy_taptap_card") {
+                                WalletBuyTapTapCard(
+                                    country = country,
+                                    onBuyClick = { showTapPurchaseModal = true },
+                                )
+                            }
+                        }
+
+                        // Minimum Withdrawal Requirement Progress Card (50,000 ETB / 5,000 GOAT Coins / 250,000 Taps)
+                        if (isWithdraw) {
+                            item(key = "withdraw_minimum_card") {
+                                WithdrawalMinimumProgressCard(
+                                    totalTaps = uiState.profile.totalTaps,
+                                    walletLocalBalance = walletLocalCash,
+                                    country = country,
+                                )
+                            }
+                        }
+
                         // Registered Payout Account Card (masked account number) in Withdraw Mode
                         if (isWithdraw) {
                             item(key = "registered_withdrawal_account") {
@@ -671,11 +713,11 @@ fun WalletScreen(
                             }
                         }
 
-                        // Saved Accounts Strip in Withdraw Mode
-                        if (isWithdraw && uiState.savedAccounts.isNotEmpty()) {
+                        // Saved Accounts Strip in Withdraw Mode (filtered to Telebirr, CBE, Dashen, Coop)
+                        if (isWithdraw && allowedSavedWithdrawalAccounts.isNotEmpty()) {
                             item(key = "saved_accounts_section") {
                                 SavedAccountsCarousel(
-                                    savedAccounts = uiState.savedAccounts,
+                                    savedAccounts = allowedSavedWithdrawalAccounts,
                                     language = language,
                                     onSelect = { saved, provider ->
                                         prefillAccount = saved
@@ -685,66 +727,86 @@ fun WalletScreen(
                             }
                         }
 
-                        // Sub-selector: Tracked Country Local Banks | Universal Global Methods
-                        item(key = "provider_category_selector") {
-                            Surface(
-                                shape = RoundedCornerShape(16.dp),
-                                color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                                modifier = Modifier.fillMaxWidth(),
-                            ) {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(4.dp),
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        // Sub-selector: Local Banks | Universal Global Methods (Recharge mode only; Withdraw uses Telebirr/CBE/Dashen/Coop)
+                        if (!isWithdraw) {
+                            item(key = "provider_category_selector") {
+                                Surface(
+                                    shape = RoundedCornerShape(16.dp),
+                                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                                    modifier = Modifier.fillMaxWidth(),
                                 ) {
-                                    CategoryPillButton(
-                                        label = "${country.flagEmoji} ${strings.localCountryMethodsTab(country.localizedName(language))}",
-                                        icon = Icons.Rounded.AccountBalance,
-                                        selected = selectedCategory == PaymentCategory.LOCAL_COUNTRY,
-                                        onClick = { selectedCategory = PaymentCategory.LOCAL_COUNTRY },
+                                    Row(
                                         modifier = Modifier
-                                            .weight(1f)
-                                            .testTag("tab_local_country_banks"),
-                                    )
-                                    CategoryPillButton(
-                                        label = strings.universalMethodsTab,
-                                        icon = Icons.Rounded.Public,
-                                        selected = selectedCategory == PaymentCategory.UNIVERSAL_GLOBAL,
-                                        onClick = { selectedCategory = PaymentCategory.UNIVERSAL_GLOBAL },
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .testTag("tab_universal_global"),
-                                    )
+                                            .fillMaxWidth()
+                                            .padding(4.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    ) {
+                                        CategoryPillButton(
+                                            label = "${country.flagEmoji} ${strings.localCountryMethodsTab(country.localizedName(language))}",
+                                            icon = Icons.Rounded.AccountBalance,
+                                            selected = selectedCategory == PaymentCategory.LOCAL_COUNTRY,
+                                            onClick = { selectedCategory = PaymentCategory.LOCAL_COUNTRY },
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .testTag("tab_local_country_banks"),
+                                        )
+                                        CategoryPillButton(
+                                            label = strings.universalMethodsTab,
+                                            icon = Icons.Rounded.Public,
+                                            selected = selectedCategory == PaymentCategory.UNIVERSAL_GLOBAL,
+                                            onClick = { selectedCategory = PaymentCategory.UNIVERSAL_GLOBAL },
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .testTag("tab_universal_global"),
+                                        )
+                                    }
                                 }
                             }
                         }
 
                         item(key = "provider_section_title") {
-                            Text(
-                                text = if (isWithdraw) {
-                                    strings.selectWithdrawMethodTitle(country.currencyCode)
-                                } else {
-                                    strings.selectRechargeMethodTitle(country.currencyCode)
-                                },
-                                style = MaterialTheme.typography.titleMedium,
-                                color = MaterialTheme.colorScheme.onBackground,
-                            )
+                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(
+                                    text = if (isWithdraw) {
+                                        strings.selectWithdrawMethodTitle(country.currencyCode)
+                                    } else {
+                                        strings.selectRechargeMethodTitle(country.currencyCode)
+                                    },
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = MaterialTheme.colorScheme.onBackground,
+                                )
+                                if (isWithdraw) {
+                                    Text(
+                                        text = strings.withdrawSupportedBanksNote,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                            }
                         }
 
-                        items(providers, key = { "${walletMode.name}_${country.isoCode}_${it.id}" }) { provider ->
+                        val displayedProviders = if (isWithdraw) allowedWithdrawalProviders else rechargeProviders
+                        items(displayedProviders, key = { "${walletMode.name}_${country.isoCode}_${it.id}" }) { provider ->
+                            val isAvailable = if (isWithdraw) {
+                                true
+                            } else {
+                                PaymentCatalog.isRechargeProviderAvailable(provider.id)
+                            }
                             WalletProviderCard(
                                 provider = provider,
                                 country = country,
                                 isRecharge = !isWithdraw,
+                                isAvailable = isAvailable,
                                 language = language,
                                 onClick = {
                                     if (isWithdraw) {
-                                        prefillAccount = uiState.savedAccounts.firstOrNull { it.providerId == provider.id }
+                                        prefillAccount = allowedSavedWithdrawalAccounts.firstOrNull { it.providerId == provider.id }
                                         activeWithdrawProvider = provider
-                                    } else {
+                                    } else if (isAvailable) {
                                         activeRechargeProvider = provider
+                                    } else {
+                                        operatorFeedbackBanner = strings.rechargeOnlyCbeNotice to false
                                     }
                                 },
                             )
@@ -772,7 +834,7 @@ fun WalletScreen(
     activeRechargeProvider?.let { provider ->
         RechargeModalSheet(
             provider = provider,
-            availableProviders = allCountryAndGlobalProviders,
+            availableProviders = allRechargeProviders,
             country = country,
             language = language,
             onDismiss = { activeRechargeProvider = null },
@@ -787,6 +849,21 @@ fun WalletScreen(
                     onError,
                 )
             },
+        )
+    }
+
+    if (showTapPurchaseModal) {
+        TapPurchaseModalSheet(
+            country = country,
+            walletLocalBalance = walletLocalCash,
+            currentLevel = uiState.profile.currentLevel,
+            currentTapProgress = uiState.profile.currentTapProgress,
+            onDismiss = { showTapPurchaseModal = false },
+            onNavigateToRecharge = {
+                walletMode = WalletMode.RECHARGE
+                activeRechargeProvider = PaymentCatalog.defaultRechargeProvider()
+            },
+            onConfirmPurchase = onPurchaseTaps,
         )
     }
 
@@ -807,7 +884,7 @@ fun WalletScreen(
         }
         WithdrawModalSheet(
             provider = provider,
-            availableProviders = allCountryAndGlobalProviders,
+            availableProviders = allowedWithdrawalProviders,
             country = country,
             language = language,
             walletLocalBalance = walletLocalCash,
@@ -842,7 +919,7 @@ fun WalletScreen(
 
     if (showRegisterWithdrawalModal) {
         RegisterWithdrawalAccountModal(
-            providers = allCountryAndGlobalProviders,
+            providers = allowedWithdrawalProviders,
             initialProviderId = uiState.preferences.withdrawalProviderId,
             initialAccNo = uiState.preferences.withdrawalAccNo,
             initialAccName = uiState.preferences.withdrawalAccName,
@@ -1626,28 +1703,198 @@ private fun PendingRechargesReviewSection(
 }
 
 @Composable
+private fun WalletBuyTapTapCard(
+    country: SupportedCountry,
+    onBuyClick: () -> Unit,
+) {
+    val strings = LocalStrings.current
+    val extended = LocalBirrTapColors.current
+    Card(
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = extended.gold.copy(alpha = 0.14f),
+        ),
+        border = BorderStroke(1.25.dp, extended.gold.copy(alpha = 0.55f)),
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("wallet_buy_taptap_card"),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.weight(1f),
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = extended.gold.copy(alpha = 0.24f),
+                    modifier = Modifier.size(40.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Bolt,
+                        contentDescription = null,
+                        tint = extended.goldText,
+                        modifier = Modifier.padding(8.dp),
+                    )
+                }
+                Spacer(modifier = Modifier.width(10.dp))
+                Column {
+                    Text(
+                        text = strings.buyTapTapTitle,
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    Text(
+                        text = strings.buyTapTapSubtitle(country.formatAmount(country.minTapPurchaseLocal)),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.width(8.dp))
+            Button(
+                onClick = onBuyClick,
+                shape = RoundedCornerShape(12.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = extended.gold,
+                    contentColor = Color(0xFF1A1200),
+                ),
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                modifier = Modifier
+                    .defaultMinSize(minHeight = 48.dp)
+                    .testTag("wallet_buy_taptap_button"),
+            ) {
+                Text(
+                    text = strings.buyTapTapCta,
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.ExtraBold,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun WithdrawalMinimumProgressCard(
+    totalTaps: Long,
+    walletLocalBalance: Double,
+    country: SupportedCountry,
+) {
+    val strings = LocalStrings.current
+    val extended = LocalBirrTapColors.current
+    val minLocal = country.minWithdrawalLocal
+    val tapProgress = (totalTaps.toFloat() / BirrTapConfig.MIN_WITHDRAWAL_TAPS.toFloat()).coerceIn(0f, 1f)
+    val cashProgress = (walletLocalBalance / minLocal.coerceAtLeast(1.0)).toFloat().coerceIn(0f, 1f)
+    val isEligible = walletLocalBalance + 0.001 >= minLocal
+
+    Card(
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = if (isEligible) extended.emeraldContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
+        ),
+        border = BorderStroke(
+            1.dp,
+            if (isEligible) extended.emerald else extended.gold.copy(alpha = 0.5f),
+        ),
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("withdraw_minimum_requirement_card"),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = strings.withdrawMinRequirementTitle,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Text(
+                    text = country.formatAmount(minLocal),
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = if (isEligible) extended.emeraldText else extended.goldText,
+                )
+            }
+            Text(
+                text = strings.withdrawMinRequirementBody(country.formatAmount(minLocal)),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            LinearProgressIndicator(
+                progress = { maxOf(tapProgress, cashProgress) },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(8.dp)
+                    .clip(RoundedCornerShape(50)),
+                color = if (isEligible) extended.emerald else extended.gold,
+                trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Text(
+                    text = "${formatWholeNumber(totalTaps)} / ${formatWholeNumber(BirrTapConfig.MIN_WITHDRAWAL_TAPS)} Taps",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Text(
+                    text = "${country.formatAmount(walletLocalBalance)} / ${country.formatAmount(minLocal)}",
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = if (isEligible) extended.emeraldText else extended.goldText,
+                )
+            }
+        }
+    }
+}
+
+@Composable
 private fun WalletProviderCard(
     provider: PaymentProvider,
     country: SupportedCountry,
     isRecharge: Boolean,
+    isAvailable: Boolean,
     language: AppLanguage,
     onClick: () -> Unit,
 ) {
     val strings = LocalStrings.current
     val extended = LocalBirrTapColors.current
     val minLocalAmount = if (isRecharge) {
-        country.minCashTransactionLocal
+        country.minRechargeLocal
     } else {
-        provider.minCoinsEquivalent * country.currencyPerCoin
+        country.minWithdrawalLocal
     }
 
     Card(
         onClick = onClick,
         shape = RoundedCornerShape(18.dp),
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            containerColor = if (isAvailable) {
+                MaterialTheme.colorScheme.surfaceContainerHigh
+            } else {
+                MaterialTheme.colorScheme.surfaceContainer
+            },
         ),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        border = BorderStroke(
+            width = if (isRecharge && isAvailable) 1.5.dp else 1.dp,
+            color = if (isRecharge && isAvailable) extended.emerald.copy(alpha = 0.7f) else MaterialTheme.colorScheme.outlineVariant,
+        ),
         modifier = Modifier
             .fillMaxWidth()
             .testTag("provider_${if (isRecharge) "recharge" else "withdraw"}_${provider.id}"),
@@ -1660,26 +1907,56 @@ private fun WalletProviderCard(
         ) {
             ProviderMonogramBadge(
                 shortCode = provider.shortCode,
-                brandColor = provider.brandColor,
+                brandColor = if (isAvailable) provider.brandColor else provider.brandColor.copy(alpha = 0.42f),
                 size = 46.dp,
             )
             Spacer(modifier = Modifier.width(14.dp))
             Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = provider.localizedName(language),
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(
+                        text = provider.localizedName(language),
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = if (isAvailable) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                    if (isRecharge) {
+                        Surface(
+                            shape = RoundedCornerShape(50),
+                            color = if (isAvailable) extended.emerald.copy(alpha = 0.16f) else MaterialTheme.colorScheme.surfaceContainerHighest,
+                            border = BorderStroke(
+                                1.dp,
+                                if (isAvailable) extended.emerald.copy(alpha = 0.6f) else MaterialTheme.colorScheme.outlineVariant,
+                            ),
+                        ) {
+                            Text(
+                                text = if (isAvailable) strings.availableNowBadge else strings.comingSoonBadge,
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = if (isAvailable) extended.emeraldText else MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier
+                                    .padding(horizontal = 8.dp, vertical = 2.dp)
+                                    .testTag(if (isAvailable) "provider_available_badge_${provider.id}" else "provider_coming_soon_${provider.id}"),
+                            )
+                        }
+                    }
+                }
                 if (isRecharge) {
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
-                        text = "Contact Customer Service for account number",
+                        text = if (isAvailable) {
+                            "Contact Customer Service for account number"
+                        } else {
+                            strings.comingSoonBadge
+                        },
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.SemiBold,
-                        color = extended.goldText,
+                        color = if (isAvailable) extended.goldText else MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -1689,33 +1966,45 @@ private fun WalletProviderCard(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            imageVector = Icons.Rounded.Schedule,
-                            contentDescription = null,
-                            tint = extended.emeraldText,
-                            modifier = Modifier.size(13.dp),
-                        )
-                        Spacer(modifier = Modifier.width(3.dp))
+                    if (isAvailable) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                imageVector = Icons.Rounded.Schedule,
+                                contentDescription = null,
+                                tint = extended.emeraldText,
+                                modifier = Modifier.size(13.dp),
+                            )
+                            Spacer(modifier = Modifier.width(3.dp))
+                            Text(
+                                text = provider.processingLabel(strings),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = extended.emeraldText,
+                            )
+                        }
                         Text(
-                            text = provider.processingLabel(strings),
+                            text = "•  ${strings.minLocalTag(country.formatAmount(minLocalAmount))}",
                             style = MaterialTheme.typography.bodySmall,
-                            color = extended.emeraldText,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    } else {
+                        Text(
+                            text = strings.rechargeOnlyCbeNotice,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
                     }
-                    Text(
-                        text = "•  ${strings.minLocalTag(country.formatAmount(minLocalAmount))}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
                 }
             }
-            Icon(
-                imageVector = Icons.AutoMirrored.Rounded.ArrowForwardIos,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(15.dp),
-            )
+            if (isAvailable) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Rounded.ArrowForwardIos,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(15.dp),
+                )
+            }
         }
     }
 }
@@ -1742,6 +2031,7 @@ private fun WalletTransactionRowCard(
         "RECHARGE" -> strings.txTypeRecharge
         "EXCHANGE_SELL" -> strings.txTypeExchangeSell
         "EXCHANGE_BUY" -> strings.txTypeExchangeBuy
+        "PURCHASE_TAPS" -> strings.txTypePurchaseTaps
         "WITHDRAWAL" -> strings.txTypeWithdrawal
         "LEVEL_PURCHASE" -> strings.txTypeLevelPurchase
         "GAME_REWARD" -> strings.txTypeGameReward
@@ -1754,13 +2044,14 @@ private fun WalletTransactionRowCard(
         isPendingRecharge || isPendingWithdrawal -> extended.gold
         isRejected -> extended.crimson
         tx.type in listOf("RECHARGE", "GAME_REWARD", "TASK_REWARD") -> extended.emerald
-        tx.type in listOf("EXCHANGE_SELL", "EXCHANGE_BUY", "GAME_BET") -> extended.gold
+        tx.type in listOf("EXCHANGE_SELL", "EXCHANGE_BUY", "GAME_BET", "PURCHASE_TAPS") -> extended.gold
         tx.type == "LEVEL_PURCHASE" -> Color(0xFF9C27B0)
         tx.type == "GAME_LOSS" -> extended.crimson
         else -> provider?.brandColor ?: extended.crimson
     }
     val shortCode = provider?.shortCode ?: when (tx.type) {
         "EXCHANGE_SELL", "EXCHANGE_BUY" -> "FX"
+        "PURCHASE_TAPS" -> "TAP"
         "LEVEL_PURCHASE" -> "VIP"
         "GAME_REWARD" -> "WIN"
         "GAME_LOSS" -> "LS"

@@ -3,6 +3,7 @@ package com.example
 import com.example.auth.PasswordSecurity
 import com.example.auth.VerificationCodeEngine
 import com.example.auth.VerificationResult
+import com.example.domain.BirrTapConfig
 import com.example.domain.CountryRegistry
 import com.example.domain.LevelCatalog
 import com.example.domain.PaymentCatalog
@@ -71,6 +72,44 @@ class ExampleUnitTest {
     }
 
     @Test
+    fun tapTapPurchaseAndMinimumWithdrawal_matchExactBirrRules() {
+        val et = CountryRegistry.byIso("ET")
+        assertEquals(50, BirrTapConfig.TAPS_PER_COIN)
+        assertEquals(500.0, et.minTapPurchaseLocal, 0.001)
+        assertEquals(50_000.0, et.maxTapPurchaseLocal, 0.001)
+        assertEquals(5_000L, et.calculatePurchasedTaps(500.0))
+        assertEquals(500_000L, et.calculatePurchasedTaps(50_000.0))
+
+        // Minimum withdrawal = 50,000 ETB = 5,000 coins = 250,000 taps
+        assertEquals(250_000L, BirrTapConfig.MIN_WITHDRAWAL_TAPS)
+        assertEquals(5_000, BirrTapConfig.MIN_WITHDRAWAL_COINS)
+        assertEquals(50_000.0, et.minWithdrawalLocal, 0.001)
+    }
+
+    @Test
+    fun rechargeAndWithdrawalChannels_enforceCbeOnlyAndFourPayoutBanks() {
+        // Recharge: only CBE is available; all other banks are Coming Soon
+        assertTrue(PaymentCatalog.isRechargeProviderAvailable("cbe"))
+        assertFalse(PaymentCatalog.isRechargeProviderAvailable("telebirr"))
+        assertFalse(PaymentCatalog.isRechargeProviderAvailable("dashen"))
+        assertFalse(PaymentCatalog.isRechargeProviderAvailable("awash"))
+        assertFalse(PaymentCatalog.isRechargeProviderAvailable("coop"))
+        assertEquals("cbe", PaymentCatalog.rechargeLocalProvidersForCountry("ET").first().id)
+
+        // Withdraw: strictly Telebirr, CBE, Dashen Bank, and Coop
+        assertEquals(
+            listOf("telebirr", "cbe", "dashen", "coop"),
+            PaymentCatalog.withdrawalProviders.map { it.id },
+        )
+        assertTrue(PaymentCatalog.isWithdrawalProviderAllowed("telebirr"))
+        assertTrue(PaymentCatalog.isWithdrawalProviderAllowed("cbe"))
+        assertTrue(PaymentCatalog.isWithdrawalProviderAllowed("dashen"))
+        assertTrue(PaymentCatalog.isWithdrawalProviderAllowed("coop"))
+        assertFalse(PaymentCatalog.isWithdrawalProviderAllowed("awash"))
+        assertFalse(PaymentCatalog.isWithdrawalProviderAllowed("paypal"))
+    }
+
+    @Test
     fun catalogsAndLocalization_initializeCleanly() {
         val et = CountryRegistry.byIso("ET")
         assertEquals("ETB", et.currencyCode)
@@ -83,6 +122,8 @@ class ExampleUnitTest {
         val am = stringsFor(AppLanguage.AMHARIC)
         assertEquals("GOAT", en.appName)
         assertEquals("GOAT", am.appName)
+        assertEquals("Coming Soon", en.comingSoonBadge)
+        assertTrue(am.comingSoonBadge.isNotBlank())
         assertTrue(AppUpdateChecker.compareVersions("1.0.5", "1.0") > 0)
         assertEquals(0, AppUpdateChecker.compareVersions("v1.0", "1.0.0"))
     }

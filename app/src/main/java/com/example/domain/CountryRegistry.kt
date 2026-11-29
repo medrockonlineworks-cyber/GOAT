@@ -20,8 +20,30 @@ data class SupportedCountry(
     fun localizedName(language: AppLanguage): String =
         if (language == AppLanguage.AMHARIC) nameAm else nameEn
 
+    val minRechargeLocal: Double
+        get() = currencyPerCoin * BirrTapConfig.MIN_RECHARGE_COINS_EQUIV
+
+    val minWithdrawalLocal: Double
+        get() = currencyPerCoin * BirrTapConfig.MIN_WITHDRAWAL_COINS
+
+    val minTapPurchaseLocal: Double
+        get() = currencyPerCoin * BirrTapConfig.MIN_TAP_PURCHASE_COIN_UNITS
+
+    val maxTapPurchaseLocal: Double
+        get() = currencyPerCoin * BirrTapConfig.MAX_TAP_PURCHASE_COIN_UNITS
+
+    val tapPurchasePresetsLocal: List<Double>
+        get() = listOf(50.0, 100.0, 500.0, 1000.0, 5000.0).map { it * currencyPerCoin }
+
+    fun calculatePurchasedTaps(localAmount: Double): Long {
+        if (localAmount <= 0.0 || currencyPerCoin <= 0.0) return 0L
+        return kotlin.math.round((localAmount / currencyPerCoin) * BirrTapConfig.TAP_PURCHASE_TAPS_PER_COIN_VALUE)
+            .toLong()
+            .coerceAtLeast(0L)
+    }
+
     val minCashTransactionLocal: Double
-        get() = currencyPerCoin * BirrTapConfig.DEFAULT_MIN_WITHDRAWAL_COINS
+        get() = minRechargeLocal
 
     /**
      * Converts a canonical USD wallet balance into this country's local currency.
@@ -58,7 +80,7 @@ object CountryRegistry {
             currencyCode = "ETB",
             currencySymbol = "ETB",
             currencyPerCoin = 10.0,
-            rechargePresetsLocal = listOf(100.0, 250.0, 500.0, 1000.0),
+            rechargePresetsLocal = listOf(500.0, 1000.0, 5000.0, 10000.0),
             decimalPlaces = 0,
         ),
         SupportedCountry(

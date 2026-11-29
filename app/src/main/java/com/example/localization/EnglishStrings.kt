@@ -290,4 +290,27 @@ object EnglishStrings : AppStrings {
     override val authLocalSecurityNote = "Your password is protected using salted cryptographic hashing on your device."
     override val logoutCta = "Log Out"
     override val registeredPhoneBadge: (String) -> String = { phone -> "Phone: $phone" }
+
+    override val buyTapTapTitle = "Buy Tap-Tap"
+    override val buyTapTapSubtitle: (String) -> String = { minAmt -> "Save time & earn faster! Buy 5,000 Tap-Taps for $minAmt using local currency." }
+    override val buyTapTapCta = "Buy Tap-Tap"
+    override val buyTapTapModalTitle = "Purchase Tap-Tap Boost"
+    override val buyTapTapLocalOnlyBadge: (String) -> String = { curr -> "Paid strictly in $curr (Local Currency Only)" }
+    override val buyTapTapRateSummary: (String, String, String) -> String = { minAmt, maxAmt, sample -> "Normal: 50 Taps = 1 Coin  •  Buy: $sample = 5,000 Taps  •  Range: $minAmt – $maxAmt" }
+    override val buyTapTapAmountLabel: (String) -> String = { curr -> "Amount to Spend ($curr)" }
+    override val buyTapTapPreviewTapsLabel = "Tap-Taps Added"
+    override val buyTapTapPreviewCoinsLabel = "GOAT Coins Minted"
+    override val buyTapTapConfirmCta = "Confirm Tap-Tap Purchase"
+    override val buyTapTapMinError: (String) -> String = { minAmt -> "Minimum Tap-Tap purchase is $minAmt." }
+    override val buyTapTapMaxError: (String) -> String = { maxAmt -> "Maximum Tap-Tap purchase is $maxAmt." }
+    override val buyTapTapInsufficientCashError: (String) -> String = { avail -> "Insufficient local currency balance (Available: $avail). Recharge first via CBE." }
+    override val buyTapTapRechargeNowCta = "Recharge via CBE"
+    override val txTypePurchaseTaps = "Tap-Tap Purchase"
+    override val tapPurchaseSuccessSub = "Tap-Taps have been added to your counter and your GOAT Coins were minted immediately!"
+    override val comingSoonBadge = "Coming Soon"
+    override val availableNowBadge = "Available"
+    override val rechargeOnlyCbeNotice = "Coming Soon — Only Commercial Bank of Ethiopia (CBE) is available for recharge right now."
+    override val withdrawMinRequirementTitle = "Minimum Withdrawal Requirement"
+    override val withdrawMinRequirementBody: (String) -> String = { minAmt -> "Minimum withdrawal is $minAmt (5,000 GOAT Coins / 250,000 Tap-Taps)." }
+    override val withdrawSupportedBanksNote = "Payout channels: Telebirr, CBE, Dashen Bank, and Coop"
 }

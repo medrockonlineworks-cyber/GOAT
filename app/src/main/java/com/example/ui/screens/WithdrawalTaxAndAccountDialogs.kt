@@ -132,7 +132,8 @@ fun RegisteredWithdrawalAccountCard(
                 }
             }
 
-            if (preferences.hasRegisteredWithdrawalAccount && provider != null) {
+            val isAllowedRegisteredProvider = provider != null && PaymentCatalog.isWithdrawalProviderAllowed(provider.id)
+            if (preferences.hasRegisteredWithdrawalAccount && isAllowedRegisteredProvider && provider != null) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
@@ -185,7 +186,7 @@ fun RegisteredWithdrawalAccountCard(
                 }
             } else {
                 Text(
-                    text = "Register your bank account, masked account number, and holder name for instant pre-filled withdrawals.",
+                    text = "Register your Telebirr, CBE, Dashen Bank, or Coop payout account for instant pre-filled withdrawals.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
