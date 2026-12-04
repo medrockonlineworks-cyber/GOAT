@@ -3,6 +3,7 @@ package com.example.ui.screens
 import android.content.Context
 import android.content.Intent
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -41,6 +42,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -64,8 +66,10 @@ import com.example.data.WalletTransactionEntity
 import com.example.domain.BirrTapConfig
 import com.example.domain.SupportedCountry
 import com.example.localization.LocalStrings
+import com.example.ui.components.ReceiptImageUtils
 import com.example.ui.components.formatWholeNumber
 import com.example.ui.theme.LocalBirrTapColors
+import kotlinx.coroutines.delay
 
 private fun launchTextShareSheet(
     context: Context,
@@ -92,6 +96,7 @@ private fun SingleTopicRuleCard(
     ruleDetail: String,
     testTagName: String,
     modifier: Modifier = Modifier,
+    footerContent: (@Composable () -> Unit)? = null,
 ) {
     Card(
         shape = RoundedCornerShape(20.dp),
@@ -151,12 +156,15 @@ private fun SingleTopicRuleCard(
                     )
                 }
             }
+            if (footerContent != null) {
+                footerContent()
+            }
         }
     }
 }
 
 /**
- * Recharge tab ONLY: Official Minimum Recharge Rule.
+ * Recharge tab ONLY: Official Minimum Recharge Rule + Copyable Customer Service Link.
  */
 @Composable
 fun RechargeRuleCard(
@@ -165,6 +173,17 @@ fun RechargeRuleCard(
 ) {
     val strings = LocalStrings.current
     val extended = LocalBirrTapColors.current
+    val context = LocalContext.current
+    val clipboard = LocalClipboardManager.current
+    var copiedSupportLink by remember { mutableStateOf(false) }
+
+    LaunchedEffect(copiedSupportLink) {
+        if (copiedSupportLink) {
+            delay(2200)
+            copiedSupportLink = false
+        }
+    }
+
     val minRechargeFormatted = country.formatAmount(country.minRechargeLocal)
     SingleTopicRuleCard(
         headerTitle = strings.rechargeRuleHeader,
@@ -174,6 +193,78 @@ fun RechargeRuleCard(
         ruleDetail = strings.rechargeRuleDetail(minRechargeFormatted, BirrTapConfig.MIN_RECHARGE_COINS_EQUIV),
         testTagName = "wallet_recharge_rule_card",
         modifier = modifier,
+        footerContent = {
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = MaterialTheme.colorScheme.surface,
+                border = BorderStroke(1.dp, Color(0xFF229ED9).copy(alpha = 0.45f)),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 10.dp, end = 6.dp, top = 4.dp, bottom = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .weight(1f)
+                            .clickable { ReceiptImageUtils.openSupportTelegram(context) }
+                            .padding(vertical = 8.dp),
+                    ) {
+                        Icon(
+                            painter = androidx.compose.ui.res.painterResource(id = com.example.R.drawable.ic_telegram_support),
+                            contentDescription = null,
+                            tint = Color(0xFF229ED9),
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = ReceiptImageUtils.SUPPORT_TELEGRAM_URL,
+                            style = MaterialTheme.typography.labelMedium,
+                            fontFamily = FontFamily.Monospace,
+                            fontWeight = FontWeight.SemiBold,
+                            color = Color(0xFF229ED9),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.testTag("recharge_tab_cs_link_text"),
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(6.dp))
+                    OutlinedButton(
+                        onClick = {
+                            clipboard.setText(AnnotatedString(ReceiptImageUtils.SUPPORT_TELEGRAM_URL))
+                            copiedSupportLink = true
+                        },
+                        shape = RoundedCornerShape(10.dp),
+                        border = BorderStroke(
+                            1.dp,
+                            if (copiedSupportLink) extended.emerald else Color(0xFF229ED9).copy(alpha = 0.7f),
+                        ),
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                        modifier = Modifier
+                            .defaultMinSize(minHeight = 48.dp)
+                            .testTag("copy_recharge_tab_cs_link_button"),
+                    ) {
+                        Icon(
+                            imageVector = if (copiedSupportLink) Icons.Rounded.CheckCircle else Icons.Rounded.ContentCopy,
+                            contentDescription = null,
+                            tint = if (copiedSupportLink) extended.emerald else Color(0xFF229ED9),
+                            modifier = Modifier.size(16.dp),
+                        )
+                        Spacer(modifier = Modifier.width(5.dp))
+                        Text(
+                            text = if (copiedSupportLink) strings.copiedAccountToast else strings.copyAccountCta,
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = if (copiedSupportLink) extended.emeraldText else Color(0xFF229ED9),
+                        )
+                    }
+                }
+            }
+        },
     )
 }
 
