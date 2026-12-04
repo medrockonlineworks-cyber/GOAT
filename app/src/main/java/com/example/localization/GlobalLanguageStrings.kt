@@ -46,7 +46,7 @@ object ArabicStrings : AppStrings by EnglishStrings {
     override val selectWithdrawMethodTitle: (String) -> String = { cur -> "سحب $cur إلى البنك" }
     override val selectRechargeMethodTitle: (String) -> String = { cur -> "شحن $cur إلى محفظتك" }
     override val withdrawMustExchangeBanner: (String) -> String = { cur -> "تُدفع عمليات السحب بعملة $cur. قم بتحويل عملات GOAT إلى $cur أولاً قبل السحب." }
-    override val rechargeMustExchangeBanner: (String) -> String = { cur -> "يدخل $cur المشحون إلى محفظتك النقدية. حوّل إلى عملات GOAT لشراء المستويات." }
+    override val rechargeMustExchangeBanner: (String) -> String = { cur -> "يدخل $cur المشحون إلى محفظتك النقدية. استخدم $cur مباشرة لترقية مستويات GOAT وشراء Tap-Tap." }
     override val goToExchangeCta = "تحويل الآن"
     override val walletHistoryTitle = "سجل المعاملات"
     override val noHistoryYet = "لا توجد معاملات بعد"
@@ -132,7 +132,7 @@ object ArabicStrings : AppStrings by EnglishStrings {
     override val activeBadge = "نشط"
     override val lockedBadge = "مقفل"
     override val buyLevelLocalCta: (String) -> String = { amount -> "ترقية مقابل $amount" }
-    override val coinOnlyPlatformRule = "المستوى المبتدئ مجاني. يتم شراء المستويات 1–10 بالعملة المحلية."
+    override val coinOnlyPlatformRule = "بالعملة المحلية فقط: المستوى المبتدئ مجاني، والمستويات 1–10 تُشترى بالعملة المحلية فقط."
     override val needMoreCoinsHint: (String) -> String = { currency -> "تحتاج رصيداً إضافياً؟ قم بشحن $currency في المحفظة." }
 
     override val leaderboardTitle = "قائمة المتصدرين"
@@ -222,7 +222,7 @@ object FrenchStrings : AppStrings by EnglishStrings {
     override val selectWithdrawMethodTitle: (String) -> String = { cur -> "Retirer $cur vers Banque" }
     override val selectRechargeMethodTitle: (String) -> String = { cur -> "Recharger $cur dans votre Portefeuille" }
     override val withdrawMustExchangeBanner: (String) -> String = { cur -> "Les retraits sont payés en $cur. Échangez d'abord vos Pièces GOAT en $cur." }
-    override val rechargeMustExchangeBanner: (String) -> String = { cur -> "Les $cur rechargés vont dans votre Solde Cash. Échangez en Pièces GOAT pour acheter des niveaux." }
+    override val rechargeMustExchangeBanner: (String) -> String = { cur -> "Les $cur rechargés vont dans votre Solde Cash. Utilisez $cur directement pour acheter les Niveaux GOAT et Tap-Tap." }
     override val goToExchangeCta = "Échanger"
     override val walletHistoryTitle = "Historique"
     override val noHistoryYet = "Aucune transaction"
@@ -308,7 +308,7 @@ object FrenchStrings : AppStrings by EnglishStrings {
     override val activeBadge = "Actif"
     override val lockedBadge = "Verrouillé"
     override val buyLevelLocalCta: (String) -> String = { amount -> "Débloquer pour $amount" }
-    override val coinOnlyPlatformRule = "Le niveau Débutant est gratuit. Les niveaux 1–10 s'achètent en devise locale."
+    override val coinOnlyPlatformRule = "Devise locale uniquement : le niveau Débutant est gratuit ; les niveaux 1–10 s'achètent uniquement en devise locale."
     override val needMoreCoinsHint: (String) -> String = { currency -> "Besoin de fonds ? Rechargez $currency dans le Portefeuille." }
 
     override val leaderboardTitle = "Classement"
@@ -398,7 +398,7 @@ object SwahiliStrings : AppStrings by EnglishStrings {
     override val selectWithdrawMethodTitle: (String) -> String = { cur -> "Toa $cur kwenda Benki" }
     override val selectRechargeMethodTitle: (String) -> String = { cur -> "Weka $cur kwenye Pochi Yako" }
     override val withdrawMustExchangeBanner: (String) -> String = { cur -> "Malipo ya kutoa ni kwa $cur. Badilisha Sarafu za GOAT kuwa $cur kwanza." }
-    override val rechargeMustExchangeBanner: (String) -> String = { cur -> "$cur uliyoweka inaingia kwenye Pochi ya Fedha. Badilisha kuwa Sarafu kununua ngazi." }
+    override val rechargeMustExchangeBanner: (String) -> String = { cur -> "$cur uliyoweka inaingia kwenye Pochi ya Fedha. Tumia $cur moja kwa moja kununua Ngazi za GOAT na Tap-Tap." }
     override val goToExchangeCta = "Badilisha Sasa"
     override val walletHistoryTitle = "Historia ya Pochi"
     override val noHistoryYet = "Hakuna miamala bado"
@@ -484,7 +484,7 @@ object SwahiliStrings : AppStrings by EnglishStrings {
     override val activeBadge = "Inatumika"
     override val lockedBadge = "Imefungwa"
     override val buyLevelLocalCta: (String) -> String = { amount -> "Panda Ngazi kwa $amount" }
-    override val coinOnlyPlatformRule = "Ngazi ya Mwanzo ni bure. Ngazi 1–10 hununuliwa kwa fedha ya ndani."
+    override val coinOnlyPlatformRule = "Fedha ya Ndani Pekee: Ngazi ya Mwanzo ni bure. Ngazi 1–10 hununuliwa kwa fedha ya ndani pekee."
     override val needMoreCoinsHint: (String) -> String = { currency -> "Unahitaji fedha zaidi? Weka $currency kwenye Pochi." }
 
     override val leaderboardTitle = "Orodha ya Washindi"

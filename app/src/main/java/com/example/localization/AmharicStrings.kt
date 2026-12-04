@@ -47,12 +47,12 @@ object AmharicStrings : AppStrings {
         "ወጪ የሚከፈለው በ$currency ነው። ከማውጣትዎ በፊት የGOAT ሳንቲምዎን ወደ $currency ይቀይሩ።"
     }
     override val rechargeMustExchangeBanner: (String) -> String = { currency ->
-        "የጨመሩት $currency ወደ የገንዘብ ቦርሳ ይገባል። ደረጃ ለመግዛት $currency → GOAT ሳንቲም ይቀይሩ።"
+        "የጨመሩት $currency ወደ የገንዘብ ቦርሳ ይገባል። የGOAT ደረጃዎችን እና ታፕ-ታፕ በቀጥታ በ$currency ይግዙ።"
     }
     override val goToExchangeCta = "አሁን ቀይር"
     override val walletHistoryTitle = "የቦርሳ እንቅስቃሴ ታሪክ"
     override val noHistoryYet = "እስካሁን ምንም እንቅስቃሴ የለም"
-    override val noHistorySub = "ገንዘብ ሲጨምሩ፣ ሳንቲም ሲቀይሩ፣ ደረጃ በሳንቲም ሲገዙ ወይም ገንዘብ ሲያወጡ ደረሰኞች እዚህ ይታያሉ።"
+    override val noHistorySub = "ገንዘብ ሲጨምሩ፣ ሳንቲም ሲቀይሩ፣ የGOAT ደረጃ በሀገር ውስጥ ገንዘብ ሲገዙ ወይም ገንዘብ ሲያወጡ ደረሰኞች እዚህ ይታያሉ።"
     override val viewHistoryCta = "ታሪክ"
     override val backToWalletCta = "ቦርሳ"
     override val minLocalTag: (String) -> String = { minStr -> "ዝቅተኛ $minStr" }
@@ -89,7 +89,7 @@ object AmharicStrings : AppStrings {
     override val depositRejectedToast = "የገንዘብ መጨመር ጥያቄው ውድቅ ተደርጓል። ገንዘብ አልተጨመረም።"
     override val exchangeTitle = "የGOAT ሳንቲም ምንዛሪ"
     override val exchangeSubtitle: (String) -> String = { currency ->
-        "የመድረኩ ግዢዎች ሁሉ በGOAT ሳንቲም ናቸው። ለመጨመርና ለማውጣት ከ$currency ጋር እዚህ ይቀይሩ።"
+        "የGOAT ደረጃዎች እና ታፕ-ታፕ በ$currency (የሀገር ውስጥ ገንዘብ ብቻ) ይገዛሉ። ጨዋታዎች በGOAT ሳንቲም ናቸው — እዚህ ይቀይሩ።"
     }
     override val sellCoinsMode: (String) -> String = { currency -> "ሳንቲም → $currency" }
     override val buyCoinsMode: (String) -> String = { currency -> "$currency → ሳንቲም" }
@@ -131,7 +131,7 @@ object AmharicStrings : AppStrings {
     override val rechargePendingSub = "የባንክ ማጣቀሻ / Transaction ID ለኦፕሬተር ማረጋገጫ ተልኳል። ሲጸድቅ ገንዘቡ ወደ ቦርሳዎ ይገባል።"
     override val exchangeSuccessSub = "የገንዘብ እና የGOAT ሳንቲም ምንዛሪዎ ወዲያውኑ ተጠናቋል።"
     override val withdrawalSubmittedSub = "የገንዘብ ወጪ ጥያቄዎ በስልክዎ ላይ በተሳካ ሁኔታ ተቀምጧል።"
-    override val levelPurchasedSub = "አዲሱ VIP ደረጃ በGOAT ሳንቲም ተከፍቷል! ከፍተኛ ገቢ እና አዲስ ተግባራት ነቅተዋል።"
+    override val levelPurchasedSub = "አዲሱ የGOAT ደረጃ በሀገር ውስጥ ገንዘብ ተከፍቷል! ከፍተኛ የንክኪ ማባዣዎ አሁን ነቅቷል።"
     override val referenceNumberLabel = "የመከታተያ ቁጥር"
     override val bankTxIdLabel = "የባንክ ማጣቀሻ / TxID"
     override val methodLabel = "የክፍያ ዘዴ"
@@ -198,7 +198,7 @@ object AmharicStrings : AppStrings {
     override val lockedBadge = "ተቆልፏል"
     override val buyWithCoinsCta: (Int) -> String = { coins -> "በ$coins ሳንቲም አሳድግ" }
     override val buyLevelLocalCta: (String) -> String = { amount -> "በ$amount አሳድግ" }
-    override val coinOnlyPlatformRule = "ጀማሪ ደረጃ ነፃ ነው። ደረጃ 1–10 በአገርዎ ገንዘብ ቦርሳ ይገዛሉ።"
+    override val coinOnlyPlatformRule = "በሀገር ውስጥ ገንዘብ ብቻ፡ ጀማሪ ደረጃ ነፃ ነው። ደረጃ 1–10 የሚገዙት በሀገርዎ ገንዘብ ቦርሳ ብቻ ነው (በሳንቲም አይገዛም)።"
     override val levelTasksHeader = "ልዩ የደረጃ ተግባራት (ከንክኪ ውጭ)"
     override val startTaskCta = "ተግባር ሥራ"
     override val submitAnswerCta = "አረጋግጥና ተቀበል"

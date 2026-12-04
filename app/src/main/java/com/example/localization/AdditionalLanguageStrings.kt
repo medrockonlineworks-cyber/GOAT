@@ -46,7 +46,7 @@ object AfanOromoStrings : AppStrings by EnglishStrings {
     override val selectWithdrawMethodTitle: (String) -> String = { cur -> "$cur gara Baankiitti Baasi" }
     override val selectRechargeMethodTitle: (String) -> String = { cur -> "$cur gara Boorsaa Keetti Guuti" }
     override val withdrawMustExchangeBanner: (String) -> String = { cur -> "Baasuun $cur tiin kaffalama. Dura Saantima GOAT gara $cur tti jijjiiri." }
-    override val rechargeMustExchangeBanner: (String) -> String = { cur -> "$cur guutame Boorsaa Maallaqaa seena. Sadarkaa bituuf gara Saantima GOAT jijjiiri." }
+    override val rechargeMustExchangeBanner: (String) -> String = { cur -> "$cur guutame Boorsaa Maallaqaa seena. Sadarkaa GOAT fi Tap-Tap kallattiin $cur tiin biti." }
     override val goToExchangeCta = "Amma Jijjiiri"
     override val walletHistoryTitle = "Seenaa Boorsaa"
     override val noHistoryYet = "Hanga ammaatti sochiin hin jiru"
@@ -132,7 +132,7 @@ object AfanOromoStrings : AppStrings by EnglishStrings {
     override val activeBadge = "Hojii Irra"
     override val lockedBadge = "Cufameera"
     override val buyLevelLocalCta: (String) -> String = { amount -> "$amount n Ol Guddisi" }
-    override val coinOnlyPlatformRule = "Sadarkaan Jalqabaa bilisa. Sadarkaa 1–10 maallaqa naannootiin bitama."
+    override val coinOnlyPlatformRule = "Maallaqa Naannoo Qofa: Sadarkaan Jalqabaa bilisa. Sadarkaa 1–10 maallaqa naannootiin qofa bitama."
     override val needMoreCoinsHint: (String) -> String = { currency -> "Maallaqa dabalataa barbaaddaa? Boorsaa keessatti $currency guuti." }
 
     override val leaderboardTitle = "Sadarkaa Dorgommii"
@@ -222,7 +222,7 @@ object TigrinyaStrings : AppStrings by EnglishStrings {
     override val selectWithdrawMethodTitle: (String) -> String = { cur -> "$cur ናብ ባንክ ኣውጽእ" }
     override val selectRechargeMethodTitle: (String) -> String = { cur -> "$cur ናብ ቦርሳኻ ምላእ" }
     override val withdrawMustExchangeBanner: (String) -> String = { cur -> "ምውጻእ ብ$cur እዩ። ቅድሚ ምውጻእካ ሳንቲም GOAT ናብ $cur ቀይር።" }
-    override val rechargeMustExchangeBanner: (String) -> String = { cur -> "ዝመላእካዮ $cur ናብ ቦርሳ ገንዘብ ይኣቱ። ደረጃ ንምግዛእ ናብ ሳንቲም GOAT ቀይር።" }
+    override val rechargeMustExchangeBanner: (String) -> String = { cur -> "ዝመላእካዮ $cur ናብ ቦርሳ ገንዘብ ይኣቱ። ደረጃታት GOATን Tap-Tapን ብቐጥታ ብ$cur ግዛእ።" }
     override val goToExchangeCta = "ሕጂ ቀይር"
     override val walletHistoryTitle = "ታሪኽ ቦርሳ"
     override val noHistoryYet = "ክሳብ ሕጂ ዝኾነ ንጥፈት የለን"
@@ -308,7 +308,7 @@ object TigrinyaStrings : AppStrings by EnglishStrings {
     override val activeBadge = "ንጡፍ"
     override val lockedBadge = "ተዓጽዩ"
     override val buyLevelLocalCta: (String) -> String = { amount -> "ብ$amount ኣዕቢ" }
-    override val coinOnlyPlatformRule = "ጀማሪ ደረጃ ብነጻ እዩ። ደረጃ 1–10 ብገንዘብ ዓድኻ ይግዛእ።"
+    override val coinOnlyPlatformRule = "ብገንዘብ ዓድኻ ጥራይ፡ ጀማሪ ደረጃ ብነጻ እዩ። ደረጃ 1–10 ብገንዘብ ዓድኻ ጥራይ ይግዛእ።"
     override val needMoreCoinsHint: (String) -> String = { currency -> "ተወሳኺ ገንዘብ የድልየካ? ኣብ ቦርሳ $currency ምላእ።" }
 
     override val leaderboardTitle = "ሰንጠረዥ ደረጃ"
@@ -398,7 +398,7 @@ object SomaliStrings : AppStrings by EnglishStrings {
     override val selectWithdrawMethodTitle: (String) -> String = { cur -> "Ka La Bax $cur Bangi" }
     override val selectRechargeMethodTitle: (String) -> String = { cur -> "Ku Shub $cur Boorsadaada" }
     override val withdrawMustExchangeBanner: (String) -> String = { cur -> "Lacag la bixidda waxaa lagu bixiyaa $cur. Marka hore qadaadiicda u sarif $cur." }
-    override val rechargeMustExchangeBanner: (String) -> String = { cur -> "$cur aad ku shubtay wuxuu galaa boorsada lacagta. U sarif qadaadiic si aad heerar u iibsato." }
+    override val rechargeMustExchangeBanner: (String) -> String = { cur -> "$cur aad ku shubtay wuxuu galaa boorsada lacagta. Si toos ah ugu iibso Heerarka GOAT & Tap-Tap adigoo adeegsanaya $cur." }
     override val goToExchangeCta = "Hadda Sarif"
     override val walletHistoryTitle = "Taariikhda Boorsada"
     override val noHistoryYet = "Weli wax dhaqdhaqaaq ah ma jiro"
@@ -484,7 +484,7 @@ object SomaliStrings : AppStrings by EnglishStrings {
     override val activeBadge = "Shaqaynaya"
     override val lockedBadge = "Xidhan"
     override val buyLevelLocalCta: (String) -> String = { amount -> "Ku Iibso $amount" }
-    override val coinOnlyPlatformRule = "Heerka Bilowga waa bilaash. Heerarka 1–10 waxaa lagu iibsadaa lacagta maxalliga ah."
+    override val coinOnlyPlatformRule = "Lacagta Maxalliga ah Kaliya: Heerka Bilowga waa bilaash. Heerarka 1–10 waxaa lagu iibsadaa lacagta maxalliga ah oo kaliya."
     override val needMoreCoinsHint: (String) -> String = { currency -> "Lacag dheeraad ah ma u baahan tahay? Ku shub $currency boorsada." }
 
     override val leaderboardTitle = "Kala Sarraynta"

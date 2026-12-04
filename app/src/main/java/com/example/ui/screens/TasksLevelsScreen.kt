@@ -270,9 +270,10 @@ fun TasksLevelsScreen(
                                     )
                                     Spacer(modifier = Modifier.height(3.dp))
                                     Text(
-                                        text = "${formatWholeNumber(profile.coinBalance.toLong())} ${strings.coinsUnit}  •  ${strings.availableCashLabel(country.currencyCode)}: ${country.formatAmount(uiState.walletLocalBalance)}",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        text = "${strings.availableCashLabel(country.currencyCode)}: ${country.formatAmount(uiState.walletLocalBalance)}",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = extended.emeraldText,
                                     )
                                     Text(
                                         text = strings.coinOnlyPlatformRule,

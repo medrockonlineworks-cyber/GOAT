@@ -47,12 +47,12 @@ object EnglishStrings : AppStrings {
         "Withdrawals are paid in $currency. Exchange your GOAT Coins to $currency first before withdrawing."
     }
     override val rechargeMustExchangeBanner: (String) -> String = { currency ->
-        "Recharged $currency enters your Cash Wallet. Exchange $currency → GOAT Coins to buy VIP Levels."
+        "Recharged $currency enters your Cash Wallet. Use $currency directly to upgrade GOAT Levels or buy Tap-Tap Boosts."
     }
     override val goToExchangeCta = "Exchange Now"
     override val walletHistoryTitle = "Wallet Activity"
     override val noHistoryYet = "No transactions yet"
-    override val noHistorySub = "Recharge your currency wallet, exchange Coins, upgrade VIP levels with Coins, or withdraw funds to see receipts here."
+    override val noHistorySub = "Recharge your currency wallet, exchange Coins, upgrade GOAT levels with local currency, or withdraw funds to see receipts here."
     override val viewHistoryCta = "History"
     override val backToWalletCta = "Wallet"
     override val minLocalTag: (String) -> String = { minStr -> "Min $minStr" }
@@ -89,7 +89,7 @@ object EnglishStrings : AppStrings {
     override val depositRejectedToast = "Recharge rejected. No funds were credited."
     override val exchangeTitle = "GOAT Currency Exchange"
     override val exchangeSubtitle: (String) -> String = { currency ->
-        "Platform purchases use GOAT Coins. Recharge & withdrawals use $currency — exchange seamlessly here."
+        "GOAT Levels & Tap-Tap Boosts use $currency (local currency only). Games use GOAT Coins — exchange seamlessly here."
     }
     override val sellCoinsMode: (String) -> String = { currency -> "Coins → $currency" }
     override val buyCoinsMode: (String) -> String = { currency -> "$currency → Coins" }
@@ -131,7 +131,7 @@ object EnglishStrings : AppStrings {
     override val rechargePendingSub = "Your Bank Reference / Transaction ID has been submitted for system/operator approval. Funds will be credited once approved."
     override val exchangeSuccessSub = "Your currency ↔ GOAT Coin exchange completed instantly."
     override val withdrawalSubmittedSub = "Your local currency payout request has been recorded on this device."
-    override val levelPurchasedSub = "VIP Level unlocked with GOAT Coins! Boosted earnings and exclusive tasks are now active."
+    override val levelPurchasedSub = "GOAT Level unlocked with Local Currency! Your boosted tap multiplier is now active."
     override val referenceNumberLabel = "Tracking ID"
     override val bankTxIdLabel = "Bank Ref / TxID"
     override val methodLabel = "Method"
@@ -198,7 +198,7 @@ object EnglishStrings : AppStrings {
     override val lockedBadge = "Locked"
     override val buyWithCoinsCta: (Int) -> String = { coins -> "Upgrade for $coins Coins" }
     override val buyLevelLocalCta: (String) -> String = { amount -> "Upgrade for $amount" }
-    override val coinOnlyPlatformRule = "Starter Level is free by default. Upgrade Levels 1–10 using your Local Currency wallet."
+    override val coinOnlyPlatformRule = "Local Currency Only: Starter is free. Levels 1–10 can only be purchased with your Local Currency wallet (not Coins)."
     override val levelTasksHeader = "Exclusive Level Tasks (Non-Tap)"
     override val startTaskCta = "Do Task"
     override val submitAnswerCta = "Verify & Claim"
