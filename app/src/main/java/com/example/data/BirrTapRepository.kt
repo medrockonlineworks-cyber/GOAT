@@ -1,6 +1,9 @@
 package com.example.data
 
 import android.content.Context
+import com.example.auth.GiftBonusVerifyResult
+import com.example.auth.InviteGiftCodeEngine
+import com.example.auth.InviterCodeDecodeResult
 import com.example.auth.PasswordSecurity
 import com.example.auth.SecureCredentialVault
 import com.example.auth.VerificationCodeEngine
@@ -51,6 +54,12 @@ data class RecoveryPasswordIssued(
     val phoneNumber: String,
     val notificationSent: Boolean,
     val validMinutes: Int,
+)
+
+data class InviterAppliedOutcome(
+    val inviterName: String,
+    val inviterPhone: String,
+    val generatedGiftCode: String,
 )
 
 class BirrTapRepository(
@@ -841,6 +850,97 @@ class BirrTapRepository(
 
     suspend fun setRequireTaskForWithdraw(required: Boolean) =
         preferencesRepository.setRequireTaskForWithdraw(required)
+
+    suspend fun applyInviterCode(rawInviterCode: String): Result<InviterAppliedOutcome> {
+        val prefs = preferencesRepository.preferencesFlow.first()
+        val myPhone = prefs.registeredPhone.trim()
+        if (myPhone.isEmpty()) {
+            return Result.failure(IllegalStateException("NO_ACCOUNT_PHONE"))
+        }
+        if (prefs.hasBoundInviter) {
+            return Result.failure(IllegalStateException("ALREADY_BOUND_INVITER"))
+        }
+
+        val decodeResult = withContext(Dispatchers.Default) {
+            InviteGiftCodeEngine.decodeInviterCode(
+                rawCode = rawInviterCode,
+                currentUserPhone = myPhone,
+            )
+        }
+        return when (decodeResult) {
+            InviterCodeDecodeResult.InvalidFormat -> {
+                Result.failure(IllegalArgumentException("INVITER_CODE_INVALID"))
+            }
+            InviterCodeDecodeResult.SelfInviteNotAllowed -> {
+                Result.failure(IllegalArgumentException("SELF_INVITE_NOT_ALLOWED"))
+            }
+            is InviterCodeDecodeResult.Valid -> {
+                val profile = dao.getProfileOnce() ?: UserProfileEntity(lastTapDayKey = currentDayKey())
+                val giftCode = withContext(Dispatchers.Default) {
+                    InviteGiftCodeEngine.generateGiftCodeForInviter(
+                        inviterPhone = decodeResult.info.inviterPhone,
+                        inviteeName = profile.displayName,
+                        inviteePhone = myPhone,
+                    )
+                }
+                if (giftCode.isBlank()) {
+                    return Result.failure(IllegalStateException("INVITER_CODE_INVALID"))
+                }
+                preferencesRepository.saveBoundInviter(
+                    inviterName = decodeResult.info.inviterName,
+                    inviterPhone = decodeResult.info.inviterPhone,
+                    generatedGiftCode = giftCode,
+                )
+                Result.success(
+                    InviterAppliedOutcome(
+                        inviterName = decodeResult.info.inviterName,
+                        inviterPhone = decodeResult.info.inviterPhone,
+                        generatedGiftCode = giftCode,
+                    ),
+                )
+            }
+        }
+    }
+
+    suspend fun redeemInviteGiftBonusCode(rawGiftCode: String): Result<WalletTransactionEntity> {
+        val prefs = preferencesRepository.preferencesFlow.first()
+        val myPhone = prefs.registeredPhone.trim()
+        if (myPhone.isEmpty()) {
+            return Result.failure(IllegalStateException("NO_ACCOUNT_PHONE"))
+        }
+        val usedSet = dao.getUsedVerificationCodesOnce().toSet()
+        val verifyResult = withContext(Dispatchers.Default) {
+            InviteGiftCodeEngine.verifyGiftBonusCode(
+                rawCode = rawGiftCode,
+                redeemerPhone = myPhone,
+                alreadyUsedCodes = usedSet,
+            )
+        }
+        return when (verifyResult) {
+            GiftBonusVerifyResult.InvalidFormat -> {
+                Result.failure(IllegalArgumentException("GIFT_CODE_INVALID"))
+            }
+            GiftBonusVerifyResult.NotForThisAccount -> {
+                Result.failure(IllegalArgumentException("GIFT_CODE_NOT_FOR_YOU"))
+            }
+            GiftBonusVerifyResult.SelfReferralNotAllowed -> {
+                Result.failure(IllegalArgumentException("GIFT_SELF_REFERRAL"))
+            }
+            GiftBonusVerifyResult.AlreadyRedeemed -> {
+                Result.failure(IllegalStateException("GIFT_ALREADY_CLAIMED"))
+            }
+            is GiftBonusVerifyResult.Valid -> {
+                val tx = dao.claimInviteGiftBonusTransaction(
+                    canonicalDedupeKey = verifyResult.bonus.canonicalDedupeKey,
+                    inviteeName = verifyResult.bonus.inviteeName,
+                    bonusCoins = InviteGiftCodeEngine.INVITE_BONUS_COINS,
+                    referenceCode = buildReferenceCode("GIFT"),
+                    todayKey = currentDayKey(),
+                ) ?: return Result.failure(IllegalStateException("GIFT_ALREADY_CLAIMED"))
+                Result.success(tx)
+            }
+        }
+    }
 
     private fun startOfTodayMillis(): Long {
         val cal = Calendar.getInstance()

@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.example.data.AuthSessionRole
 import com.example.data.BirrTapRepository
 import com.example.data.GeneratedCodeEntity
+import com.example.data.InviterAppliedOutcome
 import com.example.data.LeaderboardPeerEntity
 import com.example.data.PasskeyRecoveryEligibility
 import com.example.data.RecoveryPasswordIssued
@@ -641,6 +642,30 @@ class BirrTapViewModel(
                 .onFailure { err ->
                     onError(err.message ?: "CODE_MISMATCH")
                 }
+        }
+    }
+
+    fun applyInviterCode(
+        rawInviterCode: String,
+        onSuccess: (InviterAppliedOutcome) -> Unit,
+        onError: (String) -> Unit,
+    ) {
+        viewModelScope.launch {
+            repository.applyInviterCode(rawInviterCode)
+                .onSuccess(onSuccess)
+                .onFailure { err -> onError(err.message ?: "INVITER_CODE_INVALID") }
+        }
+    }
+
+    fun redeemInviteGiftBonusCode(
+        rawGiftCode: String,
+        onSuccess: (WalletTransactionEntity) -> Unit,
+        onError: (String) -> Unit,
+    ) {
+        viewModelScope.launch {
+            repository.redeemInviteGiftBonusCode(rawGiftCode)
+                .onSuccess(onSuccess)
+                .onFailure { err -> onError(err.message ?: "GIFT_CODE_INVALID") }
         }
     }
 

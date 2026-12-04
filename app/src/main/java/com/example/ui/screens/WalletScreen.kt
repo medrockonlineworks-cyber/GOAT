@@ -30,6 +30,7 @@ import androidx.compose.material.icons.rounded.AccountBalanceWallet
 import androidx.compose.material.icons.rounded.AddCard
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.Bookmark
+import androidx.compose.material.icons.rounded.CardGiftcard
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
@@ -80,6 +81,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import com.example.R
+import com.example.data.InviterAppliedOutcome
 import com.example.data.SavedPayoutAccountEntity
 import com.example.data.WalletTransactionEntity
 import com.example.domain.BirrTapConfig
@@ -106,6 +108,7 @@ private enum class WalletMode {
     RECHARGE,
     EXCHANGE,
     WITHDRAW,
+    GIFT_BONUS,
 }
 
 @Composable
@@ -129,6 +132,16 @@ fun WalletScreen(
     ) -> Unit,
     onVerifyAnyPendingCode: (
         enteredCode: String,
+        onSuccess: (WalletTransactionEntity) -> Unit,
+        onError: (String) -> Unit,
+    ) -> Unit,
+    onApplyInviterCode: (
+        rawInviterCode: String,
+        onSuccess: (InviterAppliedOutcome) -> Unit,
+        onError: (String) -> Unit,
+    ) -> Unit,
+    onRedeemInviteGiftCode: (
+        rawGiftCode: String,
         onSuccess: (WalletTransactionEntity) -> Unit,
         onError: (String) -> Unit,
     ) -> Unit,
@@ -565,7 +578,7 @@ fun WalletScreen(
                     }
                 }
             } else {
-                // 3-Mode Primary Wallet Bar: Recharge | Exchange | Withdraw
+                // 4-Mode Primary Wallet Bar: Recharge | Exchange | Withdraw | Gift
                 item(key = "wallet_mode_tabs") {
                     Surface(
                         shape = RoundedCornerShape(18.dp),
@@ -606,12 +619,47 @@ fun WalletScreen(
                                     .weight(1f)
                                     .testTag("wallet_mode_withdraw"),
                             )
+                            WalletModeTab(
+                                label = "Gift",
+                                icon = Icons.Rounded.CardGiftcard,
+                                selected = walletMode == WalletMode.GIFT_BONUS,
+                                onClick = { walletMode = WalletMode.GIFT_BONUS },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("wallet_mode_gift_bonus"),
+                            )
                         }
                     }
                 }
 
                 when (walletMode) {
+                    WalletMode.GIFT_BONUS -> {
+                        if (operatorFeedbackBanner != null) {
+                            val (msg, isApproved) = operatorFeedbackBanner!!
+                            item(key = "gift_operator_feedback") {
+                                OperatorFeedbackBanner(message = msg, isApproved = isApproved)
+                            }
+                        }
+                        item(key = "gift_bonus_panel") {
+                            val claimedGiftCount = remember(uiState.walletTransactions) {
+                                uiState.walletTransactions.count { it.type == "GIFT_BONUS" }
+                            }
+                            WalletGiftBonusPanel(
+                                displayName = uiState.profile.displayName,
+                                preferences = uiState.preferences,
+                                country = country,
+                                claimedGiftCount = claimedGiftCount,
+                                onApplyInviterCode = onApplyInviterCode,
+                                onRedeemGiftCode = onRedeemInviteGiftCode,
+                                onShowToast = { msg, ok -> operatorFeedbackBanner = msg to ok },
+                            )
+                        }
+                    }
+
                     WalletMode.EXCHANGE -> {
+                        item(key = "exchange_rule_card") {
+                            ExchangeRuleCard(country = country)
+                        }
                         item(key = "exchange_panel") {
                             PlatformCoinExchangePanel(
                                 country = country,
@@ -734,8 +782,11 @@ fun WalletScreen(
                             }
                         }
 
-                        // Quick Buy Tap-Tap Booster Card in Recharge mode (spend recharged local Birr directly on Tap-Taps)
+                        // Recharge Tab ONLY: Official Recharge Rule + Quick Buy Tap-Tap Booster Card
                         if (!isWithdraw) {
+                            item(key = "recharge_rule_card") {
+                                RechargeRuleCard(country = country)
+                            }
                             item(key = "recharge_buy_taptap_card") {
                                 WalletBuyTapTapCard(
                                     country = country,
@@ -744,8 +795,11 @@ fun WalletScreen(
                             }
                         }
 
-                        // Minimum Withdrawal Requirement Progress Card (50,000 ETB / 5,000 GOAT Coins / 250,000 Taps)
+                        // Withdraw Tab ONLY: Official Withdrawal Rule + Minimum Withdrawal Progress Card
                         if (isWithdraw) {
+                            item(key = "withdrawal_rule_card") {
+                                WithdrawalRuleCard(country = country)
+                            }
                             item(key = "withdraw_minimum_card") {
                                 WithdrawalMinimumProgressCard(
                                     totalTaps = uiState.profile.totalTaps,
@@ -1434,21 +1488,21 @@ private fun WalletModeTab(
             .clip(RoundedCornerShape(14.dp))
             .clickable(onClick = onClick),
     ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 6.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.Center,
+        Column(
+            modifier = Modifier.padding(horizontal = 4.dp, vertical = 7.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
         ) {
             Icon(
                 imageVector = icon,
                 contentDescription = null,
                 tint = if (selected) Color(0xFF1A1200) else MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(16.dp),
+                modifier = Modifier.size(18.dp),
             )
-            Spacer(modifier = Modifier.width(4.dp))
+            Spacer(modifier = Modifier.height(2.dp))
             Text(
                 text = label,
-                style = MaterialTheme.typography.labelMedium,
+                style = MaterialTheme.typography.labelSmall,
                 fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                 color = if (selected) Color(0xFF1A1200) else MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
@@ -2314,12 +2368,13 @@ private fun WalletTransactionRowCard(
         "GAME_LOSS" -> strings.txTypeGameLoss
         "GAME_BET" -> strings.txTypeGameBet
         "TASK_REWARD" -> strings.txTypeTaskReward
+        "GIFT_BONUS" -> "Invite Gift Bonus"
         else -> tx.type
     }
     val badgeColor = when {
         isPendingRecharge || isPendingWithdrawal -> extended.gold
         isRejected -> extended.crimson
-        tx.type in listOf("RECHARGE", "GAME_REWARD", "TASK_REWARD") -> extended.emerald
+        tx.type in listOf("RECHARGE", "GAME_REWARD", "TASK_REWARD", "GIFT_BONUS") -> extended.emerald
         tx.type in listOf("EXCHANGE_SELL", "EXCHANGE_BUY", "GAME_BET", "PURCHASE_TAPS") -> extended.gold
         tx.type == "LEVEL_PURCHASE" -> Color(0xFF9C27B0)
         tx.type == "GAME_LOSS" -> extended.crimson
@@ -2333,6 +2388,7 @@ private fun WalletTransactionRowCard(
         "GAME_LOSS" -> "LS"
         "GAME_BET" -> "BET"
         "TASK_REWARD" -> "TSK"
+        "GIFT_BONUS" -> "GFT"
         else -> "PAY"
     }
     val formattedDate = remember(tx.createdAt) {

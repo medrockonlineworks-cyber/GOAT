@@ -44,12 +44,18 @@ data class UserPreferences(
     val passkeyRecoveryEnabled: Boolean = false,
     val tempRecoveryPasswordHash: String = "",
     val tempRecoveryPasswordExpiryMs: Long = 0L,
+    val boundInviterName: String = "",
+    val boundInviterPhone: String = "",
+    val generatedGiftCodeForInviter: String = "",
 ) {
     val hasRegisteredAccount: Boolean
         get() = registeredPhone.isNotBlank() && registeredPasswordHash.isNotBlank()
 
     val hasRegisteredWithdrawalAccount: Boolean
         get() = withdrawalProviderId.isNotBlank() && withdrawalAccNo.isNotBlank() && withdrawalAccName.isNotBlank()
+
+    val hasBoundInviter: Boolean
+        get() = boundInviterName.isNotBlank() && boundInviterPhone.isNotBlank() && generatedGiftCodeForInviter.isNotBlank()
 }
 
 class UserPreferencesRepository(private val context: Context) {
@@ -76,6 +82,9 @@ class UserPreferencesRepository(private val context: Context) {
         val PASSKEY_RECOVERY_ENABLED = booleanPreferencesKey("passkey_recovery_enabled")
         val TEMP_RECOVERY_PASSWORD_HASH = stringPreferencesKey("temp_recovery_password_hash")
         val TEMP_RECOVERY_PASSWORD_EXPIRY_MS = longPreferencesKey("temp_recovery_password_expiry_ms")
+        val BOUND_INVITER_NAME = stringPreferencesKey("bound_inviter_name")
+        val BOUND_INVITER_PHONE = stringPreferencesKey("bound_inviter_phone")
+        val GENERATED_GIFT_CODE_FOR_INVITER = stringPreferencesKey("generated_gift_code_for_inviter")
     }
 
     private val detectedIso: String by lazy {
@@ -115,6 +124,9 @@ class UserPreferencesRepository(private val context: Context) {
             passkeyRecoveryEnabled = prefs[Keys.PASSKEY_RECOVERY_ENABLED] ?: false,
             tempRecoveryPasswordHash = prefs[Keys.TEMP_RECOVERY_PASSWORD_HASH].orEmpty(),
             tempRecoveryPasswordExpiryMs = prefs[Keys.TEMP_RECOVERY_PASSWORD_EXPIRY_MS] ?: 0L,
+            boundInviterName = prefs[Keys.BOUND_INVITER_NAME].orEmpty(),
+            boundInviterPhone = prefs[Keys.BOUND_INVITER_PHONE].orEmpty(),
+            generatedGiftCodeForInviter = prefs[Keys.GENERATED_GIFT_CODE_FOR_INVITER].orEmpty(),
         )
     }.catch {
         emit(UserPreferences())
@@ -195,6 +207,21 @@ class UserPreferencesRepository(private val context: Context) {
             prefs.remove(Keys.WITHDRAWAL_ACC_NO)
             prefs.remove(Keys.WITHDRAWAL_ACC_NAME)
             prefs.remove(Keys.REMEMBERED_PASSWORD_CIPHER)
+            prefs.remove(Keys.BOUND_INVITER_NAME)
+            prefs.remove(Keys.BOUND_INVITER_PHONE)
+            prefs.remove(Keys.GENERATED_GIFT_CODE_FOR_INVITER)
+        }
+    }
+
+    suspend fun saveBoundInviter(
+        inviterName: String,
+        inviterPhone: String,
+        generatedGiftCode: String,
+    ) {
+        context.goatDataStore.edit { prefs ->
+            prefs[Keys.BOUND_INVITER_NAME] = inviterName.trim()
+            prefs[Keys.BOUND_INVITER_PHONE] = inviterPhone.trim()
+            prefs[Keys.GENERATED_GIFT_CODE_FOR_INVITER] = generatedGiftCode.trim()
         }
     }
 

@@ -1,5 +1,8 @@
 package com.example
 
+import com.example.auth.GiftBonusVerifyResult
+import com.example.auth.InviteGiftCodeEngine
+import com.example.auth.InviterCodeDecodeResult
 import com.example.auth.PasswordSecurity
 import com.example.auth.VerificationCodeEngine
 import com.example.auth.VerificationResult
@@ -146,6 +149,13 @@ class ExampleUnitTest {
         assertEquals(50_000.0, et.maxTapPurchaseLocal, 0.001)
         assertEquals(5_000L, et.calculatePurchasedTaps(500.0))
         assertEquals(500_000L, et.calculatePurchasedTaps(50_000.0))
+
+        // Minimum recharge = 500 ETB = 50 coins
+        assertEquals(50, BirrTapConfig.MIN_RECHARGE_COINS_EQUIV)
+        assertEquals(500.0, et.minRechargeLocal, 0.001)
+        CountryRegistry.countries.forEach { c ->
+            assertTrue(c.rechargePresetsLocal.first() + 0.001 >= c.minRechargeLocal)
+        }
 
         // Minimum withdrawal = 50,000 ETB = 5,000 coins = 250,000 taps
         assertEquals(250_000L, BirrTapConfig.MIN_WITHDRAWAL_TAPS)
@@ -302,5 +312,75 @@ class ExampleUnitTest {
         assertTrue(PasswordSecurity.isValidPassword(pwd1))
         assertTrue(pwd1.all { it in "ABCDEFGHJKLMNPQRSTUVWXYZ23456789" })
         assertTrue(pwd1 != pwd2)
+    }
+
+    @Test
+    fun inviteGiftCodeEngine_encodesInviterInfoGeneratesGiftCodeAndEnforcesOneTimeBonus() {
+        val inviterName = "Abebe Kebede"
+        val inviterPhone = "+251 911 223 344"
+        val inviteeName = "Sara Tesfaye"
+        val inviteePhone = "0922334455"
+
+        // 1. Inviter generates personal Inviter Code encoding Name + Phone
+        val inviterCode = InviteGiftCodeEngine.generateInviterCode(inviterName, inviterPhone)
+        assertTrue(inviterCode.startsWith("GOAT-INV-"))
+
+        // 2. Inviter cannot apply their own Inviter Code
+        val selfDecode = InviteGiftCodeEngine.decodeInviterCode(inviterCode, "0911223344")
+        assertEquals(InviterCodeDecodeResult.SelfInviteNotAllowed, selfDecode)
+
+        // 3. Invited user decodes Inviter Code -> sees Inviter Name & Phone
+        val decoded = InviteGiftCodeEngine.decodeInviterCode(inviterCode, inviteePhone)
+        assertTrue(decoded is InviterCodeDecodeResult.Valid)
+        val info = (decoded as InviterCodeDecodeResult.Valid).info
+        assertEquals(inviterName, info.inviterName)
+        assertEquals(inviterPhone, info.inviterPhone)
+
+        // 4. Tampered Inviter Code is rejected
+        val tamperedInviterCode = inviterCode.dropLast(2) + "XX"
+        assertEquals(
+            InviterCodeDecodeResult.InvalidFormat,
+            InviteGiftCodeEngine.decodeInviterCode(tamperedInviterCode, inviteePhone),
+        )
+
+        // 5. Invited user's app generates Gift Bonus Code bound to Inviter + Invitee
+        val giftCode = InviteGiftCodeEngine.generateGiftCodeForInviter(
+            inviterPhone = info.inviterPhone,
+            inviteeName = inviteeName,
+            inviteePhone = inviteePhone,
+        )
+        assertTrue(giftCode.startsWith("GOAT-GIFT-"))
+
+        // 6. Wrong user cannot redeem someone else's Gift Code
+        val wrongRedeemer = InviteGiftCodeEngine.verifyGiftBonusCode(
+            rawCode = giftCode,
+            redeemerPhone = "0988776655",
+            alreadyUsedCodes = emptySet(),
+        )
+        assertEquals(GiftBonusVerifyResult.NotForThisAccount, wrongRedeemer)
+
+        // 7. Inviter redeems Gift Code -> receives +5 GOAT Coins
+        val validRedeem = InviteGiftCodeEngine.verifyGiftBonusCode(
+            rawCode = giftCode,
+            redeemerPhone = "0911223344",
+            alreadyUsedCodes = emptySet(),
+        )
+        assertTrue(validRedeem is GiftBonusVerifyResult.Valid)
+        val giftBonus = (validRedeem as GiftBonusVerifyResult.Valid).bonus
+        assertEquals(InviteGiftCodeEngine.INVITE_BONUS_COINS, 5)
+        assertEquals(inviteeName, giftBonus.inviteeName)
+
+        // 8. Replaying the same Gift Code (or a newly generated code from same invitee) is blocked (one-time)
+        val replayRedeem = InviteGiftCodeEngine.verifyGiftBonusCode(
+            rawCode = giftCode,
+            redeemerPhone = "0911223344",
+            alreadyUsedCodes = setOf(giftBonus.canonicalDedupeKey),
+        )
+        assertEquals(GiftBonusVerifyResult.AlreadyRedeemed, replayRedeem)
+
+        // 9. Share message includes APK release download URL and Inviter Code
+        val shareText = InviteGiftCodeEngine.buildInviteShareMessage(inviterName, inviterCode)
+        assertTrue(shareText.contains(InviteGiftCodeEngine.APK_DOWNLOAD_URL))
+        assertTrue(shareText.contains(inviterCode))
     }
 }

@@ -694,4 +694,47 @@ interface BirrTapDao {
             )
         }
     }
+
+    /**
+     * Atomically redeems an invite gift bonus code once per invited user's phone key.
+     * Credits [bonusCoins] (5 GOAT Coins) and records the dedupe key in `used_verification_codes`
+     * so the same invited friend can never grant a second bonus.
+     */
+    @Transaction
+    suspend fun claimInviteGiftBonusTransaction(
+        canonicalDedupeKey: String,
+        inviteeName: String,
+        bonusCoins: Int,
+        referenceCode: String,
+        todayKey: String,
+    ): WalletTransactionEntity? {
+        if (bonusCoins <= 0 || canonicalDedupeKey.isBlank()) return null
+        if (countUsedCode(canonicalDedupeKey) > 0) return null
+
+        val base = resetDailyIfNeeded(getProfileOnce() ?: UserProfileEntity(lastTapDayKey = todayKey), todayKey)
+        upsertProfile(
+            base.copy(
+                coinBalance = base.coinBalance + bonusCoins,
+                lifetimeCoinsEarned = base.lifetimeCoinsEarned + bonusCoins,
+                dailyCoinsEarned = base.dailyCoinsEarned + bonusCoins,
+            )
+        )
+        val tx = WalletTransactionEntity(
+            referenceCode = referenceCode,
+            type = "GIFT_BONUS",
+            providerId = "invite_gift",
+            title = "Invite Gift Bonus",
+            accountHolderName = inviteeName,
+            accountIdentifier = "Invited $inviteeName • +$bonusCoins Coins",
+            coinsDelta = bonusCoins,
+            localAmountDelta = 0.0,
+            currencyCode = "COINS",
+            usdEquivalent = bonusCoins * BirrTapConfig.USD_PER_COIN,
+            status = "COMPLETED",
+            description = "One-time +$bonusCoins GOAT Coins bonus from invited friend $inviteeName",
+        )
+        val insertedId = insertWalletTransaction(tx).toInt()
+        insertUsedCode(UsedVerificationCodeEntity(code = canonicalDedupeKey, txId = insertedId))
+        return tx.copy(id = insertedId)
+    }
 }

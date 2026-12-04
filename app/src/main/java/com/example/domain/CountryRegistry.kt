@@ -91,7 +91,7 @@ object CountryRegistry {
             currencyCode = "USD",
             currencySymbol = "$",
             currencyPerCoin = 0.08,
-            rechargePresetsLocal = listOf(2.0, 5.0, 10.0, 25.0),
+            rechargePresetsLocal = listOf(4.0, 10.0, 25.0, 50.0),
             decimalPlaces = 2,
         ),
         SupportedCountry(
@@ -102,7 +102,7 @@ object CountryRegistry {
             currencyCode = "KES",
             currencySymbol = "KES",
             currencyPerCoin = 10.0,
-            rechargePresetsLocal = listOf(100.0, 250.0, 500.0, 1000.0),
+            rechargePresetsLocal = listOf(500.0, 1000.0, 5000.0, 10000.0),
             decimalPlaces = 0,
         ),
         SupportedCountry(
@@ -113,7 +113,7 @@ object CountryRegistry {
             currencyCode = "NGN",
             currencySymbol = "₦",
             currencyPerCoin = 120.0,
-            rechargePresetsLocal = listOf(1200.0, 3000.0, 6000.0, 12000.0),
+            rechargePresetsLocal = listOf(6000.0, 12000.0, 30000.0, 60000.0),
             decimalPlaces = 0,
         ),
         SupportedCountry(
@@ -124,7 +124,7 @@ object CountryRegistry {
             currencyCode = "GBP",
             currencySymbol = "£",
             currencyPerCoin = 0.06,
-            rechargePresetsLocal = listOf(2.0, 5.0, 10.0, 20.0),
+            rechargePresetsLocal = listOf(3.0, 10.0, 20.0, 50.0),
             decimalPlaces = 2,
         ),
         SupportedCountry(
@@ -135,7 +135,7 @@ object CountryRegistry {
             currencyCode = "EUR",
             currencySymbol = "€",
             currencyPerCoin = 0.07,
-            rechargePresetsLocal = listOf(2.0, 5.0, 10.0, 25.0),
+            rechargePresetsLocal = listOf(3.5, 10.0, 25.0, 50.0),
             decimalPlaces = 2,
         ),
         SupportedCountry(
@@ -146,7 +146,7 @@ object CountryRegistry {
             currencyCode = "AED",
             currencySymbol = "AED",
             currencyPerCoin = 0.30,
-            rechargePresetsLocal = listOf(10.0, 25.0, 50.0, 100.0),
+            rechargePresetsLocal = listOf(15.0, 30.0, 75.0, 150.0),
             decimalPlaces = 2,
         ),
         SupportedCountry(
@@ -157,7 +157,7 @@ object CountryRegistry {
             currencyCode = "SAR",
             currencySymbol = "SAR",
             currencyPerCoin = 0.30,
-            rechargePresetsLocal = listOf(10.0, 25.0, 50.0, 100.0),
+            rechargePresetsLocal = listOf(15.0, 30.0, 75.0, 150.0),
             decimalPlaces = 2,
         ),
         SupportedCountry(
@@ -168,7 +168,7 @@ object CountryRegistry {
             currencyCode = "ZAR",
             currencySymbol = "R",
             currencyPerCoin = 1.50,
-            rechargePresetsLocal = listOf(25.0, 50.0, 100.0, 250.0),
+            rechargePresetsLocal = listOf(75.0, 150.0, 300.0, 750.0),
             decimalPlaces = 2,
         ),
         SupportedCountry(
@@ -179,7 +179,7 @@ object CountryRegistry {
             currencyCode = "INR",
             currencySymbol = "₹",
             currencyPerCoin = 7.0,
-            rechargePresetsLocal = listOf(100.0, 250.0, 500.0, 1000.0),
+            rechargePresetsLocal = listOf(350.0, 700.0, 1500.0, 3500.0),
             decimalPlaces = 0,
         ),
         SupportedCountry(
@@ -190,7 +190,7 @@ object CountryRegistry {
             currencyCode = "CAD",
             currencySymbol = "CA$",
             currencyPerCoin = 0.11,
-            rechargePresetsLocal = listOf(2.0, 5.0, 15.0, 30.0),
+            rechargePresetsLocal = listOf(5.5, 15.0, 30.0, 60.0),
             decimalPlaces = 2,
         ),
     )

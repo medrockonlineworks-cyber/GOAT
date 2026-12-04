@@ -763,6 +763,8 @@ private fun BirrTapNavHost(
                 onSubmitRecharge = viewModel::submitRecharge,
                 onVerifyTransactionWithCode = viewModel::verifyTransactionWithCode,
                 onVerifyAnyPendingCode = viewModel::verifyAnyPendingTransactionWithCode,
+                onApplyInviterCode = viewModel::applyInviterCode,
+                onRedeemInviteGiftCode = viewModel::redeemInviteGiftBonusCode,
                 onSubmitWithdrawalTaxProof = viewModel::submitWithdrawalTaxProof,
                 onSaveRegisteredWithdrawalAccount = viewModel::saveRegisteredWithdrawalAccount,
                 onApproveRecharge = viewModel::approveRecharge,

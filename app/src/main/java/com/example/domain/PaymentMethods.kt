@@ -7,7 +7,7 @@ import com.example.localization.AppStrings
 object BirrTapConfig {
     const val TAPS_PER_COIN: Int = 50
     const val USD_PER_COIN: Double = 0.08 // Canonical anchor: 1 GOAT Coin = $0.08 USD (= 10 ETB in Ethiopia)
-    const val MIN_RECHARGE_COINS_EQUIV: Int = 5 // 50 ETB minimum recharge
+    const val MIN_RECHARGE_COINS_EQUIV: Int = 50 // 500 ETB minimum recharge
     const val MIN_WITHDRAWAL_TAPS: Long = 250_000L // 5,000 coins * 50 taps per coin (= 50,000 ETB)
     const val MIN_WITHDRAWAL_COINS: Int = 5_000 // 5,000 coins * 10 ETB = 50,000 ETB minimum withdrawal
     const val DEFAULT_MIN_WITHDRAWAL_COINS: Int = MIN_WITHDRAWAL_COINS
