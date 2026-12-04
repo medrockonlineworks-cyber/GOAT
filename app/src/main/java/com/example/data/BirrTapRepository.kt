@@ -1036,6 +1036,10 @@ class BirrTapRepository(
         preferencesRepository.setHapticsEnabled(enabled)
     }
 
+    suspend fun setSoundEnabled(enabled: Boolean) {
+        preferencesRepository.setSoundEnabled(enabled)
+    }
+
     suspend fun setCountryOverride(isoCode: String?) {
         preferencesRepository.setCountryOverride(isoCode)
     }

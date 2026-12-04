@@ -40,6 +40,7 @@ import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.ReceiptLong
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Vibration
+import androidx.compose.material.icons.rounded.VolumeUp
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -99,6 +100,7 @@ fun SettingsScreen(
     onSelectCountryOverride: (String?) -> Unit,
     onToggleDarkTheme: (Boolean) -> Unit,
     onToggleHaptics: (Boolean) -> Unit,
+    onToggleSound: (Boolean) -> Unit,
     onToggleDailyReminders: (Boolean) -> Unit,
     onToggleTransactionAlerts: (Boolean) -> Unit,
     onSelectReminderHour: (Int) -> Unit,
@@ -523,6 +525,15 @@ fun SettingsScreen(
                             checked = prefs.hapticsEnabled,
                             onCheckedChange = onToggleHaptics,
                             testTag = "haptics_switch",
+                        )
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        SettingSwitchRow(
+                            icon = Icons.Rounded.VolumeUp,
+                            title = strings.soundFeedbackLabel,
+                            subtitle = strings.soundFeedbackSub,
+                            checked = prefs.soundEnabled,
+                            onCheckedChange = onToggleSound,
+                            testTag = "tap_sound_switch",
                         )
                     }
                 }

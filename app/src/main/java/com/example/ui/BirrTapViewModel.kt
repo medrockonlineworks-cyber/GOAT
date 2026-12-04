@@ -264,6 +264,12 @@ class BirrTapViewModel(
         }
     }
 
+    fun setSoundEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            repository.setSoundEnabled(enabled)
+        }
+    }
+
     fun setDailyRemindersEnabled(enabled: Boolean) {
         viewModelScope.launch {
             repository.setDailyRemindersEnabled(enabled)

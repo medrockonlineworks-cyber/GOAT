@@ -228,6 +228,11 @@ object AmharicStrings : AppStrings {
     override val darkModeSub = "ጥቁር እና ወርቃማ ዘመናዊ ገጽታ"
     override val hapticFeedbackLabel = "የንክኪ ንዝረት"
     override val hapticFeedbackSub = "ሳንቲሙን ሲነኩ ቀላል ንዝረት"
+    override val soundFeedbackLabel = "የጋሻ ንክኪ ድምፅ"
+    override val soundFeedbackSub = "ጋሻውን ሲነኩ እና ሳንቲም ሲያገኙ የድምፅ ውጤት"
+    override val tapSoundToggleDesc: (Boolean) -> String = { enabled ->
+        if (enabled) "የጋሻ ንክኪ ድምፅ በርቷል። ለማጥፋት ይንኩ።" else "የጋሻ ንክኪ ድምፅ ጠፍቷል። ለማብራት ይንኩ።"
+    }
     override val savedAccountsSection = "የተቀመጡ የባንክ እና ዓለም አቀፍ ሂሳቦች"
     override val noSavedAccounts = "እስካሁን የተቀመጠ ሂሳብ የለም።"
     override val deleteAccountDesc = "የተቀመጠ ሂሳብ ሰርዝ"

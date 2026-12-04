@@ -24,6 +24,7 @@ data class UserPreferences(
     val language: AppLanguage = AppLanguage.ENGLISH,
     val darkTheme: Boolean = true,
     val hapticsEnabled: Boolean = true,
+    val soundEnabled: Boolean = true,
     val countryIso: String = "ET",
     val isAutoDetectedCountry: Boolean = true,
     val dailyRemindersEnabled: Boolean = true,
@@ -63,6 +64,7 @@ class UserPreferencesRepository(private val context: Context) {
         val LANGUAGE = stringPreferencesKey("app_language")
         val DARK_THEME = booleanPreferencesKey("dark_theme")
         val HAPTICS = booleanPreferencesKey("haptics_enabled")
+        val SOUND_ENABLED = booleanPreferencesKey("sound_enabled")
         val COUNTRY_OVERRIDE = stringPreferencesKey("country_override_iso")
         val DAILY_REMINDERS = booleanPreferencesKey("daily_reminders_enabled")
         val TRANSACTION_ALERTS = booleanPreferencesKey("transaction_alerts_enabled")
@@ -104,6 +106,7 @@ class UserPreferencesRepository(private val context: Context) {
             language = AppLanguage.fromCode(prefs[Keys.LANGUAGE]),
             darkTheme = prefs[Keys.DARK_THEME] ?: true,
             hapticsEnabled = prefs[Keys.HAPTICS] ?: true,
+            soundEnabled = prefs[Keys.SOUND_ENABLED] ?: true,
             countryIso = activeIso,
             isAutoDetectedCountry = manualIso.isNullOrBlank(),
             dailyRemindersEnabled = prefs[Keys.DAILY_REMINDERS] ?: true,
@@ -147,6 +150,12 @@ class UserPreferencesRepository(private val context: Context) {
     suspend fun setHapticsEnabled(enabled: Boolean) {
         context.goatDataStore.edit { prefs ->
             prefs[Keys.HAPTICS] = enabled
+        }
+    }
+
+    suspend fun setSoundEnabled(enabled: Boolean) {
+        context.goatDataStore.edit { prefs ->
+            prefs[Keys.SOUND_ENABLED] = enabled
         }
     }
 

@@ -44,12 +44,15 @@ import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.EmojiEvents
 import androidx.compose.material.icons.rounded.MonetizationOn
 import androidx.compose.material.icons.rounded.TouchApp
+import androidx.compose.material.icons.rounded.VolumeOff
+import androidx.compose.material.icons.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.WorkspacePremium
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -94,6 +97,7 @@ import com.example.domain.BirrTapConfig
 import com.example.domain.LevelCatalog
 import com.example.localization.LocalStrings
 import com.example.ui.BirrTapUiState
+import com.example.ui.audio.rememberTapSoundEngine
 import com.example.ui.components.formatWholeNumber
 import com.example.ui.theme.LocalBirrTapColors
 import kotlinx.coroutines.delay
@@ -111,6 +115,7 @@ private data class FloatingTapParticle(
 fun TapArenaScreen(
     uiState: BirrTapUiState,
     onTapCoin: () -> Unit,
+    onToggleSound: (Boolean) -> Unit = {},
     onPurchaseTaps: (
         localAmount: Double,
         onSuccess: () -> Unit,
@@ -127,6 +132,7 @@ fun TapArenaScreen(
     var showTapPurchaseModal by remember { mutableStateOf(false) }
     val haptic = LocalHapticFeedback.current
     val density = LocalDensity.current
+    val soundEngine = rememberTapSoundEngine()
 
     val profile = uiState.profile
     val levelSpec = LevelCatalog.forLevel(profile.currentLevel)
@@ -168,10 +174,19 @@ fun TapArenaScreen(
 
     val triggerTap: (Offset?) -> Unit = { tapOffset ->
         onTapCoin()
+        val willMintCoin = currentProgress + 1 >= BirrTapConfig.TAPS_PER_COIN
+        if (uiState.preferences.soundEnabled) {
+            if (willMintCoin) {
+                soundEngine.playCoinMint()
+            } else {
+                soundEngine.playShieldTap(
+                    progressFraction = currentProgress.toFloat() / BirrTapConfig.TAPS_PER_COIN.toFloat()
+                )
+            }
+        }
         if (uiState.preferences.hapticsEnabled) {
             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
         }
-        val willMintCoin = currentProgress + 1 >= BirrTapConfig.TAPS_PER_COIN
         val fallbackPx = with(density) { 120.dp.toPx() }
         val px = tapOffset?.x ?: fallbackPx
         val py = tapOffset?.y ?: fallbackPx
@@ -408,33 +423,90 @@ fun TapArenaScreen(
 
             Spacer(modifier = Modifier.height(8.dp))
 
-            // Central Interactive Tap-to-Earn Medallion
+            // Central Interactive Tap-to-Earn Medallion + Quick Sound Toggle
             val ringSize = 266.dp
             val coinSize = 216.dp
             Box(
+                modifier = Modifier.fillMaxWidth(),
                 contentAlignment = Alignment.Center,
-                modifier = Modifier
-                    .size(ringSize)
-                    .testTag("tap_coin_button")
-                    .semantics {
-                        contentDescription = strings.tapCoinContentDesc
-                        role = Role.Button
-                        onClick {
-                            triggerTap(null)
-                            true
-                        }
-                    }
-                    .pointerInput(uiState.preferences.hapticsEnabled, currentProgress, levelSpec.coinsPer50Taps) {
-                        detectTapGestures(
-                            onPress = { offset ->
-                                isPressed = true
-                                triggerTap(offset)
-                                tryAwaitRelease()
-                                isPressed = false
-                            }
-                        )
-                    },
             ) {
+                Surface(
+                    shape = CircleShape,
+                    color = if (uiState.preferences.soundEnabled) {
+                        extended.gold.copy(alpha = 0.16f)
+                    } else {
+                        MaterialTheme.colorScheme.surfaceContainerHigh
+                    },
+                    border = BorderStroke(
+                        1.dp,
+                        if (uiState.preferences.soundEnabled) {
+                            extended.gold.copy(alpha = 0.55f)
+                        } else {
+                            MaterialTheme.colorScheme.outlineVariant
+                        },
+                    ),
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .size(48.dp),
+                ) {
+                    IconButton(
+                        onClick = {
+                            val nextEnabled = !uiState.preferences.soundEnabled
+                            onToggleSound(nextEnabled)
+                            if (nextEnabled) {
+                                soundEngine.playShieldTap(0.5f)
+                            }
+                        },
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .testTag("tap_sound_toggle_button"),
+                    ) {
+                        Icon(
+                            imageVector = if (uiState.preferences.soundEnabled) {
+                                Icons.Rounded.VolumeUp
+                            } else {
+                                Icons.Rounded.VolumeOff
+                            },
+                            contentDescription = strings.tapSoundToggleDesc(uiState.preferences.soundEnabled),
+                            tint = if (uiState.preferences.soundEnabled) {
+                                extended.gold
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            },
+                            modifier = Modifier.size(22.dp),
+                        )
+                    }
+                }
+
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .size(ringSize)
+                        .testTag("tap_coin_button")
+                        .semantics {
+                            contentDescription = strings.tapCoinContentDesc
+                            role = Role.Button
+                            onClick {
+                                triggerTap(null)
+                                true
+                            }
+                        }
+                        .pointerInput(
+                            uiState.preferences.hapticsEnabled,
+                            uiState.preferences.soundEnabled,
+                            currentProgress,
+                            levelSpec.coinsPer50Taps,
+                        ) {
+                            detectTapGestures(
+                                onPress = { offset ->
+                                    isPressed = true
+                                    triggerTap(offset)
+                                    tryAwaitRelease()
+                                    isPressed = false
+                                }
+                            )
+                        },
+                ) {
                 val goldColor = extended.gold
                 val emeraldColor = extended.emerald
                 val trackColor = MaterialTheme.colorScheme.outlineVariant
@@ -528,6 +600,7 @@ fun TapArenaScreen(
                         particle = particle,
                         onFinished = { particles.remove(particle) },
                     )
+                }
                 }
             }
 

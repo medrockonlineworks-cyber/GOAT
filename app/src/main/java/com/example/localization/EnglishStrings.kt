@@ -228,6 +228,11 @@ object EnglishStrings : AppStrings {
     override val darkModeSub = "Obsidian & gold dark interface"
     override val hapticFeedbackLabel = "Tap Vibration"
     override val hapticFeedbackSub = "Tactile feedback on every coin tap"
+    override val soundFeedbackLabel = "Shield Tap Sound"
+    override val soundFeedbackSub = "Crisp shield clink & coin chime on every tap"
+    override val tapSoundToggleDesc: (Boolean) -> String = { enabled ->
+        if (enabled) "Shield tap sound is on. Tap to mute." else "Shield tap sound is muted. Tap to turn on."
+    }
     override val savedAccountsSection = "Saved Bank & Universal Accounts"
     override val noSavedAccounts = "No saved payout accounts yet."
     override val deleteAccountDesc = "Delete saved account"

@@ -730,6 +730,7 @@ private fun BirrTapNavHost(
             TapArenaScreen(
                 uiState = uiState,
                 onTapCoin = viewModel::onCoinTapped,
+                onToggleSound = viewModel::setSoundEnabled,
                 onPurchaseTaps = viewModel::purchaseTaps,
                 onDismissReceipt = viewModel::dismissTransactionReceipt,
                 onNavigateToWallet = { onNavigateToTab(BirrTapRoutes.WALLET) },
@@ -791,6 +792,7 @@ private fun BirrTapNavHost(
                 onSelectCountryOverride = viewModel::setCountryOverride,
                 onToggleDarkTheme = viewModel::setDarkTheme,
                 onToggleHaptics = viewModel::setHapticsEnabled,
+                onToggleSound = viewModel::setSoundEnabled,
                 onToggleDailyReminders = { enabled ->
                     viewModel.setDailyRemindersEnabled(enabled)
                     if (enabled && !hasNotificationPermission) {

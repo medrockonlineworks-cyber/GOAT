@@ -277,6 +277,9 @@ interface AppStrings {
     val darkModeSub: String
     val hapticFeedbackLabel: String
     val hapticFeedbackSub: String
+    val soundFeedbackLabel: String
+    val soundFeedbackSub: String
+    val tapSoundToggleDesc: (Boolean) -> String
     val savedAccountsSection: String
     val noSavedAccounts: String
     val deleteAccountDesc: String

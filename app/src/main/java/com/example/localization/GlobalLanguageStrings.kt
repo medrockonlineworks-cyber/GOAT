@@ -152,6 +152,11 @@ object ArabicStrings : AppStrings by EnglishStrings {
     override val languageDescription = "اختر لغة التطبيق المفضلة"
     override val appearanceSection = "المظهر"
     override val darkModeLabel = "الوضع الداكن"
+    override val soundFeedbackLabel = "صوت النقر على الدرع"
+    override val soundFeedbackSub = "صوت نقر ذهبي ورنين العملة عند كل نقرة"
+    override val tapSoundToggleDesc: (Boolean) -> String = { enabled ->
+        if (enabled) "صوت النقر مفعّل. انقر لكتم الصوت." else "صوت النقر مكتوم. انقر للتشغيل."
+    }
     override val notificationsSection = "الإشعارات"
     override val allowNotificationsCta = "السماح بالإشعارات"
     override val appUpdatesSection = "تحديثات التطبيق"
@@ -328,6 +333,11 @@ object FrenchStrings : AppStrings by EnglishStrings {
     override val languageDescription = "Choisissez votre langue préférée"
     override val appearanceSection = "Apparence"
     override val darkModeLabel = "Mode Sombre"
+    override val soundFeedbackLabel = "Son du Bouclier"
+    override val soundFeedbackSub = "Son cristallin et carillon de pièce à chaque appui"
+    override val tapSoundToggleDesc: (Boolean) -> String = { enabled ->
+        if (enabled) "Son du bouclier activé. Appuyez pour couper." else "Son du bouclier coupé. Appuyez pour activer."
+    }
     override val notificationsSection = "Notifications"
     override val allowNotificationsCta = "Autoriser les Notifications"
     override val appUpdatesSection = "Mises à Jour"
@@ -504,6 +514,11 @@ object SwahiliStrings : AppStrings by EnglishStrings {
     override val languageDescription = "Chagua lugha unayopendelea"
     override val appearanceSection = "Muonekano"
     override val darkModeLabel = "Hali ya Giza"
+    override val soundFeedbackLabel = "Sauti ya Kugonga Ngao"
+    override val soundFeedbackSub = "Sauti safi ya ngao na mlio wa sarafu kila unapogonga"
+    override val tapSoundToggleDesc: (Boolean) -> String = { enabled ->
+        if (enabled) "Sauti ya kugonga imewashwa. Gonga kunyamazisha." else "Sauti ya kugonga imezimwa. Gonga kuwasha."
+    }
     override val notificationsSection = "Arifa"
     override val allowNotificationsCta = "Ruhusu Arifa"
     override val appUpdatesSection = "Masasisho ya App"

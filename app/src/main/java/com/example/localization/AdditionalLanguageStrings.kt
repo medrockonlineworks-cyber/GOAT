@@ -152,6 +152,11 @@ object AfanOromoStrings : AppStrings by EnglishStrings {
     override val languageDescription = "Afaan barbaaddu filadhu"
     override val appearanceSection = "Mul'ata"
     override val darkModeLabel = "Haala Dukkanaa"
+    override val soundFeedbackLabel = "Sagalee Tuqaa Gaachanaa"
+    override val soundFeedbackSub = "Yeroo gaachana tuqxu sagalee gaarii fi saantimaa"
+    override val tapSoundToggleDesc: (Boolean) -> String = { enabled ->
+        if (enabled) "Sagaleen tuqaa banaa dha. Cufuuf tuqi." else "Sagaleen tuqaa cufaa dha. Banuuf tuqi."
+    }
     override val notificationsSection = "Beeksisoota"
     override val allowNotificationsCta = "Beeksisa Hayyami"
     override val appUpdatesSection = "Haaromsuu Appii"
@@ -328,6 +333,11 @@ object TigrinyaStrings : AppStrings by EnglishStrings {
     override val languageDescription = "እትደልዮ ቋንቋ ምረጽ"
     override val appearanceSection = "ትርኢት"
     override val darkModeLabel = "ጸሊም ገጽ"
+    override val soundFeedbackLabel = "ድምጺ ንክኪ ዋልታ"
+    override val soundFeedbackSub = "ዋልታ ክትንክፍ ከለኻን ሳንቲም ክትረክብ ከለኻን ድምጺ"
+    override val tapSoundToggleDesc: (Boolean) -> String = { enabled ->
+        if (enabled) "ድምጺ ንክኪ ዋልታ ወሊዑ ኣሎ። ንምጥፋእ ጠውቕ።" else "ድምጺ ንክኪ ዋልታ ጠፊኡ ኣሎ። ንምውላዕ ጠውቕ።"
+    }
     override val notificationsSection = "መፍለጢታት"
     override val allowNotificationsCta = "መፍለጢ ፍቐድ"
     override val appUpdatesSection = "ምዕባለ ኣፕ"
@@ -504,6 +514,11 @@ object SomaliStrings : AppStrings by EnglishStrings {
     override val languageDescription = "Dooro luqadda aad rabto"
     override val appearanceSection = "Muuqaalka"
     override val darkModeLabel = "Habka Madow"
+    override val soundFeedbackLabel = "Codka Taabashada Gaashaanka"
+    override val soundFeedbackSub = "Codka gaashaanka iyo qadaadiicda mar kasta oo la taabto"
+    override val tapSoundToggleDesc: (Boolean) -> String = { enabled ->
+        if (enabled) "Codka taabashada wuu shidan yahay. Taabo si aad u aamusiso." else "Codka taabashada wuu dansan yahay. Taabo si aad u shiddo."
+    }
     override val notificationsSection = "Ogeysiisyada"
     override val allowNotificationsCta = "Oggolow Ogeysiisyada"
     override val appUpdatesSection = "Cusboonaysiinta App-ka"
