@@ -41,6 +41,14 @@ interface BirrTapDao {
     suspend fun getTransactionById(txId: Int): WalletTransactionEntity?
 
     @Query(
+        "SELECT * FROM wallet_transactions " +
+            "WHERE (type = 'RECHARGE' AND status = 'PENDING_APPROVAL') " +
+            "OR (type = 'WITHDRAWAL' AND status IN ('PENDING', 'TAX_SUBMITTED')) " +
+            "ORDER BY createdAt DESC"
+    )
+    suspend fun getPendingApprovableTransactionsOnce(): List<WalletTransactionEntity>
+
+    @Query(
         "SELECT COUNT(*) FROM wallet_transactions " +
             "WHERE type = 'RECHARGE' AND LOWER(accountIdentifier) = LOWER(:txRef) " +
             "AND status IN ('PENDING_APPROVAL', 'APPROVED', 'COMPLETED')"

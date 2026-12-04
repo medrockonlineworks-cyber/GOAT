@@ -32,9 +32,12 @@ object VerificationCodeEngine {
     const val EPOCH_SECONDS: Long = 1_767_225_600L // Jan 1, 2026 00:00:00 UTC
     const val MODULUS: Long = 60_466_176L // 36^5
     const val APP_VERIFICATION_SALT: String = "GOAT_VERIFY_SALT_2026_V1"
+    const val CLOCK_SKEW_GRACE_SECONDS: Long = 120L // 2-minute tolerance for offline device clock drift
 
     private val MODULUS_BIG: BigInteger = BigInteger.valueOf(MODULUS)
-    private val COUNTRY_PREFIXES = listOf("251", "254", "234", "971", "966", "27", "91", "44", "1")
+    private val COUNTRY_PREFIXES = listOf(
+        "251", "254", "256", "255", "234", "233", "971", "966", "27", "20", "91", "44", "1",
+    )
 
     private val AMBIGUOUS_CHAR_GROUPS: Map<Char, List<Char>> = mapOf(
         '0' to listOf('0', 'O'),
@@ -86,8 +89,12 @@ object VerificationCodeEngine {
         }
     }
 
+    /**
+     * Canonical alphanumeric normalization for bank FT codes and GOAT transaction numbers
+     * (e.g., `FT-26119-ABC12`, `FT 26119 ABC12`, and `FT26119ABC12` all produce `FT26119ABC12`).
+     */
     fun normalizeReference(rawRef: String): String {
-        return rawRef.trim().replace(" ", "").uppercase(Locale.US)
+        return rawRef.trim().filter { it.isLetterOrDigit() }.uppercase(Locale.US)
     }
 
     fun maskAccountNumber(rawAccount: String): String {
@@ -149,16 +156,50 @@ object VerificationCodeEngine {
         usedCodes: Set<String>,
         nowSeconds: Long = System.currentTimeMillis() / 1_000L,
     ): VerificationResult {
+        return verifyCodeForCandidates(
+            enteredCode = enteredCode,
+            candidatePhones = listOf(userPhone),
+            amount = amount,
+            candidateReferences = listOf(reference),
+            usedCodes = usedCodes,
+            nowSeconds = nowSeconds,
+        )
+    }
+
+    /**
+     * Verifies an offline admin-generated code against one or more candidate phone representations
+     * and one or more candidate FT codes / transaction numbers for a given transaction amount.
+     */
+    fun verifyCodeForCandidates(
+        enteredCode: String,
+        candidatePhones: Collection<String>,
+        amount: Double,
+        candidateReferences: Collection<String>,
+        usedCodes: Set<String>,
+        nowSeconds: Long = System.currentTimeMillis() / 1_000L,
+    ): VerificationResult {
         val rawClean = enteredCode.trim().uppercase(Locale.US).replace("-", "").replace(" ", "")
         if (rawClean.length != 10 || !rawClean.all { it.isLetterOrDigit() }) {
             return VerificationResult.InvalidFormat
         }
+        if (amount <= 0.0) {
+            return VerificationResult.Mismatch
+        }
         val enteredExpiry = rawClean.substring(0, 5)
         val enteredSig = rawClean.substring(5, 10)
 
-        val phoneVariants = buildPhoneVariants(userPhone)
+        val phoneVariants = linkedSetOf<String>().apply {
+            candidatePhones.forEach { addAll(buildPhoneVariants(it)) }
+            add("ALL")
+        }.toList()
         val amountVariants = buildAmountVariants(amount)
-        val refVariants = buildRefVariants(reference)
+        val refVariants = linkedSetOf<String>().apply {
+            candidateReferences.forEach { addAll(buildRefVariants(it)) }
+        }.toList()
+
+        if (refVariants.isEmpty()) {
+            return VerificationResult.Mismatch
+        }
 
         val expiryCandidates = buildAmbiguousVariants(enteredExpiry, maxVariants = 24)
         val sigCandidates = buildAmbiguousVariants(enteredSig, maxVariants = 32).toSet()
@@ -180,7 +221,7 @@ object VerificationCodeEngine {
                                 matchedUsedCode = canonical
                                 continue
                             }
-                            if (nowSeconds > expEpochSec) {
+                            if (nowSeconds > expEpochSec + CLOCK_SKEW_GRACE_SECONDS) {
                                 matchedExpiredCode = canonical
                                 continue
                             }
@@ -220,6 +261,7 @@ object VerificationCodeEngine {
         if (normalized.isNotBlank()) list.add(normalized)
         if (digits.isNotBlank()) list.add(digits)
         if (digits.length > 9) list.add(digits.takeLast(9))
+        if (digits.length > 10) list.add(digits.takeLast(10))
         list.add("ALL")
         return list.toList()
     }
@@ -236,8 +278,10 @@ object VerificationCodeEngine {
 
     private fun buildRefVariants(rawRef: String): List<String> {
         val list = linkedSetOf<String>()
-        val norm = normalizeReference(rawRef)
-        if (norm.isNotBlank()) list.add(norm)
+        val normAlphaNum = normalizeReference(rawRef)
+        if (normAlphaNum.isNotBlank()) list.add(normAlphaNum)
+        val spaceStripped = rawRef.trim().replace(" ", "").uppercase(Locale.US)
+        if (spaceStripped.isNotBlank()) list.add(spaceStripped)
         val trimmedUpper = rawRef.trim().uppercase(Locale.US)
         if (trimmedUpper.isNotBlank()) list.add(trimmedUpper)
         return list.toList()

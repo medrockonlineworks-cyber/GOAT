@@ -65,6 +65,71 @@ class ExampleUnitTest {
     }
 
     @Test
+    fun verificationCodeEngine_crossDeviceLocalApprovalForRechargeAndWithdraw() {
+        val now = 1_800_000_000L
+
+        // 1. Admin on Device A generates code for a user's Recharge using Phone + Amount + FT Code (with dashes/spaces)
+        val rechargeCode = VerificationCodeEngine.generateCode(
+            phone = "+251 911 223 344",
+            amount = "1,500",
+            reference = "FT-26119-ABC12",
+            expiryMinutesFromNow = 60,
+            nowSeconds = now,
+        )
+        // User on Device B has local phone "0911223344" and FT code "FT26119ABC12"
+        val rechargeResult = VerificationCodeEngine.verifyCodeForCandidates(
+            enteredCode = rechargeCode.code,
+            candidatePhones = listOf("0911223344"),
+            amount = 1500.0,
+            candidateReferences = listOf("FT26119ABC12", "RCH-CBE-991122"),
+            usedCodes = emptySet(),
+            nowSeconds = now + 90,
+        )
+        assertTrue(rechargeResult is VerificationResult.Valid)
+
+        // Wrong user's device phone must NOT approve the code
+        val wrongPhoneResult = VerificationCodeEngine.verifyCodeForCandidates(
+            enteredCode = rechargeCode.code,
+            candidatePhones = listOf("0988776655"),
+            amount = 1500.0,
+            candidateReferences = listOf("FT26119ABC12"),
+            usedCodes = emptySet(),
+            nowSeconds = now + 90,
+        )
+        assertEquals(VerificationResult.Mismatch, wrongPhoneResult)
+
+        // 2. Admin on Device A generates code for a user's Withdrawal using Phone + Amount + Transaction Number
+        val withdrawCode = VerificationCodeEngine.generateCode(
+            phone = "0911223344",
+            amount = "50000",
+            reference = "WDCBE847291",
+            expiryMinutesFromNow = 60,
+            nowSeconds = now,
+        )
+        // User on Device B has stored Transaction Number "WD-CBE-847291" and phone "+251911223344"
+        val withdrawResult = VerificationCodeEngine.verifyCodeForCandidates(
+            enteredCode = withdrawCode.code,
+            candidatePhones = listOf("+251911223344"),
+            amount = 50_000.0,
+            candidateReferences = listOf("WD-CBE-847291", "1000123456789"),
+            usedCodes = emptySet(),
+            nowSeconds = now + 120,
+        )
+        assertTrue(withdrawResult is VerificationResult.Valid)
+
+        // Wrong amount must NOT approve the withdrawal
+        val wrongAmountResult = VerificationCodeEngine.verifyCodeForCandidates(
+            enteredCode = withdrawCode.code,
+            candidatePhones = listOf("+251911223344"),
+            amount = 60_000.0,
+            candidateReferences = listOf("WD-CBE-847291"),
+            usedCodes = emptySet(),
+            nowSeconds = now + 120,
+        )
+        assertEquals(VerificationResult.Mismatch, wrongAmountResult)
+    }
+
+    @Test
     fun adminPhoneRecognition_acceptsFormattedVariantsAndRejectsOthers() {
         assertTrue(PasswordSecurity.isReservedAdminPhone("0926193920"))
         assertTrue(PasswordSecurity.isReservedAdminPhone("+251926193920"))

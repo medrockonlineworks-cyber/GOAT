@@ -93,6 +93,7 @@ import com.example.ui.BirrTapUiState
 import com.example.ui.components.InlineVerificationCodeBar
 import com.example.ui.components.ProviderMonogramBadge
 import com.example.ui.components.ReceiptImagePreviewDialog
+import com.example.ui.components.UniversalOfflineCodeVerifyCard
 import com.example.ui.components.formatUsd
 import com.example.ui.components.formatWholeNumber
 import com.example.ui.theme.LocalBirrTapColors
@@ -122,6 +123,11 @@ fun WalletScreen(
     ) -> Unit,
     onVerifyTransactionWithCode: (
         txId: Int,
+        enteredCode: String,
+        onSuccess: (WalletTransactionEntity) -> Unit,
+        onError: (String) -> Unit,
+    ) -> Unit,
+    onVerifyAnyPendingCode: (
         enteredCode: String,
         onSuccess: (WalletTransactionEntity) -> Unit,
         onError: (String) -> Unit,
@@ -207,6 +213,12 @@ fun WalletScreen(
         uiState.walletTransactions.filter { it.type == "RECHARGE" && it.status == "PENDING_APPROVAL" }
     }
 
+    val pendingWithdrawals = remember(uiState.walletTransactions) {
+        uiState.walletTransactions.filter {
+            it.type == "WITHDRAWAL" && it.status in listOf("PENDING", "TAX_SUBMITTED")
+        }
+    }
+
     val handleVerifyCode: (Int, String, () -> Unit, (String) -> Unit) -> Unit = { txId, code, onOk, onErr ->
         onVerifyTransactionWithCode(
             txId,
@@ -219,6 +231,22 @@ fun WalletScreen(
                     "Withdrawal verified & approved ($amtStr)!" to true
                 }
                 onOk()
+            },
+            onErr,
+        )
+    }
+
+    val handleVerifyAnyCode: (String, (WalletTransactionEntity) -> Unit, (String) -> Unit) -> Unit = { code, onOk, onErr ->
+        onVerifyAnyPendingCode(
+            code,
+            { approved ->
+                val amtStr = formatRecordedCurrency(abs(approved.localAmountDelta), approved.currencyCode)
+                operatorFeedbackBanner = if (approved.type == "RECHARGE") {
+                    "Recharge approved offline! +$amtStr credited to your wallet." to true
+                } else {
+                    "Withdrawal approved offline ($amtStr • ${approved.referenceCode})!" to true
+                }
+                onOk(approved)
             },
             onErr,
         )
@@ -476,6 +504,16 @@ fun WalletScreen(
                     }
                 }
 
+                if (pendingRecharges.isNotEmpty() || pendingWithdrawals.isNotEmpty()) {
+                    item(key = "history_universal_code_card") {
+                        UniversalOfflineCodeVerifyCard(
+                            pendingRechargeCount = pendingRecharges.size,
+                            pendingWithdrawalCount = pendingWithdrawals.size,
+                            onVerifyAnyCode = handleVerifyAnyCode,
+                        )
+                    }
+                }
+
                 if (uiState.walletTransactions.isEmpty()) {
                     item(key = "empty_history") {
                         Card(
@@ -659,6 +697,17 @@ fun WalletScreen(
                             }
                         }
 
+                        // Universal Offline Admin Approval Code Card (auto-detects Recharge or Withdrawal!)
+                        if (pendingRecharges.isNotEmpty() || pendingWithdrawals.isNotEmpty()) {
+                            item(key = "wallet_universal_code_card") {
+                                UniversalOfflineCodeVerifyCard(
+                                    pendingRechargeCount = pendingRecharges.size,
+                                    pendingWithdrawalCount = pendingWithdrawals.size,
+                                    onVerifyAnyCode = handleVerifyAnyCode,
+                                )
+                            }
+                        }
+
                         // Pending Recharge Verification Queue (Inline Admin Code Verification + Optional Admin Approve/Reject)
                         if (!isWithdraw && pendingRecharges.isNotEmpty()) {
                             item(key = "pending_recharges_review_section") {
@@ -669,6 +718,18 @@ fun WalletScreen(
                                     onVerifyCode = handleVerifyCode,
                                     onApprove = handleApprove,
                                     onReject = handleReject,
+                                )
+                            }
+                        }
+
+                        // Pending Withdrawals Verification Queue (Inline Admin Code Verification + Tax Proof CTA)
+                        if (isWithdraw && pendingWithdrawals.isNotEmpty()) {
+                            item(key = "pending_withdrawals_review_section") {
+                                PendingWithdrawalsReviewSection(
+                                    pendingWithdrawals = pendingWithdrawals,
+                                    language = language,
+                                    onOpenTaxModal = { tx -> taxModalTx = tx },
+                                    onVerifyCode = handleVerifyCode,
                                 )
                             }
                         }
@@ -1697,6 +1758,217 @@ private fun PendingRechargesReviewSection(
                                 }
                             }
                         }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PendingWithdrawalsReviewSection(
+    pendingWithdrawals: List<WalletTransactionEntity>,
+    language: AppLanguage,
+    onOpenTaxModal: (WalletTransactionEntity) -> Unit,
+    onVerifyCode: (Int, String, () -> Unit, (String) -> Unit) -> Unit,
+) {
+    val extended = LocalBirrTapColors.current
+    Card(
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        ),
+        border = BorderStroke(1.5.dp, extended.gold.copy(alpha = 0.6f)),
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("pending_withdrawals_review_card"),
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.HourglassTop,
+                        contentDescription = null,
+                        tint = extended.goldText,
+                        modifier = Modifier.size(20.dp),
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = "Pending Withdrawals",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                }
+                Surface(
+                    shape = RoundedCornerShape(50),
+                    color = extended.gold.copy(alpha = 0.18f),
+                    border = BorderStroke(1.dp, extended.gold.copy(alpha = 0.55f)),
+                ) {
+                    Text(
+                        text = "${pendingWithdrawals.size} Pending",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = extended.goldText,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                    )
+                }
+            }
+
+            Text(
+                text = "Share your Phone, Amount, and Transaction Number (or Tax FT Code) with Admin to get an offline approval code.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+
+            pendingWithdrawals.forEachIndexed { index, tx ->
+                if (index > 0) {
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                }
+                val provider = PaymentCatalog.findById(tx.providerId)
+                val formattedDate = remember(tx.createdAt) {
+                    SimpleDateFormat("MMM d, HH:mm", Locale.US).format(Date(tx.createdAt))
+                }
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = MaterialTheme.colorScheme.surface,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(
+                        modifier = Modifier.padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.weight(1f),
+                            ) {
+                                ProviderMonogramBadge(
+                                    shortCode = provider?.shortCode ?: "WD",
+                                    brandColor = provider?.brandColor ?: extended.gold,
+                                    size = 38.dp,
+                                    providerId = provider?.id ?: tx.providerId,
+                                )
+                                Spacer(modifier = Modifier.width(10.dp))
+                                Column {
+                                    Text(
+                                        text = provider?.localizedName(language) ?: tx.title,
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    Text(
+                                        text = "${tx.accountHolderName} • $formattedDate",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                            }
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = "-${formatRecordedCurrency(abs(tx.localAmountDelta), tx.currencyCode)}",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = extended.goldText,
+                            )
+                        }
+
+                        // Transaction Number (and Tax FT Code if submitted)
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = extended.gold.copy(alpha = 0.12f),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 10.dp, vertical = 7.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text(
+                                        text = "Transaction No.",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                    Text(
+                                        text = tx.referenceCode,
+                                        style = MaterialTheme.typography.labelLarge,
+                                        fontFamily = FontFamily.Monospace,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                    )
+                                }
+                                if (tx.taxRef.isNotBlank()) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Text(
+                                            text = "Tax FT Code",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                        Text(
+                                            text = tx.taxRef,
+                                            style = MaterialTheme.typography.labelLarge,
+                                            fontFamily = FontFamily.Monospace,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            color = extended.goldText,
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        if (tx.status == "PENDING") {
+                            OutlinedButton(
+                                onClick = { onOpenTaxModal(tx) },
+                                shape = RoundedCornerShape(12.dp),
+                                border = BorderStroke(1.dp, extended.gold),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .defaultMinSize(minHeight = 48.dp)
+                                    .testTag("withdraw_tab_submit_tax_${tx.id}"),
+                            ) {
+                                Text(
+                                    text = "Submit Tax Reference & Receipt",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.Bold,
+                                    color = extended.goldText,
+                                )
+                            }
+                        }
+
+                        InlineVerificationCodeBar(
+                            txId = tx.id,
+                            onVerifyCode = onVerifyCode,
+                            title = "Admin Verification Code (Approve Withdrawal)",
+                        )
                     }
                 }
             }

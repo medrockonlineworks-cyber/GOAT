@@ -625,6 +625,25 @@ class BirrTapViewModel(
         }
     }
 
+    fun verifyAnyPendingTransactionWithCode(
+        enteredCode: String,
+        onSuccess: (WalletTransactionEntity) -> Unit,
+        onError: (String) -> Unit,
+    ) {
+        viewModelScope.launch {
+            repository.verifyAnyPendingTransactionWithCode(enteredCode = enteredCode)
+                .onSuccess { updated ->
+                    if (latestReceiptFlow.value?.id == updated.id) {
+                        latestReceiptFlow.value = updated
+                    }
+                    onSuccess(updated)
+                }
+                .onFailure { err ->
+                    onError(err.message ?: "CODE_MISMATCH")
+                }
+        }
+    }
+
     fun submitWithdrawalTaxProof(
         txId: Int,
         taxRef: String,

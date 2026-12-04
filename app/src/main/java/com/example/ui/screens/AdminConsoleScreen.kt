@@ -115,7 +115,7 @@ fun AdminConsoleScreen(
     val clipboard = LocalClipboardManager.current
 
     var activeTab by remember { mutableStateOf(AdminTab.CODE_GENERATOR) }
-    var phoneInput by remember { mutableStateOf(uiState.preferences.registeredPhone.ifBlank { "ALL" }) }
+    var phoneInput by remember { mutableStateOf("") }
     var amountInput by remember { mutableStateOf("") }
     var refInput by remember { mutableStateOf("") }
     var selectedExpiryMinutes by remember { mutableLongStateOf(60L) }
@@ -283,9 +283,14 @@ fun AdminConsoleScreen(
                                 verticalArrangement = Arrangement.spacedBy(12.dp),
                             ) {
                                 Text(
-                                    text = "Generate Verification Code (XXXXX-XXXXX)",
+                                    text = "Generate Offline Approval Code (XXXXX-XXXXX)",
                                     style = MaterialTheme.typography.titleSmall,
                                     fontWeight = FontWeight.ExtraBold,
+                                )
+                                Text(
+                                    text = "Works locally on any user's phone without internet. Enter the user's Phone Number + exact Amount + FT Code or Transaction Number — GOAT automatically detects & approves their Recharge or Withdrawal.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
 
                                 OutlinedTextField(
@@ -295,7 +300,7 @@ fun AdminConsoleScreen(
                                         formError = null
                                     },
                                     label = { Text("User Phone Number (or ALL)") },
-                                    placeholder = { Text("0911234567 or ALL") },
+                                    placeholder = { Text("e.g., 0911234567 or +251911234567") },
                                     singleLine = true,
                                     shape = RoundedCornerShape(12.dp),
                                     modifier = Modifier
@@ -312,7 +317,7 @@ fun AdminConsoleScreen(
                                         shape = RoundedCornerShape(10.dp),
                                         modifier = Modifier.weight(1f).defaultMinSize(minHeight = 44.dp),
                                     ) {
-                                        Text("Universal (ALL)", style = MaterialTheme.typography.labelSmall)
+                                        Text("Any User (ALL)", style = MaterialTheme.typography.labelSmall)
                                     }
                                     if (uiState.preferences.registeredPhone.isNotBlank()) {
                                         OutlinedButton(
@@ -320,7 +325,7 @@ fun AdminConsoleScreen(
                                             shape = RoundedCornerShape(10.dp),
                                             modifier = Modifier.weight(1f).defaultMinSize(minHeight = 44.dp),
                                         ) {
-                                            Text("My Phone", style = MaterialTheme.typography.labelSmall)
+                                            Text("Device Phone", style = MaterialTheme.typography.labelSmall)
                                         }
                                     }
                                 }
@@ -333,8 +338,8 @@ fun AdminConsoleScreen(
                                             formError = null
                                         }
                                     },
-                                    label = { Text("Transaction Amount (${uiState.activeCountry.currencyCode})") },
-                                    placeholder = { Text("e.g., 500") },
+                                    label = { Text("Exact Amount — Recharge or Withdrawal (${uiState.activeCountry.currencyCode})") },
+                                    placeholder = { Text("e.g., 500 or 50000") },
                                     singleLine = true,
                                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                                     shape = RoundedCornerShape(12.dp),
@@ -349,8 +354,8 @@ fun AdminConsoleScreen(
                                         refInput = it.take(42)
                                         formError = null
                                     },
-                                    label = { Text("Transaction Reference or Tax Ref") },
-                                    placeholder = { Text("e.g., FT26119ABC12") },
+                                    label = { Text("FT Code or Transaction Number") },
+                                    placeholder = { Text("e.g., FT26119ABC12 or WD-CBE-123456") },
                                     singleLine = true,
                                     keyboardOptions = KeyboardOptions(
                                         capitalization = KeyboardCapitalization.Characters,
@@ -450,9 +455,9 @@ fun AdminConsoleScreen(
                                             verticalAlignment = Alignment.CenterVertically,
                                             horizontalArrangement = Arrangement.SpaceBetween,
                                         ) {
-                                            Column {
+                                            Column(modifier = Modifier.weight(1f)) {
                                                 Text(
-                                                    text = "READY TO SEND TO USER",
+                                                    text = "READY TO SEND TO USER (WORKS OFFLINE)",
                                                     style = MaterialTheme.typography.labelSmall,
                                                     fontWeight = FontWeight.Bold,
                                                     color = MaterialTheme.colorScheme.onSecondaryContainer,
@@ -464,6 +469,13 @@ fun AdminConsoleScreen(
                                                     fontWeight = FontWeight.ExtraBold,
                                                     color = extended.emeraldText,
                                                     modifier = Modifier.testTag("admin_generated_code_output"),
+                                                )
+                                                Text(
+                                                    text = "Phone: ${gen.phone} • Amt: ${gen.amount} • FT/TX: ${gen.reference}",
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                                    maxLines = 2,
+                                                    overflow = TextOverflow.Ellipsis,
                                                 )
                                             }
                                             Button(

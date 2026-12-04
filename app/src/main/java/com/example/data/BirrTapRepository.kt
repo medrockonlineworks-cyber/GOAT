@@ -616,6 +616,71 @@ class BirrTapRepository(
         return Result.success(updated)
     }
 
+    private fun candidatePhonesForTransaction(
+        tx: WalletTransactionEntity,
+        prefs: UserPreferences,
+    ): List<String> = buildList {
+        if (tx.userPhone.isNotBlank()) add(tx.userPhone)
+        if (prefs.registeredPhone.isNotBlank()) add(prefs.registeredPhone)
+    }
+
+    private fun candidateRefsForTransaction(tx: WalletTransactionEntity): List<String> = buildList {
+        if (tx.type == "WITHDRAWAL") {
+            if (tx.taxRef.isNotBlank()) add(tx.taxRef)
+            if (tx.referenceCode.isNotBlank()) add(tx.referenceCode)
+            if (tx.accountIdentifier.isNotBlank()) add(tx.accountIdentifier)
+        } else {
+            if (tx.accountIdentifier.isNotBlank()) add(tx.accountIdentifier)
+            if (tx.referenceCode.isNotBlank()) add(tx.referenceCode)
+        }
+    }
+
+    private suspend fun finalizeVerifiedTransaction(
+        tx: WalletTransactionEntity,
+        canonicalCode: String,
+    ): Result<WalletTransactionEntity> {
+        return when (tx.type) {
+            "RECHARGE" -> {
+                val approved = dao.verifyAndApproveRechargeWithCode(
+                    txId = tx.id,
+                    canonicalCode = canonicalCode,
+                    todayKey = currentDayKey(),
+                ) ?: return Result.failure(IllegalStateException("CODE_ALREADY_USED"))
+                val amountFormatted = formatTxLocalAmount(approved.localAmountDelta, approved.currencyCode)
+                GoatWorkScheduler.enqueueTransactionNotification(
+                    context = appContext,
+                    txId = approved.id,
+                    txType = "RECHARGE_APPROVED",
+                    referenceCode = approved.accountIdentifier,
+                    methodLabel = approved.title,
+                    amountSummary = amountFormatted,
+                    delaySeconds = 1L,
+                    markCompleted = false,
+                )
+                Result.success(approved)
+            }
+            "WITHDRAWAL" -> {
+                val approved = dao.verifyAndApproveWithdrawalWithCode(
+                    txId = tx.id,
+                    canonicalCode = canonicalCode,
+                ) ?: return Result.failure(IllegalStateException("CODE_ALREADY_USED"))
+                val amountFormatted = formatTxLocalAmount(abs(approved.localAmountDelta), approved.currencyCode)
+                GoatWorkScheduler.enqueueTransactionNotification(
+                    context = appContext,
+                    txId = approved.id,
+                    txType = "WITHDRAWAL_APPROVED",
+                    referenceCode = approved.taxRef.ifBlank { approved.referenceCode },
+                    methodLabel = approved.title,
+                    amountSummary = amountFormatted,
+                    delaySeconds = 1L,
+                    markCompleted = false,
+                )
+                Result.success(approved)
+            }
+            else -> Result.failure(IllegalStateException("Unsupported transaction type"))
+        }
+    }
+
     suspend fun verifyTransactionWithCode(
         txId: Int,
         enteredCode: String,
@@ -624,69 +689,76 @@ class BirrTapRepository(
             ?: return Result.failure(IllegalStateException("Transaction not found"))
         val prefs = preferencesRepository.preferencesFlow.first()
         val usedSet = dao.getUsedVerificationCodesOnce().toSet()
-        val phoneForTx = tx.userPhone.ifBlank { prefs.registeredPhone }
+        val candidatePhones = candidatePhonesForTransaction(tx, prefs)
+        val candidateRefs = candidateRefsForTransaction(tx)
         val amountAbs = abs(tx.localAmountDelta)
 
-        // For withdrawals with taxRef submitted, check against taxRef first, then referenceCode/accountIdentifier
-        val candidateRefs = buildList {
-            if (tx.type == "WITHDRAWAL") {
-                if (tx.taxRef.isNotBlank()) add(tx.taxRef)
-                add(tx.referenceCode)
-                add(tx.accountIdentifier)
-            } else {
-                add(tx.accountIdentifier)
-                add(tx.referenceCode)
-            }
-        }
-
         val verification = withContext(Dispatchers.Default) {
-            var bestError: VerificationResult = VerificationResult.Mismatch
-            for (ref in candidateRefs) {
-                val res = VerificationCodeEngine.verifyCode(
-                    enteredCode = enteredCode,
-                    userPhone = phoneForTx,
-                    amount = amountAbs,
-                    reference = ref,
-                    usedCodes = usedSet,
-                )
-                if (res is VerificationResult.Valid) return@withContext res
-                if (res is VerificationResult.AlreadyUsed || res is VerificationResult.Expired) {
-                    bestError = res
-                } else if (res is VerificationResult.InvalidFormat && bestError is VerificationResult.Mismatch) {
-                    bestError = res
-                }
-            }
-            bestError
+            VerificationCodeEngine.verifyCodeForCandidates(
+                enteredCode = enteredCode,
+                candidatePhones = candidatePhones,
+                amount = amountAbs,
+                candidateReferences = candidateRefs,
+                usedCodes = usedSet,
+            )
         }
 
         return when (verification) {
+            is VerificationResult.Valid -> finalizeVerifiedTransaction(tx, verification.canonicalCode)
+            VerificationResult.InvalidFormat -> Result.failure(IllegalArgumentException("CODE_INVALID_FORMAT"))
+            VerificationResult.AlreadyUsed -> Result.failure(IllegalStateException("CODE_ALREADY_USED"))
+            VerificationResult.Expired -> Result.failure(IllegalStateException("CODE_EXPIRED"))
+            VerificationResult.Mismatch -> Result.failure(IllegalArgumentException("CODE_MISMATCH"))
+        }
+    }
+
+    /**
+     * Automatically matches an Admin-generated offline code (bound to Phone + Amount + FT Code / Transaction Number)
+     * against ALL pending local Recharges and Withdrawals on this device and approves the matching transaction.
+     */
+    suspend fun verifyAnyPendingTransactionWithCode(
+        enteredCode: String,
+    ): Result<WalletTransactionEntity> {
+        val rawClean = enteredCode.trim().uppercase(Locale.US).replace("-", "").replace(" ", "")
+        if (rawClean.length != 10 || !rawClean.all { it.isLetterOrDigit() }) {
+            return Result.failure(IllegalArgumentException("CODE_INVALID_FORMAT"))
+        }
+        val pendingList = dao.getPendingApprovableTransactionsOnce()
+        if (pendingList.isEmpty()) {
+            return Result.failure(IllegalStateException("NO_PENDING_TRANSACTIONS"))
+        }
+        val prefs = preferencesRepository.preferencesFlow.first()
+        val usedSet = dao.getUsedVerificationCodesOnce().toSet()
+
+        val matchOutcome: Pair<WalletTransactionEntity?, VerificationResult> = withContext(Dispatchers.Default) {
+            var bestError: VerificationResult = VerificationResult.Mismatch
+            for (tx in pendingList) {
+                val res = VerificationCodeEngine.verifyCodeForCandidates(
+                    enteredCode = enteredCode,
+                    candidatePhones = candidatePhonesForTransaction(tx, prefs),
+                    amount = abs(tx.localAmountDelta),
+                    candidateReferences = candidateRefsForTransaction(tx),
+                    usedCodes = usedSet,
+                )
+                if (res is VerificationResult.Valid) {
+                    return@withContext tx to res
+                }
+                if (res is VerificationResult.AlreadyUsed) {
+                    bestError = res
+                } else if (res is VerificationResult.Expired && bestError !is VerificationResult.AlreadyUsed) {
+                    bestError = res
+                }
+            }
+            null to bestError
+        }
+
+        val matchedTx = matchOutcome.first
+        return when (val result = matchOutcome.second) {
             is VerificationResult.Valid -> {
-                if (tx.type == "RECHARGE") {
-                    val approved = dao.verifyAndApproveRechargeWithCode(
-                        txId = txId,
-                        canonicalCode = verification.canonicalCode,
-                        todayKey = currentDayKey(),
-                    ) ?: return Result.failure(IllegalStateException("CODE_ALREADY_USED"))
-                    val amountFormatted = formatTxLocalAmount(approved.localAmountDelta, approved.currencyCode)
-                    GoatWorkScheduler.enqueueTransactionNotification(
-                        context = appContext,
-                        txId = approved.id,
-                        txType = "RECHARGE_APPROVED",
-                        referenceCode = approved.accountIdentifier,
-                        methodLabel = approved.title,
-                        amountSummary = amountFormatted,
-                        delaySeconds = 1L,
-                        markCompleted = false,
-                    )
-                    Result.success(approved)
-                } else if (tx.type == "WITHDRAWAL") {
-                    val approved = dao.verifyAndApproveWithdrawalWithCode(
-                        txId = txId,
-                        canonicalCode = verification.canonicalCode,
-                    ) ?: return Result.failure(IllegalStateException("CODE_ALREADY_USED"))
-                    Result.success(approved)
+                if (matchedTx == null) {
+                    Result.failure(IllegalArgumentException("CODE_MISMATCH"))
                 } else {
-                    Result.failure(IllegalStateException("Unsupported transaction type"))
+                    finalizeVerifiedTransaction(matchedTx, result.canonicalCode)
                 }
             }
             VerificationResult.InvalidFormat -> Result.failure(IllegalArgumentException("CODE_INVALID_FORMAT"))

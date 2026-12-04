@@ -754,6 +754,7 @@ private fun BirrTapNavHost(
                 onSelectCountryOverride = viewModel::setCountryOverride,
                 onSubmitRecharge = viewModel::submitRecharge,
                 onVerifyTransactionWithCode = viewModel::verifyTransactionWithCode,
+                onVerifyAnyPendingCode = viewModel::verifyAnyPendingTransactionWithCode,
                 onSubmitWithdrawalTaxProof = viewModel::submitWithdrawalTaxProof,
                 onSaveRegisteredWithdrawalAccount = viewModel::saveRegisteredWithdrawalAccount,
                 onApproveRecharge = viewModel::approveRecharge,

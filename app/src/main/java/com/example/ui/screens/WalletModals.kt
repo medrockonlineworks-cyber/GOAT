@@ -1047,16 +1047,23 @@ fun WalletReceiptDialog(
                     label = if (receipt.type == "RECHARGE") strings.bankTxIdLabel else strings.recipientLabel,
                     value = receipt.accountIdentifier,
                 )
+                if ((isPendingRecharge || isPendingWithdrawal) && receipt.userPhone.isNotBlank()) {
+                    ReceiptLine("Account Phone", receipt.userPhone)
+                }
                 ReceiptLine(strings.amountLabel, amountSummary)
                 ReceiptLine(strings.statusLabel, statusText)
 
-                // Inline Admin Verification Code right on Recharge Submitted confirmation screen!
-                if (isPendingRecharge && onVerifyCode != null) {
+                // Inline Admin Verification Code right on pending Recharge OR Withdrawal confirmation screen!
+                if ((isPendingRecharge || isPendingWithdrawal) && onVerifyCode != null) {
                     Spacer(modifier = Modifier.height(6.dp))
                     InlineVerificationCodeBar(
                         txId = receipt.id,
                         onVerifyCode = onVerifyCode,
-                        title = "Admin Verification Code (Instant Credit)",
+                        title = if (isPendingRecharge) {
+                            "Admin Verification Code (Instant Credit)"
+                        } else {
+                            "Admin Verification Code (Approve Withdrawal)"
+                        },
                     )
                 }
 

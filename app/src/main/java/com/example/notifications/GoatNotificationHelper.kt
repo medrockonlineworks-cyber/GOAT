@@ -267,6 +267,15 @@ object GoatNotificationHelper {
                         "Your deposit of $amountSummary via $methodLabel could not be verified and was rejected. Ref: $referenceCode"
                 }
             }
+            "WITHDRAWAL_APPROVED" -> {
+                if (isAmharic) {
+                    "GOAT • የገንዘብ ማውጣት ጥያቄዎ ጸድቋል!" to
+                        "ወደ $methodLabel የተጠየቀው $amountSummary ማውጣት በኮድ ተረጋግጦ ጸድቋል። ማጣቀሻ፡ $referenceCode"
+                } else {
+                    "GOAT • Withdrawal Approved!" to
+                        "Your withdrawal of $amountSummary via $methodLabel was verified and approved. Ref: $referenceCode"
+                }
+            }
             else -> {
                 // WITHDRAWAL (Bank / Universal transfer processed)
                 if (isAmharic) {
