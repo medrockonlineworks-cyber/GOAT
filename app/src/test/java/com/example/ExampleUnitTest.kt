@@ -378,8 +378,9 @@ class ExampleUnitTest {
         )
         assertEquals(GiftBonusVerifyResult.AlreadyRedeemed, replayRedeem)
 
-        // 9. Share message includes APK release download URL and Inviter Code
+        // 9. Share message includes direct 1-click GOAT.apk download URL and Inviter Code
         val shareText = InviteGiftCodeEngine.buildInviteShareMessage(inviterName, inviterCode)
+        assertTrue(InviteGiftCodeEngine.APK_DOWNLOAD_URL.endsWith("/releases/latest/download/GOAT.apk"))
         assertTrue(shareText.contains(InviteGiftCodeEngine.APK_DOWNLOAD_URL))
         assertTrue(shareText.contains(inviterCode))
     }

@@ -147,6 +147,7 @@ jobs:
       - name: Prepare APK files
         run: |
           cp app/build/outputs/apk/debug/app-debug.apk GOAT-debug.apk
+          cp app/build/outputs/apk/debug/app-debug.apk GOAT.apk
           cp app/build/outputs/apk/debug/app-debug.apk "GOAT-v${{ steps.version.outputs.name }}.apk"
 
       - name: Upload GOAT APK artifact
@@ -164,10 +165,11 @@ jobs:
           VER_NAME: ${{ steps.version.outputs.name }}
         run: |
           APK_FILE="GOAT-v${VER_NAME}.apk"
+          STABLE_APK="GOAT.apk"
           if gh release view "$TAG_NAME" >/dev/null 2>&1; then
-            gh release upload "$TAG_NAME" "$APK_FILE" --clobber
+            gh release upload "$TAG_NAME" "$STABLE_APK" "$APK_FILE" --clobber
           else
-            gh release create "$TAG_NAME" "$APK_FILE" \
+            gh release create "$TAG_NAME" "$STABLE_APK" "$APK_FILE" \
               --target "$GITHUB_SHA" \
               --latest \
               --title "GOAT v${VER_NAME}" \

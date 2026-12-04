@@ -48,7 +48,7 @@ sealed interface GiftBonusVerifyResult {
  */
 object InviteGiftCodeEngine {
     const val INVITE_BONUS_COINS: Int = 5
-    const val APK_DOWNLOAD_URL: String = "https://github.com/medrockonlineworks-cyber/GOAT/releases/latest"
+    const val APK_DOWNLOAD_URL: String = "https://github.com/medrockonlineworks-cyber/GOAT/releases/latest/download/GOAT.apk"
 
     private const val INVITER_PREFIX = "GOAT-INV-"
     private const val GIFT_PREFIX = "GOAT-GIFT-"
@@ -217,7 +217,7 @@ object InviteGiftCodeEngine {
     ): String = buildString {
         appendLine("Join me on GOAT and earn GOAT Coins!")
         appendLine()
-        appendLine("1. Download GOAT APK here:")
+        appendLine("1. Tap to download GOAT.apk directly:")
         appendLine(APK_DOWNLOAD_URL)
         appendLine()
         appendLine("2. Open Wallet -> Gift & Bonus and enter my Inviter Code:")
