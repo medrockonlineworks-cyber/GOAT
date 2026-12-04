@@ -83,9 +83,26 @@ object ReceiptImageUtils {
     fun openSupportTelegram(context: Context, url: String = SUPPORT_TELEGRAM_URL) {
         val parsed = Uri.parse(url)
         if (parsed.scheme != "https") return
-        val intent = Intent(Intent.ACTION_VIEW, parsed).apply {
+        val host = parsed.host.orEmpty().lowercase()
+        val username = parsed.pathSegments.firstOrNull()?.takeIf {
+            (host == "t.me" || host == "telegram.me") &&
+                it.matches(Regex("^[A-Za-z0-9_]{3,64}$"))
+        }
+
+        if (username != null) {
+            val tgIntent = Intent(Intent.ACTION_VIEW, Uri.parse("tg://resolve?domain=$username")).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            val openedApp = runCatching {
+                context.startActivity(tgIntent)
+                true
+            }.getOrDefault(false)
+            if (openedApp) return
+        }
+
+        val webIntent = Intent(Intent.ACTION_VIEW, parsed).apply {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
-        runCatching { context.startActivity(intent) }
+        runCatching { context.startActivity(webIntent) }
     }
 }

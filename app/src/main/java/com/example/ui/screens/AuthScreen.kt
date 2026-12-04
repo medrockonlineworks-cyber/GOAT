@@ -94,6 +94,7 @@ import com.example.localization.AppLanguage
 import com.example.localization.LocalStrings
 import com.example.notifications.GoatNotificationHelper
 import com.example.ui.components.LanguageTogglePill
+import com.example.ui.components.TelegramSupportFloatingButton
 import com.example.ui.theme.LocalBirrTapColors
 import kotlinx.coroutines.delay
 
@@ -825,8 +826,14 @@ fun AuthScreen(
                 )
             }
 
-            Spacer(modifier = Modifier.height(24.dp))
+            Spacer(modifier = Modifier.height(72.dp))
         }
+
+        TelegramSupportFloatingButton(
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .padding(end = 18.dp, bottom = 18.dp),
+        )
     }
 
     if (showPasskeyNotActivatedDialog) {

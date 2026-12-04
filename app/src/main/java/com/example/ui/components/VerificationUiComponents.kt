@@ -306,9 +306,10 @@ fun CustomerServiceBankDetailsCard(
                     .testTag("customer_service_telegram_button"),
             ) {
                 Icon(
-                    imageVector = Icons.AutoMirrored.Rounded.Send,
+                    painter = androidx.compose.ui.res.painterResource(id = com.example.R.drawable.ic_telegram_support),
                     contentDescription = null,
-                    modifier = Modifier.size(18.dp),
+                    tint = Color.White,
+                    modifier = Modifier.size(20.dp),
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
@@ -906,3 +907,42 @@ fun ReceiptImagePreviewDialog(
         },
     )
 }
+
+/**
+ * Floating circular Telegram Customer Support action button positioned on the right side
+ * of the screen. Opens the official GOAT Telegram Customer Support channel.
+ */
+@Composable
+fun TelegramSupportFloatingButton(
+    modifier: Modifier = Modifier,
+    onClick: (() -> Unit)? = null,
+) {
+    val context = LocalContext.current
+    androidx.compose.material3.FloatingActionButton(
+        onClick = {
+            if (onClick != null) {
+                onClick()
+            } else {
+                ReceiptImageUtils.openSupportTelegram(context)
+            }
+        },
+        shape = androidx.compose.foundation.shape.CircleShape,
+        containerColor = Color(0xFF229ED9),
+        contentColor = Color.White,
+        elevation = androidx.compose.material3.FloatingActionButtonDefaults.elevation(
+            defaultElevation = 8.dp,
+            pressedElevation = 12.dp,
+        ),
+        modifier = modifier
+            .size(56.dp)
+            .testTag("floating_telegram_support_button"),
+    ) {
+        Icon(
+            painter = androidx.compose.ui.res.painterResource(id = com.example.R.drawable.ic_telegram_support),
+            contentDescription = "Customer Support on Telegram",
+            tint = Color.White,
+            modifier = Modifier.size(28.dp),
+        )
+    }
+}
+

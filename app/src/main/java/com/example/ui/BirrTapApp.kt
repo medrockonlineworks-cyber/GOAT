@@ -83,11 +83,13 @@ import com.example.localization.LocalStrings
 import com.example.notifications.GoatNotificationHelper
 import com.example.notifications.GoatWorkScheduler
 import com.example.ui.components.LanguageTogglePill
+import com.example.ui.components.TelegramSupportFloatingButton
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.height
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FabPosition
 import com.example.ui.screens.AdminConsoleScreen
 import com.example.ui.screens.AppUpdatePromptDialog
 import com.example.ui.screens.AuthScreen
@@ -516,6 +518,12 @@ private fun AuthenticatedBirrTapShell(
                     }
                 }
             },
+            floatingActionButton = {
+                if (!isAdminRoute) {
+                    TelegramSupportFloatingButton()
+                }
+            },
+            floatingActionButtonPosition = FabPosition.End,
         ) { innerPadding ->
             Row(
                 modifier = Modifier
