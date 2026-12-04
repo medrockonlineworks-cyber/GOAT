@@ -58,6 +58,28 @@ object InviteGiftCodeEngine {
 
     private val urlEncoder: Base64.Encoder = Base64.getUrlEncoder().withoutPadding()
     private val urlDecoder: Base64.Decoder = Base64.getUrlDecoder()
+    private val inviterCodeRegex = Regex("GOAT-INV-[A-Za-z0-9_-]+", RegexOption.IGNORE_CASE)
+    private val giftCodeRegex = Regex("GOAT-GIFT-[A-Za-z0-9_-]+", RegexOption.IGNORE_CASE)
+
+    /**
+     * Extracts strictly the `GOAT-INV-...` code from pasted text (or returns cleaned input
+     * if the user is still typing manually).
+     */
+    fun extractInviterCode(raw: String): String {
+        val match = inviterCodeRegex.find(raw)
+        if (match != null) return match.value
+        return raw.replace("`", "")
+    }
+
+    /**
+     * Extracts strictly the `GOAT-GIFT-...` code from pasted text (or returns cleaned input
+     * if the user is still typing manually).
+     */
+    fun extractGiftCode(raw: String): String {
+        val match = giftCodeRegex.find(raw)
+        if (match != null) return match.value
+        return raw.replace("`", "")
+    }
 
     fun generateInviterCode(
         inviterName: String,
@@ -80,7 +102,8 @@ object InviteGiftCodeEngine {
         rawCode: String,
         currentUserPhone: String,
     ): InviterCodeDecodeResult {
-        val trimmed = rawCode.trim().replace(" ", "").replace("\n", "").replace("\r", "")
+        val extracted = extractInviterCode(rawCode)
+        val trimmed = extracted.trim().replace(" ", "").replace("\n", "").replace("\r", "")
         if (!trimmed.startsWith(INVITER_PREFIX, ignoreCase = true)) {
             return InviterCodeDecodeResult.InvalidFormat
         }
@@ -153,7 +176,8 @@ object InviteGiftCodeEngine {
         redeemerPhone: String,
         alreadyUsedCodes: Set<String>,
     ): GiftBonusVerifyResult {
-        val trimmed = rawCode.trim().replace(" ", "").replace("\n", "").replace("\r", "")
+        val extracted = extractGiftCode(rawCode)
+        val trimmed = extracted.trim().replace(" ", "").replace("\n", "").replace("\r", "")
         if (!trimmed.startsWith(GIFT_PREFIX, ignoreCase = true)) {
             return GiftBonusVerifyResult.InvalidFormat
         }
@@ -217,11 +241,11 @@ object InviteGiftCodeEngine {
     ): String = buildString {
         appendLine("Join me on GOAT and earn GOAT Coins!")
         appendLine()
-        appendLine("1. Tap to download GOAT.apk directly:")
+        appendLine("1. Download GOAT.apk:")
         appendLine(APK_DOWNLOAD_URL)
         appendLine()
-        appendLine("2. Open Wallet -> Gift & Bonus and enter my Inviter Code:")
-        appendLine(inviterCode)
+        appendLine("2. Open Wallet -> Gift & Bonus and enter my Inviter Code (tap code to copy):")
+        appendLine("`$inviterCode`")
         appendLine()
         appendLine("3. Send me back the Gift Code GOAT generates for you so I can unlock my +$INVITE_BONUS_COINS GOAT Coins bonus!")
         append("- Invited by $inviterName")
@@ -233,9 +257,9 @@ object InviteGiftCodeEngine {
         giftCode: String,
     ): String = buildString {
         appendLine("Hi $inviterName! I joined GOAT using your invite.")
-        appendLine("Here is your one-time +$INVITE_BONUS_COINS GOAT Coins Gift Bonus Code:")
+        appendLine("Here is your one-time +$INVITE_BONUS_COINS GOAT Coins Gift Bonus Code (tap code to copy):")
         appendLine()
-        appendLine(giftCode)
+        appendLine("`$giftCode`")
         appendLine()
         append("Open GOAT -> Wallet -> Gift & Bonus -> Redeem Gift Code to claim your $INVITE_BONUS_COINS coins! (- $inviteeName)")
     }

@@ -393,10 +393,23 @@ class ExampleUnitTest {
         )
         assertEquals(GiftBonusVerifyResult.AlreadyRedeemed, replayRedeem)
 
-        // 9. Share message includes direct 1-click GOAT.apk download URL and Inviter Code
+        // 9. Share message keeps APK & instructions as plain text and wraps ONLY the code in backticks for 1-tap copy
         val shareText = InviteGiftCodeEngine.buildInviteShareMessage(inviterName, inviterCode)
         assertTrue(InviteGiftCodeEngine.APK_DOWNLOAD_URL.endsWith("/releases/latest/download/GOAT.apk"))
         assertTrue(shareText.contains(InviteGiftCodeEngine.APK_DOWNLOAD_URL))
-        assertTrue(shareText.contains(inviterCode))
+        assertTrue(shareText.contains("`$inviterCode`"))
+        assertFalse(shareText.contains("`${InviteGiftCodeEngine.APK_DOWNLOAD_URL}`"))
+
+        val giftShareText = InviteGiftCodeEngine.buildGiftCodeShareMessage(inviterName, inviteeName, giftCode)
+        assertTrue(giftShareText.contains("`$giftCode`"))
+
+        // 10. Pasting the entire shared message or backtick-wrapped code extracts ONLY the code cleanly
+        assertEquals(inviterCode, InviteGiftCodeEngine.extractInviterCode(shareText))
+        assertEquals(giftCode, InviteGiftCodeEngine.extractGiftCode(giftShareText))
+        assertTrue(InviteGiftCodeEngine.decodeInviterCode(shareText, inviteePhone) is InviterCodeDecodeResult.Valid)
+        assertTrue(
+            InviteGiftCodeEngine.verifyGiftBonusCode(giftShareText, "0911223344", emptySet())
+                is GiftBonusVerifyResult.Valid,
+        )
     }
 }

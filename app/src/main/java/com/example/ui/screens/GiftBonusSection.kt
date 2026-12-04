@@ -608,7 +608,7 @@ fun WalletGiftBonusPanel(
                                 ) {
                                     Icon(Icons.Rounded.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
                                     Spacer(modifier = Modifier.width(6.dp))
-                                    Text(strings.copyAccountCta, fontWeight = FontWeight.Bold)
+                                    Text(strings.copyCodeCta, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
                                 Button(
                                     onClick = {
@@ -644,7 +644,7 @@ fun WalletGiftBonusPanel(
                     OutlinedTextField(
                         value = inviterCodeInput,
                         onValueChange = {
-                            inviterCodeInput = it.take(120)
+                            inviterCodeInput = InviteGiftCodeEngine.extractInviterCode(it).take(120)
                             inviterCodeError = null
                         },
                         label = { Text(strings.pasteInviterCodeLabel) },
@@ -779,7 +779,7 @@ fun WalletGiftBonusPanel(
                 OutlinedTextField(
                     value = giftCodeInput,
                     onValueChange = {
-                        giftCodeInput = it.take(140)
+                        giftCodeInput = InviteGiftCodeEngine.extractGiftCode(it).take(140)
                         giftCodeError = null
                         giftSuccessMsg = null
                     },
