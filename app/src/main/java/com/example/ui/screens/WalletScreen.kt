@@ -620,7 +620,7 @@ fun WalletScreen(
                                     .testTag("wallet_mode_withdraw"),
                             )
                             WalletModeTab(
-                                label = "Gift",
+                                label = strings.walletTabGift,
                                 icon = Icons.Rounded.CardGiftcard,
                                 selected = walletMode == WalletMode.GIFT_BONUS,
                                 onClick = { walletMode = WalletMode.GIFT_BONUS },
@@ -2368,7 +2368,7 @@ private fun WalletTransactionRowCard(
         "GAME_LOSS" -> strings.txTypeGameLoss
         "GAME_BET" -> strings.txTypeGameBet
         "TASK_REWARD" -> strings.txTypeTaskReward
-        "GIFT_BONUS" -> "Invite Gift Bonus"
+        "GIFT_BONUS" -> strings.txTypeGiftBonus
         else -> tx.type
     }
     val badgeColor = when {

@@ -57,6 +57,7 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import com.example.auth.DevicePasskeyAuthenticator
 import com.example.auth.PasswordSecurity
+import com.example.localization.LocalStrings
 import com.example.ui.theme.LocalBirrTapColors
 
 @Composable
@@ -68,6 +69,7 @@ fun AccountSecuritySettingsCard(
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
+    val strings = LocalStrings.current
     val extended = LocalBirrTapColors.current
 
     var showChangePasswordDialog by remember { mutableStateOf(false) }
@@ -123,7 +125,7 @@ fun AccountSecuritySettingsCard(
                             modifier = Modifier.size(20.dp),
                         )
                         Text(
-                            text = "You signed in with a temporary recovery password. Tap Change Password below to set a new permanent password now.",
+                            text = strings.tempPasswordBannerNote,
                             style = MaterialTheme.typography.bodySmall,
                             fontWeight = FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.onSurface,
@@ -150,7 +152,7 @@ fun AccountSecuritySettingsCard(
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
                         Text(
-                            text = "Device Passkey Recovery",
+                            text = strings.devicePasskeyRecoveryTitle,
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSurface,
@@ -160,7 +162,7 @@ fun AccountSecuritySettingsCard(
                             color = if (passkeyRecoveryEnabled) extended.emeraldContainer else MaterialTheme.colorScheme.surfaceVariant,
                         ) {
                             Text(
-                                text = if (passkeyRecoveryEnabled) "Active" else "Off",
+                                text = if (passkeyRecoveryEnabled) strings.statusActiveLabel else strings.statusOffLabel,
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.Bold,
                                 color = if (passkeyRecoveryEnabled) extended.emeraldText else MaterialTheme.colorScheme.onSurfaceVariant,
@@ -170,7 +172,7 @@ fun AccountSecuritySettingsCard(
                     }
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
-                        text = "Activate Fingerprint, Face ID, PIN, or Pattern passkey so you can recover a forgotten password. Accounts cannot be recovered unless activated first.",
+                        text = strings.devicePasskeyRecoverySub,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -267,7 +269,7 @@ fun AccountSecuritySettingsCard(
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
-                    text = if (loggedInWithTempPassword) "Set New Permanent Password" else "Change Password",
+                    text = strings.changePasswordCta,
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.Bold,
                 )

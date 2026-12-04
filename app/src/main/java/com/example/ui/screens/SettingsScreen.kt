@@ -265,7 +265,7 @@ fun SettingsScreen(
             // Account Security Card (Device Passkey Recovery & Change Password)
             if (prefs.hasRegisteredAccount && !uiState.isAdmin) {
                 item(key = "account_security_card") {
-                    SectionHeader(title = "Account Security & Passkey")
+                    SectionHeader(title = strings.accountSecuritySectionTitle)
                     Spacer(modifier = Modifier.height(8.dp))
                     AccountSecuritySettingsCard(
                         passkeyRecoveryEnabled = prefs.passkeyRecoveryEnabled,

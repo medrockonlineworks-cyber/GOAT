@@ -641,7 +641,7 @@ fun AuthScreen(
                                 modifier = Modifier.testTag("auth_remember_me_checkbox"),
                             )
                             Text(
-                                text = "Remember me",
+                                text = strings.authRememberMeLabel,
                                 style = MaterialTheme.typography.bodySmall,
                                 fontWeight = FontWeight.SemiBold,
                                 color = MaterialTheme.colorScheme.onSurface,
@@ -656,7 +656,7 @@ fun AuthScreen(
                                     .testTag("auth_forgot_password_button"),
                             ) {
                                 Text(
-                                    text = "Forgot Password?",
+                                    text = strings.authForgotPasswordCta,
                                     style = MaterialTheme.typography.labelMedium,
                                     fontWeight = FontWeight.Bold,
                                     color = extended.goldText,
@@ -849,14 +849,14 @@ fun AuthScreen(
             },
             title = {
                 Text(
-                    text = "Passkey Not Activated",
+                    text = strings.passkeyNotActivatedTitle,
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
                 )
             },
             text = {
                 Text(
-                    text = "This account cannot be recovered because Device Passkey Recovery was not activated inside GOAT Settings beforehand. To use Forgot Password recovery in the future, enable Device Passkey Recovery in Settings after logging in.",
+                    text = strings.passkeyNotActivatedBody,
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -872,7 +872,7 @@ fun AuthScreen(
                         .defaultMinSize(minHeight = 48.dp)
                         .testTag("passkey_not_activated_ok_button"),
                 ) {
-                    Text("Understood", fontWeight = FontWeight.Bold)
+                    Text(strings.understoodCta, fontWeight = FontWeight.Bold)
                 }
             },
         )
@@ -891,14 +891,14 @@ fun AuthScreen(
             },
             title = {
                 Text(
-                    text = "Register New Account?",
+                    text = strings.registerNewAccountDialogTitle,
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
                 )
             },
             text = {
                 Text(
-                    text = "This device already has a local GOAT account ($savedPhone). Creating a new account will start a fresh Starter wallet on this device with 0 coins and clear the previous local session.",
+                    text = strings.registerNewAccountDialogBody(savedPhone),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -908,7 +908,7 @@ fun AuthScreen(
                     onClick = { showReplaceAccountConfirmDialog = false },
                     modifier = Modifier.defaultMinSize(minHeight = 48.dp),
                 ) {
-                    Text("Cancel")
+                    Text(strings.cancelCta)
                 }
             },
             confirmButton = {
@@ -925,7 +925,7 @@ fun AuthScreen(
                         .defaultMinSize(minHeight = 48.dp)
                         .testTag("confirm_replace_account_button"),
                 ) {
-                    Text("Create Account", fontWeight = FontWeight.Bold)
+                    Text(strings.createAccountCta, fontWeight = FontWeight.Bold)
                 }
             },
         )

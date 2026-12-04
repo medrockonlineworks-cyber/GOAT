@@ -1,9 +1,9 @@
 package com.example.localization
 
 /**
- * Multi-language string sets delegating to EnglishStrings for complete safety
- * while localizing all primary navigation, Tap Arena, Wallet, Tasks/Levels,
- * Auth, Settings, and Leaderboard surfaces.
+ * Detailed East African localizations (Afaan Oromo, Tigrinya, Somali)
+ * covering Navigation, Tap Arena, Wallet (Recharge, Exchange, Withdraw, Gift & Rules),
+ * Games, Tasks/Levels, Leaderboard, Auth, and Settings.
  */
 object AfanOromoStrings : AppStrings by EnglishStrings {
     override val tagline = "Tuqi • Saantima Argadhu • Baasi"
@@ -14,33 +14,119 @@ object AfanOromoStrings : AppStrings by EnglishStrings {
     override val navWallet = "Boorsaa"
     override val navLeaderboard = "Sadarkaa"
     override val navSettings = "Qindaa'ina"
+    override val backContentDesc = "Duubatti deebi'i"
 
     override val coinBalance = "Madaallii Saantimaa"
     override val currencyWalletLabel = "Boorsaa Maallaqaa"
     override val coinsUnit = "Saantima"
     override val coinSingular = "Saantima"
     override val tapsRuleBadge: (Int) -> String = { coinsPer50 -> "Tuqaatii 50 = Saantima $coinsPer50" }
-    override val tapToEarnHint = "Saantima GOAT argachuuf tuqi"
+    override val tapToEarnHint = "SAANTIMA GOAT TUQI"
     override val tapsToNextCoin: (Int) -> String = { rem -> "Saantima itti aanuuf tuqaatii $rem hafe" }
     override val coinEarnedBanner: (Int) -> String = { c -> "+$c Saantima Argatte!" }
     override val todayTapsLabel = "Tuqaatii Har'aa"
     override val lifetimeCoinsLabel = "Saantima Waliigalaa"
     override val dailyGoalLabel = "Galma Guyyaa"
+    override val conversionRateNote: (String) -> String = { rate -> "1 Saantima GOAT = $rate" }
     override val levelBadgeShort: (Int) -> String = { lv -> if (lv == 0) "Jalqabaa" else "GOAT $lv" }
+
+    override val countryRegionSection = "Biyya fi Maallaqa Naannoo"
+    override val selectCountryTitle = "Biyya fi Maallaqa Filadhu"
+    override val localCountryMethodsTab: (String) -> String = { country -> "Baankiiwwan $country" }
+    override val universalMethodsTab = "Kaffaltii Idil-Addunyaa"
 
     override val walletTitle = "Boorsaa GOAT"
     override val walletTabRecharge = "Guuti"
     override val walletTabExchange = "Jijjiiri"
     override val walletTabWithdraw = "Baasi"
+    override val walletTabGift = "Kennaa"
     override val availableCoinsLabel = "Saantima Jiru"
-    override val availableCashLabel: (String) -> String = { cur -> "Maallaqa Jiru ($cur)" }
-    override val walletHistoryTitle = "Seenaa Maallaqaa"
+    override val availableCashLabel: (String) -> String = { cur -> "Boorsaa $cur" }
+    override val savedAccountsTitle = "Herregaalee Kuufaman"
+    override val selectWithdrawMethodTitle: (String) -> String = { cur -> "$cur gara Baankiitti Baasi" }
+    override val selectRechargeMethodTitle: (String) -> String = { cur -> "$cur gara Boorsaa Keetti Guuti" }
+    override val withdrawMustExchangeBanner: (String) -> String = { cur -> "Baasuun $cur tiin kaffalama. Dura Saantima GOAT gara $cur tti jijjiiri." }
+    override val rechargeMustExchangeBanner: (String) -> String = { cur -> "$cur guutame Boorsaa Maallaqaa seena. Sadarkaa bituuf gara Saantima GOAT jijjiiri." }
+    override val goToExchangeCta = "Amma Jijjiiri"
+    override val walletHistoryTitle = "Seenaa Boorsaa"
+    override val noHistoryYet = "Hanga ammaatti sochiin hin jiru"
+    override val viewHistoryCta = "Seenaa"
+    override val backToWalletCta = "Boorsaa"
     override val comingSoonBadge = "Dhiyootti Dhufa"
     override val availableNowBadge = "Amma Argama"
+    override val exchangeTitle = "Jijjiirraa Maallaqaa GOAT"
+    override val sellCoinsMode: (String) -> String = { cur -> "Saantima → $cur" }
+    override val buyCoinsMode: (String) -> String = { cur -> "$cur → Saantima" }
+    override val amountToConvertLabel = "Hamma Jijjiiramu"
+    override val youReceivePreviewLabel = "Kan Argattu"
+    override val executeExchangeCta = "Amma Jijjiiri"
+    override val confirmWithdrawalCta = "Baasuu Gaafadhu"
+    override val cancelCta = "Haqi"
+    override val doneCta = "Xumurame"
+    override val txTypeRecharge = "Guutuu"
+    override val txTypeWithdrawal = "Baasuu"
+    override val txTypeGiftBonus = "Boonasii Kennaa Afeerraa"
 
+    override val rechargeRuleHeader = "Seera Guutuu"
+    override val rechargeRuleTitle: (String) -> String = { minAmt -> "Guutuu Xiqqaa: $minAmt" }
+    override val rechargeRuleDetail: (String, Int) -> String = { minAmt, coins ->
+        "Hamma guutuu xiqqaan $minAmt (gatii Saantima GOAT $coins) CBE tiin. Herrega galchii argachuuf Telegram irratti Tajaajila Maamilaa qunnami, koodii FT fi nagahee olkaa'i, koodii Admiiniitiin mirkaneessi."
+    }
+    override val exchangeRuleHeader = "Seera Jijjiirraa"
+    override val exchangeRuleTitle: (String, Int) -> String = { rate, taps -> "Gatii: 1 Saantima GOAT = $rate • Tuqaatii $taps = 1 Saantima" }
+    override val exchangeRuleDetail: (String, String, String) -> String = { cur, minTap, maxTap ->
+        "Baasuun dura Saantima GOAT gara $cur tti jijjiiri, ykn $cur guutte gara Saantima GOAT fi Tap-Tap ($minTap–$maxTap) jijjiiri. Kaffaltii malee yeruma sana raawwatama."
+    }
+    override val withdrawalRuleHeader = "Seera Baasuu"
+    override val withdrawalRuleTitle: (String) -> String = { minAmt -> "Baasuu Xiqqaa: $minAmt" }
+    override val withdrawalRuleDetail: (String, String, String, String) -> String = { minAmt, coinsFmt, tapsFmt, cur ->
+        "Hamma baasuu xiqqaan $minAmt ($coinsFmt Saantima GOAT / $tapsFmt Tuqaatii) dha. Dura gara $cur jijjiiri, Telebirr, CBE, Dashen Bank ykn Coop tiin baasi."
+    }
+    override val giftRuleHeader = "Seera Afeerraa fi Kennaa"
+    override val giftRuleTitle: (Int) -> String = { coins -> "Boonasii Afeerraa: +$coins Saantima GOAT (Yeroo Tokko)" }
+    override val giftRuleDetail: (Int) -> String = { coins ->
+        "Liinkii APK fi Koodii Afeerraa kee qoodi. Hiriyyaan kee koodii kee yeroo galchu Maqaa fi Bilbila kee arguun Koodii Kennaa siif uuma. Koodii sana Telegramiin siif ergee asitti galchuun +$coins Saantima GOAT argadhu."
+    }
+
+    override val inviteShareCardTitle = "Hiriyoota Afeeri & Liinkii APK Qoodi"
+    override val inviteShareCardSubtitle = "Maqaa fi Bilbilli kee Koodii Afeerraa kee keessatti galmaa'eera"
+    override val inviteBonusCoinsBadge: (Int) -> String = { coins -> "+$coins Saantima" }
+    override val personalInviterCodeLabel = "KOODII AFEERRAA KEE"
+    override val encodedInviterSummary: (String, String) -> String = { name, phone -> "Galmaa'e: $name • $phone" }
+    override val officialApkDownloadReadyNote = "Buufata GOAT APK • Yeroo qooddu waliin ergama"
+    override val copyCodeCta = "Koodii Koppii"
+    override val shareApkAndCodeCta = "APK & Koodii Qoodi"
+    override val inviterCodeCopiedToast = "Koodiin Afeerraa koppii ta'eera!"
+    override val invitedBySomeoneTitle = "Namni Si Afeeree? Kennaa Ergiif"
+    override val invitedBySomeoneSubtitle = "Maqaa fi Bilbila isaanii arguu fi Koodii Kennaa uumuuf Koodii Afeerraa galchi."
+    override val inviterVerifiedBadge = "AFEERAAN MIRKANAA'E"
+    override val inviterNameLabel: (String) -> String = { name -> "Maqaa Afeeraa: $name" }
+    override val inviterPhoneLabel: (String) -> String = { phone -> "Bilbila Afeeraa: $phone" }
+    override val generatedGiftCodeHeader = "KOODII KENNAA AFEERAA KEETIIF UUMAME"
+    override val shareGiftCodeInstruction: (String, Int) -> String = { name, coins ->
+        "Koodii Kennaa kana Telegramiin ykn miidiyaa hawaasaatiin $name tiif ergi, +$coins Saantima GOAT akka argatu!"
+    }
+    override val sendToInviterCta = "Afeeraaf Ergi"
+    override val pasteInviterCodeLabel = "Koodii Afeerraa Galchi (GOAT-INV-...)"
+    override val verifyInviterGenerateGiftCta = "Afeeraa Mirkaneessi & Koodii Kennaa Uumi"
+    override val redeemGiftBoxTitle = "Sanduuqa Kennaa / Boonasii"
+    override val redeemGiftBoxSubtitle: (Int) -> String = { coins ->
+        "Koodii Kennaa hiriyyaa kee irraa Telegramiin argatte galchiitii +$coins Saantima GOAT (yeroo tokko) fudhadhu."
+    }
+    override val claimedGiftCountBadge: (Int) -> String = { count -> "$count Fudhatame" }
+    override val pasteGiftBonusCodeLabel = "Koodii Boonasii Kennaa Galchi (GOAT-GIFT-...)"
+    override val claimGiftBonusCta: (Int) -> String = { coins -> "+$coins Saantima GOAT Fudhadhu" }
+    override val approveWithAdminCodeTitle = "Koodii Admiiniitiin Mirkaneessi"
+    override val approveCodeCta = "Mirkaneessi"
+
+    override val gamesTitle = "Taphoota GOAT"
     override val tasksHubTitle = "Hojii fi Sadarkaa"
     override val tabDailyTasks = "Hojii Guyyaa"
     override val tabVipLevels = "Sadarkaa VIP"
+    override val dailyCheckInTitle = "Galmee Guyyaa"
+    override val claimCta = "Fudhadhu"
+    override val claimedLabel = "Fudhatame"
+    override val dailyMissionsTitle = "Hojiiwwan Guyyaa"
     override val currentLevelLabel = "Sadarkaa Ammaa"
     override val unlockedBadge = "Banameera"
     override val activeBadge = "Hojii Irra"
@@ -49,24 +135,50 @@ object AfanOromoStrings : AppStrings by EnglishStrings {
     override val coinOnlyPlatformRule = "Sadarkaan Jalqabaa bilisa. Sadarkaa 1–10 maallaqa naannootiin bitama."
     override val needMoreCoinsHint: (String) -> String = { currency -> "Maallaqa dabalataa barbaaddaa? Boorsaa keessatti $currency guuti." }
 
+    override val leaderboardTitle = "Sadarkaa Dorgommii"
+    override val filterAllTime = "Yeroo Hunda"
+    override val filterWeekly = "Torban"
+    override val filterToday = "Har'a"
+    override val yourRankLabel = "Sadarkaa Kee"
+
     override val buyTapTapTitle = "Tap-Tap Biti"
     override val buyTapTapCta = "Tap-Tap Biti"
     override val buyTapTapModalTitle = "Maallaqa Naannootiin Tap-Tap Biti"
 
     override val settingsTitle = "Qindaa'ina"
+    override val profileSection = "Eenyummaa"
+    override val saveCta = "Olkaa'i"
     override val languageSection = "Afaan"
     override val languageDescription = "Afaan barbaaddu filadhu"
     override val appearanceSection = "Mul'ata"
     override val darkModeLabel = "Haala Dukkanaa"
+    override val notificationsSection = "Beeksisoota"
+    override val allowNotificationsCta = "Beeksisa Hayyami"
     override val appUpdatesSection = "Haaromsuu Appii"
     override val checkUpdatesCta = "Haaromsuu Sakatta'i"
     override val downloadUpdateApkCta = "Buusi fi Fe'i"
     override val logoutCta = "Ba'i"
+    override val accountSecuritySectionTitle = "Nageenya Herregaa fi Passkey"
+    override val devicePasskeyRecoveryTitle = "Deebisuu Passkey Bilbilaa"
+    override val statusActiveLabel = "Banaa"
+    override val statusOffLabel = "Cufaa"
+    override val changePasswordCta = "Jecha Iccitii Jijjiiri"
 
+    override val authRegisterTitle = "Herrega GOAT Uumi"
+    override val authLoginTitle = "Baga Nagaan Deebite"
+    override val authTabRegister = "Galmaa'i"
+    override val authTabLogin = "Seeni"
     override val authRegisterCta = "Galmaa'i"
     override val authLoginCta = "Seeni"
     override val authPhoneLabel = "Lakkoofsa Bilbilaa"
     override val authPasswordLabel = "Jecha Iccitii"
+    override val authConfirmPasswordLabel = "Jecha Iccitii Mirkaneessi"
+    override val authRememberMeLabel = "Na yaadadhu"
+    override val authForgotPasswordCta = "Jecha iccitii irraanfatte?"
+    override val authSwitchToLoginPrompt = "Herrega qabdaa? Seeni"
+    override val authSwitchToRegisterPrompt = "Fayyadamaa haaraa? Herrega uumi"
+    override val understoodCta = "Hubadheera"
+    override val createAccountCta = "Herrega Uumi"
 }
 
 object TigrinyaStrings : AppStrings by EnglishStrings {
@@ -78,33 +190,119 @@ object TigrinyaStrings : AppStrings by EnglishStrings {
     override val navWallet = "ቦርሳ"
     override val navLeaderboard = "ደረጃ"
     override val navSettings = "ምቅናዕ"
+    override val backContentDesc = "ተመለስ"
 
     override val coinBalance = "ሚዛን ሳንቲም"
     override val currencyWalletLabel = "ቦርሳ ገንዘብ"
     override val coinsUnit = "ሳንቲም"
     override val coinSingular = "ሳንቲም"
     override val tapsRuleBadge: (Int) -> String = { coinsPer50 -> "50 ጠውቕ = $coinsPer50 ሳንቲም" }
-    override val tapToEarnHint = "ሳንቲም GOAT ንምርካብ ጠውቕ"
+    override val tapToEarnHint = "ሳንቲም GOAT ጠውቕ"
     override val tapsToNextCoin: (Int) -> String = { rem -> "ናብ ቀጻሊ ሳንቲም $rem ጠውቕ ተሪፉ" }
     override val coinEarnedBanner: (Int) -> String = { c -> "+$c ሳንቲም ረኺብካ!" }
     override val todayTapsLabel = "ናይ ሎሚ ጠውቕ"
     override val lifetimeCoinsLabel = "ጠቕላላ ሳንቲም"
     override val dailyGoalLabel = "ዕለታዊ ሸቶ"
+    override val conversionRateNote: (String) -> String = { rate -> "1 ሳንቲም GOAT = $rate" }
     override val levelBadgeShort: (Int) -> String = { lv -> if (lv == 0) "ጀማሪ" else "GOAT $lv" }
+
+    override val countryRegionSection = "ሃገርን ገንዘብን"
+    override val selectCountryTitle = "ሃገርን ገንዘብን ምረጽ"
+    override val localCountryMethodsTab: (String) -> String = { country -> "ባንክታት $country" }
+    override val universalMethodsTab = "ዓለምለኻዊ ክፍሊት"
 
     override val walletTitle = "ቦርሳ GOAT"
     override val walletTabRecharge = "ምምላእ"
     override val walletTabExchange = "ምቕያር"
     override val walletTabWithdraw = "ምውጻእ"
+    override val walletTabGift = "ህያብ"
     override val availableCoinsLabel = "ዘሎ ሳንቲም"
-    override val availableCashLabel: (String) -> String = { cur -> "ዘሎ ገንዘብ ($cur)" }
+    override val availableCashLabel: (String) -> String = { cur -> "ቦርሳ $cur" }
+    override val savedAccountsTitle = "ዝተዓቀቡ ሕሳባት"
+    override val selectWithdrawMethodTitle: (String) -> String = { cur -> "$cur ናብ ባንክ ኣውጽእ" }
+    override val selectRechargeMethodTitle: (String) -> String = { cur -> "$cur ናብ ቦርሳኻ ምላእ" }
+    override val withdrawMustExchangeBanner: (String) -> String = { cur -> "ምውጻእ ብ$cur እዩ። ቅድሚ ምውጻእካ ሳንቲም GOAT ናብ $cur ቀይር።" }
+    override val rechargeMustExchangeBanner: (String) -> String = { cur -> "ዝመላእካዮ $cur ናብ ቦርሳ ገንዘብ ይኣቱ። ደረጃ ንምግዛእ ናብ ሳንቲም GOAT ቀይር።" }
+    override val goToExchangeCta = "ሕጂ ቀይር"
     override val walletHistoryTitle = "ታሪኽ ቦርሳ"
+    override val noHistoryYet = "ክሳብ ሕጂ ዝኾነ ንጥፈት የለን"
+    override val viewHistoryCta = "ታሪኽ"
+    override val backToWalletCta = "ቦርሳ"
     override val comingSoonBadge = "ቀልጢፉ ይመጽእ"
     override val availableNowBadge = "ሕጂ ኣሎ"
+    override val exchangeTitle = "ምቕያር ገንዘብ GOAT"
+    override val sellCoinsMode: (String) -> String = { cur -> "ሳንቲም → $cur" }
+    override val buyCoinsMode: (String) -> String = { cur -> "$cur → ሳንቲም" }
+    override val amountToConvertLabel = "ዝቕየር መጠን"
+    override val youReceivePreviewLabel = "እትረኽቦ መጠን"
+    override val executeExchangeCta = "ሕጂ ቀይር"
+    override val confirmWithdrawalCta = "ምውጻእ ሕተት"
+    override val cancelCta = "ሰርዝ"
+    override val doneCta = "ተወዲኡ"
+    override val txTypeRecharge = "ምምላእ"
+    override val txTypeWithdrawal = "ምውጻእ"
+    override val txTypeGiftBonus = "ቦነስ ህያብ ዕድመ"
 
+    override val rechargeRuleHeader = "ሕጊ ምምላእ"
+    override val rechargeRuleTitle: (String) -> String = { minAmt -> "ዝተሓተ ምምላእ፡ $minAmt" }
+    override val rechargeRuleDetail: (String, Int) -> String = { minAmt, coins ->
+        "ዝተሓተ ምምላእ $minAmt (ዋጋ $coins ሳንቲም GOAT) ብCBE እዩ። ሕሳብ ንምርካብ ብቴሌግራም ኣገልግሎት ዓማዊል ተወከስ፣ ኮድ FT ኣእቱ እሞ ብኮድ ኣድሚን ኣረጋግጽ።"
+    }
+    override val exchangeRuleHeader = "ሕጊ ምቕያር"
+    override val exchangeRuleTitle: (String, Int) -> String = { rate, taps -> "ዋጋ፡ 1 ሳንቲም GOAT = $rate • $taps ጠውቕ = 1 ሳንቲም" }
+    override val exchangeRuleDetail: (String, String, String) -> String = { cur, minTap, maxTap ->
+        "ቅድሚ ምውጻእካ ሳንቲም GOAT ናብ $cur ቀይር፣ ወይ $cur ናብ ሳንቲም GOATን Tap-Tap ($minTap–$maxTap)ን ቀይር። ብነጻን ብቕጽበትን ይፍጸም።"
+    }
+    override val withdrawalRuleHeader = "ሕጊ ምውጻእ"
+    override val withdrawalRuleTitle: (String) -> String = { minAmt -> "ዝተሓተ ምውጻእ፡ $minAmt" }
+    override val withdrawalRuleDetail: (String, String, String, String) -> String = { minAmt, coinsFmt, tapsFmt, cur ->
+        "ዝተሓተ ምውጻእ $minAmt ($coinsFmt ሳንቲም GOAT / $tapsFmt ጠውቕ) እዩ። ቅድም ናብ $cur ቀይር እሞ ብTelebirr, CBE, Dashen Bank ወይ Coop ኣውጽእ።"
+    }
+    override val giftRuleHeader = "ሕጊ ዕድመን ህያብን"
+    override val giftRuleTitle: (Int) -> String = { coins -> "ቦነስ ዕድመ፡ +$coins ሳንቲም GOAT (ሓደ ግዜ)" }
+    override val giftRuleDetail: (Int) -> String = { coins ->
+        "ሊንክ APKን ኮድ ዓዳሚኻን ኣካፍል። ዝዓደምካዮ ዓርክኻ ኮድካ ምስ ኣእተወ ስምካን ስልክኻን ይርኢ እሞ ኮድ ህያብ ይፈጥረልካ። ነቲ ኮድ ብቴሌግራም ምስ ሰደደልካ ኣብዚ ኣእቲኻ +$coins ሳንቲም GOAT ረኸብ።"
+    }
+
+    override val inviteShareCardTitle = "ኣዕሩኽ ዓድም & ሊንክ APK ኣካፍል"
+    override val inviteShareCardSubtitle = "ስምካን ቁጽሪ ስልክኻን ኣብ ኮድ ዓዳሚኻ ተኻቲቱ ኣሎ"
+    override val inviteBonusCoinsBadge: (Int) -> String = { coins -> "+$coins ሳንቲም" }
+    override val personalInviterCodeLabel = "ናይ ብሕቲ ኮድ ዓዳሚኻ"
+    override val encodedInviterSummary: (String, String) -> String = { name, phone -> "ተኻቲቱ፡ $name • $phone" }
+    override val officialApkDownloadReadyNote = "ወግዓዊ ምውራድ GOAT APK • ምስ እተካፍል ይለኣኽ"
+    override val copyCodeCta = "ኮድ ቅዳሕ"
+    override val shareApkAndCodeCta = "APK & ኮድ ኣካፍል"
+    override val inviterCodeCopiedToast = "ኮድ ዓዳሚ ተቐዲሑ!"
+    override val invitedBySomeoneTitle = "ብሰብ ተዓዲምካ? ህያብ ስደደሉ"
+    override val invitedBySomeoneSubtitle = "ስሙን ስልኩን ንምርኣይን ኮድ ህያብ ንምፍጣርን ኮድ ዓዳሚ ኣእቱ።"
+    override val inviterVerifiedBadge = "ዓዳሚ ተረጋጊጹ"
+    override val inviterNameLabel: (String) -> String = { name -> "ስም ዓዳሚ፡ $name" }
+    override val inviterPhoneLabel: (String) -> String = { phone -> "ስልኪ ዓዳሚ፡ $phone" }
+    override val generatedGiftCodeHeader = "ንዓዳሚኻ ዝተፈጥረ ኮድ ህያብ"
+    override val shareGiftCodeInstruction: (String, Int) -> String = { name, coins ->
+        "ነዚ ኮድ ህያብ ን$name ብቴሌግራም ወይ ማሕበራዊ ሚድያ ስደደሉ፤ +$coins ሳንቲም GOAT ንኽረክብ!"
+    }
+    override val sendToInviterCta = "ንዓዳሚ ስደድ"
+    override val pasteInviterCodeLabel = "ኮድ ዓዳሚ ኣእቱ (GOAT-INV-...)"
+    override val verifyInviterGenerateGiftCta = "ዓዳሚ ኣረጋግጽ & ኮድ ህያብ ፍጠር"
+    override val redeemGiftBoxTitle = "ሳንዱቕ ህያብ / ቦነስ"
+    override val redeemGiftBoxSubtitle: (Int) -> String = { coins ->
+        "ካብ ዝዓደምካዮ ዓርክኻ ብቴሌግራም ዝተላእከልካ ኮድ ህያብ ኣእቲኻ +$coins ሳንቲም GOAT ተቐበል።"
+    }
+    override val claimedGiftCountBadge: (Int) -> String = { count -> "$count ተቐቢልካ" }
+    override val pasteGiftBonusCodeLabel = "ኮድ ቦነስ ህያብ ኣእቱ (GOAT-GIFT-...)"
+    override val claimGiftBonusCta: (Int) -> String = { coins -> "+$coins ሳንቲም GOAT ተቐበል" }
+    override val approveWithAdminCodeTitle = "ብኮድ ኣድሚን ኣጽድቕ"
+    override val approveCodeCta = "ኣጽድቕ"
+
+    override val gamesTitle = "ጸወታታት GOAT"
     override val tasksHubTitle = "ዕማማትን ደረጃታትን"
     override val tabDailyTasks = "ዕለታዊ ዕማም"
     override val tabVipLevels = "ደረጃታት VIP"
+    override val dailyCheckInTitle = "ዕለታዊ ምዝገባ"
+    override val claimCta = "ተቐበል"
+    override val claimedLabel = "ተቐቢልካ"
+    override val dailyMissionsTitle = "ዕለታዊ ዕማማት"
     override val currentLevelLabel = "ናይ ሕጂ ደረጃ"
     override val unlockedBadge = "ተኸፊቱ"
     override val activeBadge = "ንጡፍ"
@@ -113,24 +311,50 @@ object TigrinyaStrings : AppStrings by EnglishStrings {
     override val coinOnlyPlatformRule = "ጀማሪ ደረጃ ብነጻ እዩ። ደረጃ 1–10 ብገንዘብ ዓድኻ ይግዛእ።"
     override val needMoreCoinsHint: (String) -> String = { currency -> "ተወሳኺ ገንዘብ የድልየካ? ኣብ ቦርሳ $currency ምላእ።" }
 
+    override val leaderboardTitle = "ሰንጠረዥ ደረጃ"
+    override val filterAllTime = "ኩሉ ግዜ"
+    override val filterWeekly = "ሰሙናዊ"
+    override val filterToday = "ሎሚ"
+    override val yourRankLabel = "ደረጃኻ"
+
     override val buyTapTapTitle = "Tap-Tap ግዛእ"
     override val buyTapTapCta = "Tap-Tap ግዛእ"
     override val buyTapTapModalTitle = "ብገንዘብ ዓድኻ Tap-Tap ግዛእ"
 
     override val settingsTitle = "ምቅናዕ"
+    override val profileSection = "ፕሮፋይል"
+    override val saveCta = "ዓቅብ"
     override val languageSection = "ቋንቋ"
     override val languageDescription = "እትደልዮ ቋንቋ ምረጽ"
     override val appearanceSection = "ትርኢት"
     override val darkModeLabel = "ጸሊም ገጽ"
+    override val notificationsSection = "መፍለጢታት"
+    override val allowNotificationsCta = "መፍለጢ ፍቐድ"
     override val appUpdatesSection = "ምዕባለ ኣፕ"
     override val checkUpdatesCta = "ሓድሽ ምዕባለ ፍተሽ"
     override val downloadUpdateApkCta = "ኣውርድን ጸዓንን"
     override val logoutCta = "ውጻእ"
+    override val accountSecuritySectionTitle = "ድሕነት ኣካውንትን Passkeyን"
+    override val devicePasskeyRecoveryTitle = "ምምላስ ብPasskey መሳርሒ"
+    override val statusActiveLabel = "ንጡፍ"
+    override val statusOffLabel = "ጥፉእ"
+    override val changePasswordCta = "መሕለፊ ቃል ቀይር"
 
+    override val authRegisterTitle = "ኣካውንት GOAT ፍጠር"
+    override val authLoginTitle = "እንቋዕ ብደሓን መጻእካ"
+    override val authTabRegister = "ተመዝገብ"
+    override val authTabLogin = "እቶ"
     override val authRegisterCta = "ተመዝገብ"
     override val authLoginCta = "እቶ"
     override val authPhoneLabel = "ቁጽሪ ስልኪ"
     override val authPasswordLabel = "መሕለፊ ቃል"
+    override val authConfirmPasswordLabel = "መሕለፊ ቃል ኣረጋግጽ"
+    override val authRememberMeLabel = "ዘክረኒ"
+    override val authForgotPasswordCta = "መሕለፊ ቃል ረሲዕካ?"
+    override val authSwitchToLoginPrompt = "ኣካውንት ኣለካ? እቶ"
+    override val authSwitchToRegisterPrompt = "ሓድሽ ተጠቃሚ? ኣካውንት ፍጠር"
+    override val understoodCta = "ተረዲኡኒ"
+    override val createAccountCta = "ኣካውንት ፍጠር"
 }
 
 object SomaliStrings : AppStrings by EnglishStrings {
@@ -142,33 +366,119 @@ object SomaliStrings : AppStrings by EnglishStrings {
     override val navWallet = "Boorso"
     override val navLeaderboard = "Kala Sarrayn"
     override val navSettings = "Dejinta"
+    override val backContentDesc = "Dib u noqo"
 
     override val coinBalance = "Hadhaaga Qadaadiicda"
     override val currencyWalletLabel = "Boorsada Lacagta"
     override val coinsUnit = "Qadaadiic"
     override val coinSingular = "Qadaadiic"
     override val tapsRuleBadge: (Int) -> String = { coinsPer50 -> "50 Taabasho = $coinsPer50 Qadaadiic" }
-    override val tapToEarnHint = "Taabo si aad u kasbato GOAT"
+    override val tapToEarnHint = "TAABO SI AAD U KASBATO GOAT"
     override val tapsToNextCoin: (Int) -> String = { rem -> "$rem taabasho ayaa ka hadhay" }
     override val coinEarnedBanner: (Int) -> String = { c -> "+$c Qadaadiic ayaad heshay!" }
     override val todayTapsLabel = "Taabashada Maanta"
     override val lifetimeCoinsLabel = "Wadarta Qadaadiicda"
     override val dailyGoalLabel = "Yoolka Maalinlaha"
+    override val conversionRateNote: (String) -> String = { rate -> "1 GOAT Coin = $rate" }
     override val levelBadgeShort: (Int) -> String = { lv -> if (lv == 0) "Bilow" else "GOAT $lv" }
+
+    override val countryRegionSection = "Waddanka & Lacagta"
+    override val selectCountryTitle = "Dooro Waddanka & Lacagta"
+    override val localCountryMethodsTab: (String) -> String = { country -> "Bangiyada $country" }
+    override val universalMethodsTab = "Hababka Caalamiga ah"
 
     override val walletTitle = "Boorsada GOAT"
     override val walletTabRecharge = "Ku Shub"
     override val walletTabExchange = "Sarif"
     override val walletTabWithdraw = "La Bax"
+    override val walletTabGift = "Hadiyad"
     override val availableCoinsLabel = "Qadaadiicda Diyaarka ah"
-    override val availableCashLabel: (String) -> String = { cur -> "Lacagta ($cur)" }
+    override val availableCashLabel: (String) -> String = { cur -> "Boorsada $cur" }
+    override val savedAccountsTitle = "Koontooyinka Kaydsan"
+    override val selectWithdrawMethodTitle: (String) -> String = { cur -> "Ka La Bax $cur Bangi" }
+    override val selectRechargeMethodTitle: (String) -> String = { cur -> "Ku Shub $cur Boorsadaada" }
+    override val withdrawMustExchangeBanner: (String) -> String = { cur -> "Lacag la bixidda waxaa lagu bixiyaa $cur. Marka hore qadaadiicda u sarif $cur." }
+    override val rechargeMustExchangeBanner: (String) -> String = { cur -> "$cur aad ku shubtay wuxuu galaa boorsada lacagta. U sarif qadaadiic si aad heerar u iibsato." }
+    override val goToExchangeCta = "Hadda Sarif"
     override val walletHistoryTitle = "Taariikhda Boorsada"
+    override val noHistoryYet = "Weli wax dhaqdhaqaaq ah ma jiro"
+    override val viewHistoryCta = "Taariikh"
+    override val backToWalletCta = "Boorso"
     override val comingSoonBadge = "Dhawaan imanaya"
     override val availableNowBadge = "Hadda Diyaar"
+    override val exchangeTitle = "Sarifka Lacagta GOAT"
+    override val sellCoinsMode: (String) -> String = { cur -> "Qadaadiic → $cur" }
+    override val buyCoinsMode: (String) -> String = { cur -> "$cur → Qadaadiic" }
+    override val amountToConvertLabel = "Qaddarka la Sarifayo"
+    override val youReceivePreviewLabel = "Waxaad Heli Doontaa"
+    override val executeExchangeCta = "Hadda Sarif"
+    override val confirmWithdrawalCta = "Codso Lacag La Bixitaan"
+    override val cancelCta = "Jooji"
+    override val doneCta = "Dhammaaday"
+    override val txTypeRecharge = "Ku Shubid"
+    override val txTypeWithdrawal = "La Bixitaan"
+    override val txTypeGiftBonus = "Gunnada Hadiyadda Casuumaadda"
 
+    override val rechargeRuleHeader = "Xeerka Ku Shubidda"
+    override val rechargeRuleTitle: (String) -> String = { minAmt -> "Ku Shubidda Ugu Yar: $minAmt" }
+    override val rechargeRuleDetail: (String, Int) -> String = { minAmt, coins ->
+        "Ku shubidda ugu yar waa $minAmt (qiimaha $coins GOAT Coins) iyadoo loo marayo CBE. Kala xiriir Adeegga Macaamiisha Telegram, geli FT Code iyo rasiidka, kuna ansixi Admin Code."
+    }
+    override val exchangeRuleHeader = "Xeerka Sarifka"
+    override val exchangeRuleTitle: (String, Int) -> String = { rate, taps -> "Qiimaha: 1 GOAT Coin = $rate • $taps Taabasho = 1 Coin" }
+    override val exchangeRuleDetail: (String, String, String) -> String = { cur, minTap, maxTap ->
+        "U sarif qadaadiicda GOAT lacagta $cur ka hor intaadan la bixin, ama $cur ku beddelo Qadaadiic iyo Tap-Tap ($minTap–$maxTap). Sarifku waa degdeg bilaa khidmad ah."
+    }
+    override val withdrawalRuleHeader = "Xeerka Lacag La Bixidda"
+    override val withdrawalRuleTitle: (String) -> String = { minAmt -> "La Bixidda Ugu Yar: $minAmt" }
+    override val withdrawalRuleDetail: (String, String, String, String) -> String = { minAmt, coinsFmt, tapsFmt, cur ->
+        "La bixidda ugu yar waa $minAmt ($coinsFmt GOAT Coins / $tapsFmt Taabasho). Marka hore u sarif $cur, kadibna kala bax Telebirr, CBE, Dashen Bank, ama Coop."
+    }
+    override val giftRuleHeader = "Xeerka Casuumaadda & Hadiyadda"
+    override val giftRuleTitle: (Int) -> String = { coins -> "Gunnada Casuumaadda: +$coins GOAT Coins (Hal Mar)" }
+    override val giftRuleDetail: (Int) -> String = { coins ->
+        "La wadaag linkiga APK iyo Koodkaaga Casuumaadda. Marka saaxiibkaa geliyo koodkaaga wuxuu arkaa Magacaaga iyo Taleefankaaga wuxuuna kuu sameeyaa Kood Hadiyad ah. Koodkaas oo Telegram laguugu soo diray halkan geli si aad u hesho +$coins GOAT Coins."
+    }
+
+    override val inviteShareCardTitle = "Casuun Saaxiibo & La Wadaag APK"
+    override val inviteShareCardSubtitle = "Magacaaga iyo Taleefankaaga waxay ku jiraan Koodka Casuumaadda"
+    override val inviteBonusCoinsBadge: (Int) -> String = { coins -> "+$coins Qadaadiic" }
+    override val personalInviterCodeLabel = "KOODKAAGA CASUUMAADDA"
+    override val encodedInviterSummary: (String, String) -> String = { name, phone -> "Ku jira: $name • $phone" }
+    override val officialApkDownloadReadyNote = "Soo Dejinta Rasmiga ah ee GOAT APK • Way la socotaa wadaagga"
+    override val copyCodeCta = "Koobi Koodka"
+    override val shareApkAndCodeCta = "Wadaag APK & Koodka"
+    override val inviterCodeCopiedToast = "Koodka Casuumaadda waa la koobiyay!"
+    override val invitedBySomeoneTitle = "Qof Ma Ku Casuumay? U Dir Hadiyad"
+    override val invitedBySomeoneSubtitle = "Geli Koodkooda Casuumaadda si aad u aragto Magacooda & Taleefankooda una abuurto Kood Hadiyad ah."
+    override val inviterVerifiedBadge = "CASUUMAHA WAA LA XAQIIJIYAY"
+    override val inviterNameLabel: (String) -> String = { name -> "Magaca Casuumaha: $name" }
+    override val inviterPhoneLabel: (String) -> String = { phone -> "Taleefanka Casuumaha: $phone" }
+    override val generatedGiftCodeHeader = "KOODKA HADIYADDA EE CASUUMAHAAGA"
+    override val shareGiftCodeInstruction: (String, Int) -> String = { name, coins ->
+        "U dir Koodkan Hadiyadda $name adigoo adeegsanaya Telegram ama baraha bulshada si uu u helo +$coins GOAT Coins!"
+    }
+    override val sendToInviterCta = "U Dir Casuumaha"
+    override val pasteInviterCodeLabel = "Geli Koodka Casuumaadda (GOAT-INV-...)"
+    override val verifyInviterGenerateGiftCta = "Xaqiiji Casuumaha & Abuur Kood Hadiyad"
+    override val redeemGiftBoxTitle = "Sanduuqa Hadiyadda / Gunnada"
+    override val redeemGiftBoxSubtitle: (Int) -> String = { coins ->
+        "Geli Koodka Hadiyadda ee uu saaxiibkaa kuugu soo diray Telegram si aad u hesho +$coins GOAT Coins (hal mar qofkiiba)."
+    }
+    override val claimedGiftCountBadge: (Int) -> String = { count -> "$count La Qaatay" }
+    override val pasteGiftBonusCodeLabel = "Geli Koodka Hadiyadda (GOAT-GIFT-...)"
+    override val claimGiftBonusCta: (Int) -> String = { coins -> "Qaado +$coins GOAT Coins" }
+    override val approveWithAdminCodeTitle = "Ku Ansixi Koodka Admin"
+    override val approveCodeCta = "Ansixi"
+
+    override val gamesTitle = "Ciyaaraha GOAT"
     override val tasksHubTitle = "Hawlaha & Heerarka"
     override val tabDailyTasks = "Hawlaha Maanta"
     override val tabVipLevels = "Heerarka VIP"
+    override val dailyCheckInTitle = "Isdiiwaangelinta Maanta"
+    override val claimCta = "Qaado"
+    override val claimedLabel = "La Qaatay"
+    override val dailyMissionsTitle = "Hawlaha Maalinlaha"
     override val currentLevelLabel = "Heerka Hadda"
     override val unlockedBadge = "Furan"
     override val activeBadge = "Shaqaynaya"
@@ -177,210 +487,48 @@ object SomaliStrings : AppStrings by EnglishStrings {
     override val coinOnlyPlatformRule = "Heerka Bilowga waa bilaash. Heerarka 1–10 waxaa lagu iibsadaa lacagta maxalliga ah."
     override val needMoreCoinsHint: (String) -> String = { currency -> "Lacag dheeraad ah ma u baahan tahay? Ku shub $currency boorsada." }
 
+    override val leaderboardTitle = "Kala Sarraynta"
+    override val filterAllTime = "Weligii"
+    override val filterWeekly = "Toddobaadkan"
+    override val filterToday = "Maanta"
+    override val yourRankLabel = "Darajadaada"
+
     override val buyTapTapTitle = "Iibso Tap-Tap"
     override val buyTapTapCta = "Iibso Tap-Tap"
+    override val buyTapTapModalTitle = "Iibso Tap-Tap"
 
     override val settingsTitle = "Dejinta"
+    override val profileSection = "Xogta Shaqsiga"
+    override val saveCta = "Kaydi"
     override val languageSection = "Luqadda"
     override val languageDescription = "Dooro luqadda aad rabto"
     override val appearanceSection = "Muuqaalka"
     override val darkModeLabel = "Habka Madow"
+    override val notificationsSection = "Ogeysiisyada"
+    override val allowNotificationsCta = "Oggolow Ogeysiisyada"
     override val appUpdatesSection = "Cusboonaysiinta App-ka"
     override val checkUpdatesCta = "Hubi Cusboonaysiinta"
     override val downloadUpdateApkCta = "Soo Deji & Rakib"
     override val logoutCta = "Ka Bax"
+    override val accountSecuritySectionTitle = "Amniga Koontada & Passkey"
+    override val devicePasskeyRecoveryTitle = "Soo Celinta Passkey-ga Qalabka"
+    override val statusActiveLabel = "Shaqaynaya"
+    override val statusOffLabel = "Damsan"
+    override val changePasswordCta = "Beddel Eraysirka"
 
+    override val authRegisterTitle = "Samee Koontada GOAT"
+    override val authLoginTitle = "Ku Soo Dhawoow GOAT"
+    override val authTabRegister = "Isdiiwaangeli"
+    override val authTabLogin = "Gal"
     override val authRegisterCta = "Isdiiwaangeli"
     override val authLoginCta = "Gal"
     override val authPhoneLabel = "Lambarka Taleefanka"
     override val authPasswordLabel = "Eraysirka"
-}
-
-object ArabicStrings : AppStrings by EnglishStrings {
-    override val tagline = "انقر • اربح العملات • اسحب"
-
-    override val navTap = "انقر"
-    override val navGames = "ألعاب"
-    override val navTasks = "المهام"
-    override val navWallet = "المحفظة"
-    override val navLeaderboard = "المتصدرين"
-    override val navSettings = "الإعدادات"
-
-    override val coinBalance = "رصيد العملات"
-    override val currencyWalletLabel = "محفظة النقد"
-    override val coinsUnit = "عملة"
-    override val coinSingular = "عملة"
-    override val tapsRuleBadge: (Int) -> String = { coinsPer50 -> "50 نقرة = $coinsPer50 عملات" }
-    override val tapToEarnHint = "انقر لربح عملات GOAT"
-    override val tapsToNextCoin: (Int) -> String = { rem -> "متبقي $rem نقرة للعملة التالية" }
-    override val coinEarnedBanner: (Int) -> String = { c -> "+$c عملة جديدة!" }
-    override val todayTapsLabel = "نقرات اليوم"
-    override val lifetimeCoinsLabel = "إجمالي العملات"
-    override val dailyGoalLabel = "الهدف اليومي"
-    override val levelBadgeShort: (Int) -> String = { lv -> if (lv == 0) "مبتدئ" else "GOAT $lv" }
-
-    override val walletTitle = "محفظة GOAT"
-    override val walletTabRecharge = "شحن"
-    override val walletTabExchange = "تحويل"
-    override val walletTabWithdraw = "سحب"
-    override val availableCoinsLabel = "العملات المتاحة"
-    override val availableCashLabel: (String) -> String = { cur -> "الرصيد النقدي ($cur)" }
-    override val walletHistoryTitle = "سجل المعاملات"
-    override val comingSoonBadge = "قريباً"
-    override val availableNowBadge = "متاح الآن"
-
-    override val tasksHubTitle = "المهام والمستويات"
-    override val tabDailyTasks = "المهام اليومية"
-    override val tabVipLevels = "مستويات VIP"
-    override val currentLevelLabel = "المستوى الحالي"
-    override val unlockedBadge = "مفتوح"
-    override val activeBadge = "نشط"
-    override val lockedBadge = "مقفل"
-    override val buyLevelLocalCta: (String) -> String = { amount -> "ترقية مقابل $amount" }
-    override val coinOnlyPlatformRule = "المستوى المبتدئ مجاني. يتم شراء المستويات 1–10 بالعملة المحلية."
-    override val needMoreCoinsHint: (String) -> String = { currency -> "تحتاج رصيداً إضافياً؟ قم بشحن $currency في المحفظة." }
-
-    override val buyTapTapTitle = "شراء Tap-Tap"
-    override val buyTapTapCta = "شراء Tap-Tap"
-
-    override val settingsTitle = "الإعدادات"
-    override val languageSection = "اللغة"
-    override val languageDescription = "اختر لغة التطبيق المفضلة"
-    override val appearanceSection = "المظهر"
-    override val darkModeLabel = "الوضع الداكن"
-    override val appUpdatesSection = "تحديثات التطبيق"
-    override val checkUpdatesCta = "التحقق من التحديثات"
-    override val downloadUpdateApkCta = "تنزيل وتثبيت التحديث"
-    override val logoutCta = "تسجيل الخروج"
-
-    override val authRegisterCta = "إنشاء حساب"
-    override val authLoginCta = "تسجيل الدخول"
-    override val authPhoneLabel = "رقم الهاتف"
-    override val authPasswordLabel = "كلمة المرور"
-}
-
-object FrenchStrings : AppStrings by EnglishStrings {
-    override val tagline = "Tapez • Gagnez • Retirez"
-
-    override val navTap = "Taper"
-    override val navGames = "Jeux"
-    override val navTasks = "Tâches"
-    override val navWallet = "Portefeuille"
-    override val navLeaderboard = "Classement"
-    override val navSettings = "Paramètres"
-
-    override val coinBalance = "Solde de Pièces"
-    override val currencyWalletLabel = "Portefeuille Cash"
-    override val coinsUnit = "Pièces"
-    override val coinSingular = "Pièce"
-    override val tapsRuleBadge: (Int) -> String = { coinsPer50 -> "50 Taps = $coinsPer50 ${if (coinsPer50 == 1) "Pièce" else "Pièces"}" }
-    override val tapToEarnHint = "Tapez pour gagner des pièces GOAT"
-    override val tapsToNextCoin: (Int) -> String = { rem -> "$rem taps avant la prochaine pièce" }
-    override val coinEarnedBanner: (Int) -> String = { c -> "+$c Pièces Gagnées !" }
-    override val todayTapsLabel = "Taps d'aujourd'hui"
-    override val lifetimeCoinsLabel = "Total des Pièces"
-    override val dailyGoalLabel = "Objectif Quotidien"
-    override val levelBadgeShort: (Int) -> String = { lv -> if (lv == 0) "Débutant" else "GOAT $lv" }
-
-    override val walletTitle = "Portefeuille GOAT"
-    override val walletTabRecharge = "Recharger"
-    override val walletTabExchange = "Échanger"
-    override val walletTabWithdraw = "Retirer"
-    override val availableCoinsLabel = "Pièces Disponibles"
-    override val availableCashLabel: (String) -> String = { cur -> "Solde Cash ($cur)" }
-    override val walletHistoryTitle = "Historique"
-    override val comingSoonBadge = "Bientôt"
-    override val availableNowBadge = "Disponible"
-
-    override val tasksHubTitle = "Tâches & Niveaux"
-    override val tabDailyTasks = "Tâches du Jour"
-    override val tabVipLevels = "Niveaux VIP"
-    override val currentLevelLabel = "Niveau Actuel"
-    override val unlockedBadge = "Débloqué"
-    override val activeBadge = "Actif"
-    override val lockedBadge = "Verrouillé"
-    override val buyLevelLocalCta: (String) -> String = { amount -> "Débloquer pour $amount" }
-    override val coinOnlyPlatformRule = "Le niveau Débutant est gratuit. Les niveaux 1–10 s'achètent en devise locale."
-    override val needMoreCoinsHint: (String) -> String = { currency -> "Besoin de fonds ? Rechargez $currency dans le Portefeuille." }
-
-    override val buyTapTapTitle = "Acheter Tap-Tap"
-    override val buyTapTapCta = "Acheter Tap-Tap"
-
-    override val settingsTitle = "Paramètres"
-    override val languageSection = "Langue"
-    override val languageDescription = "Choisissez votre langue préférée"
-    override val appearanceSection = "Apparence"
-    override val darkModeLabel = "Mode Sombre"
-    override val appUpdatesSection = "Mises à Jour"
-    override val checkUpdatesCta = "Vérifier les Mises à Jour"
-    override val downloadUpdateApkCta = "Télécharger & Installer"
-    override val logoutCta = "Déconnexion"
-
-    override val authRegisterCta = "S'inscrire"
-    override val authLoginCta = "Se Connecter"
-    override val authPhoneLabel = "Numéro de Téléphone"
-    override val authPasswordLabel = "Mot de Passe"
-}
-
-object SwahiliStrings : AppStrings by EnglishStrings {
-    override val tagline = "Gonga • Pata Sarafu • Toa Pesa"
-
-    override val navTap = "Gonga"
-    override val navGames = "Michezo"
-    override val navTasks = "Kazi"
-    override val navWallet = "Pochi"
-    override val navLeaderboard = "Orodha"
-    override val navSettings = "Mipangilio"
-
-    override val coinBalance = "Salio la Sarafu"
-    override val currencyWalletLabel = "Pochi ya Fedha"
-    override val coinsUnit = "Sarafu"
-    override val coinSingular = "Sarafu"
-    override val tapsRuleBadge: (Int) -> String = { coinsPer50 -> "Gonga 50 = Sarafu $coinsPer50" }
-    override val tapToEarnHint = "Gonga ili kupata Sarafu za GOAT"
-    override val tapsToNextCoin: (Int) -> String = { rem -> "Bado gonga $rem kupata sarafu" }
-    override val coinEarnedBanner: (Int) -> String = { c -> "+$c Sarafu Umepata!" }
-    override val todayTapsLabel = "Gonga za Leo"
-    override val lifetimeCoinsLabel = "Jumla ya Sarafu"
-    override val dailyGoalLabel = "Lengo la Siku"
-    override val levelBadgeShort: (Int) -> String = { lv -> if (lv == 0) "Mwanzo" else "GOAT $lv" }
-
-    override val walletTitle = "Pochi ya GOAT"
-    override val walletTabRecharge = "Weka Pesa"
-    override val walletTabExchange = "Badilisha"
-    override val walletTabWithdraw = "Toa Pesa"
-    override val availableCoinsLabel = "Sarafu Zilizopo"
-    override val availableCashLabel: (String) -> String = { cur -> "Salio ($cur)" }
-    override val walletHistoryTitle = "Historia ya Pochi"
-    override val comingSoonBadge = "Inakuja Hivi Karibuni"
-    override val availableNowBadge = "Inapatikana"
-
-    override val tasksHubTitle = "Kazi na Ngazi"
-    override val tabDailyTasks = "Kazi za Kila Siku"
-    override val tabVipLevels = "Ngazi za VIP"
-    override val currentLevelLabel = "Ngazi ya Sasa"
-    override val unlockedBadge = "Imefunguliwa"
-    override val activeBadge = "Inatumika"
-    override val lockedBadge = "Imefungwa"
-    override val buyLevelLocalCta: (String) -> String = { amount -> "Panda Ngazi kwa $amount" }
-    override val coinOnlyPlatformRule = "Ngazi ya Mwanzo ni bure. Ngazi 1–10 hununuliwa kwa fedha ya ndani."
-    override val needMoreCoinsHint: (String) -> String = { currency -> "Unahitaji fedha zaidi? Weka $currency kwenye Pochi." }
-
-    override val buyTapTapTitle = "Nunua Tap-Tap"
-    override val buyTapTapCta = "Nunua Tap-Tap"
-
-    override val settingsTitle = "Mipangilio"
-    override val languageSection = "Lugha"
-    override val languageDescription = "Chagua lugha unayopendelea"
-    override val appearanceSection = "Muonekano"
-    override val darkModeLabel = "Hali ya Giza"
-    override val appUpdatesSection = "Masasisho ya App"
-    override val checkUpdatesCta = "Angalia Masasisho"
-    override val downloadUpdateApkCta = "Pakua na Sakinisha"
-    override val logoutCta = "Toka"
-
-    override val authRegisterCta = "Jisajili"
-    override val authLoginCta = "Ingia"
-    override val authPhoneLabel = "Nambari ya Simu"
-    override val authPasswordLabel = "Nenosiri"
+    override val authConfirmPasswordLabel = "Xaqiiji Eraysirka"
+    override val authRememberMeLabel = "I xasuuso"
+    override val authForgotPasswordCta = "Eraysirka ma ilowday?"
+    override val authSwitchToLoginPrompt = "Koonto ma leedahay? Gal"
+    override val authSwitchToRegisterPrompt = "Isticmaale cusub? Samee koonto"
+    override val understoodCta = "Waan fahmay"
+    override val createAccountCta = "Samee Koonto"
 }

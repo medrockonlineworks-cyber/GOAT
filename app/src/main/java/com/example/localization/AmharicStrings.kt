@@ -314,4 +314,103 @@ object AmharicStrings : AppStrings {
     override val withdrawMinRequirementTitle = "ዝቅተኛ የማውጫ መስፈርት"
     override val withdrawMinRequirementBody: (String) -> String = { minAmt -> "ዝቅተኛው የማውጫ መጠን $minAmt (5,000 GOAT ሳንቲም / 250,000 ታፕ-ታፕ) ነው።" }
     override val withdrawSupportedBanksNote = "የማውጫ ዘዴዎች፡ ቴሌብር፣ CBE፣ ዳሽን ባንክ እና ኮኦፕ (Coop)"
+
+    override val walletTabGift = "ስጦታ"
+    override val txTypeGiftBonus = "የግብዣ ስጦታ ቦነስ"
+    override val rechargeRuleHeader = "የገንዘብ መጨመሪያ ህግ"
+    override val rechargeRuleTitle: (String) -> String = { minAmt -> "ዝቅተኛ መጨመሪያ፡ $minAmt" }
+    override val rechargeRuleDetail: (String, Int) -> String = { minAmt, coins ->
+        "ዝቅተኛው የገንዘብ መጨመሪያ መጠን $minAmt ($coins GOAT ሳንቲም ዋጋ) በCBE ነው። የማስገቢያ ሂሳብ ለማግኘት የደንበኞች አገልግሎትን በቴሌግራም ያነጋግሩ፣ የFT ኮድና ደረሰኝ ያስገቡ እና በአድሚን ኮድ ያረጋግጡ።"
+    }
+    override val exchangeRuleHeader = "የምንዛሪ ህግ"
+    override val exchangeRuleTitle: (String, Int) -> String = { rate, tapsPerCoin ->
+        "ተመን፡ 1 GOAT ሳንቲም = $rate • $tapsPerCoin ንክኪ = 1 ሳንቲም"
+    }
+    override val exchangeRuleDetail: (String, String, String) -> String = { currency, minTap, maxTap ->
+        "ገንዘብ ከማውጣትዎ በፊት የGOAT ሳንቲምን ወደ $currency ይቀይሩ፣ ወይም የጨመሩትን $currency ወደ GOAT ሳንቲም እና ታፕ-ታፕ ($minTap–$maxTap) ይቀይሩ። ምንዛሪው ወዲያውኑ ያለ ክፍያ ይፈጸማል።"
+    }
+    override val withdrawalRuleHeader = "የገንዘብ ማውጫ ህግ"
+    override val withdrawalRuleTitle: (String) -> String = { minAmt -> "ዝቅተኛ ማውጫ፡ $minAmt" }
+    override val withdrawalRuleDetail: (String, String, String, String) -> String = { minAmt, coinsFmt, tapsFmt, currency ->
+        "ዝቅተኛው የማውጫ መጠን $minAmt ($coinsFmt GOAT ሳንቲም / $tapsFmt ንክኪ) ነው። መጀመሪያ ሳንቲምን ወደ $currency ይቀይሩ፣ በቴሌብር፣ CBE፣ ዳሽን ባንክ ወይም ኮኦፕ ያውጡ እና በአድሚን ኮድ ያረጋግጡ።"
+    }
+    override val giftRuleHeader = "የግብዣ እና የስጦታ ቦነስ ህግ"
+    override val giftRuleTitle: (Int) -> String = { coins -> "የግብዣ ቦነስ፡ +$coins GOAT ሳንቲም (አንድ ጊዜ)" }
+    override val giftRuleDetail: (Int) -> String = { coins ->
+        "የAPK ማውረጃ ሊንክዎን እና የጋባዥ ኮድዎን ያጋሩ። የጋበዙት ጓደኛ ኮድዎን በስጦታ ገጽ ሲያስገባ ስምዎንና ስልክዎን ያያል እንዲሁም ለእርስዎ ልዩ የስጦታ ኮድ ይፈጠራል። ጓደኛዎ ያንን ኮድ በቴሌግራም ወይም በማህበራዊ ሚዲያ ሲልክልዎ ከታች በማስገባት በእያንዳንዱ ተጋባዥ +$coins GOAT ሳንቲም አንድ ጊዜ ያግኙ።"
+    }
+
+    override val inviteShareCardTitle = "ጓደኞችን ይጋብዙ እና የAPK ሊንክ ያጋሩ"
+    override val inviteShareCardSubtitle = "ስምዎ እና ስልክ ቁጥርዎ በጋባዥ ኮድዎ ውስጥ ተካቷል"
+    override val inviteBonusCoinsBadge: (Int) -> String = { coins -> "+$coins ሳንቲም" }
+    override val personalInviterCodeLabel = "የእርስዎ የግል ጋባዥ ኮድ"
+    override val encodedInviterSummary: (String, String) -> String = { name, phone -> "የተካተተ፡ $name • $phone" }
+    override val officialApkDownloadReadyNote = "ኦፊሴላዊ GOAT APK ማውረጃ • ሲያጋሩ አብሮ ይላካል"
+    override val copyCodeCta = "ኮድ ቅዳ"
+    override val shareApkAndCodeCta = "APK እና ኮድ አጋራ"
+    override val inviterCodeCopiedToast = "የጋባዥ ኮዱ ተቀድቷል!"
+    override val signInToGenerateInviterCodeNote = "የግል ጋባዥ ኮድዎን እና የAPK ማጋሪያ ሊንክ ለማግኘት በስልክ ቁጥርዎ ይመዝገቡና ይግቡ።"
+    override val invitedBySomeoneTitle = "በሰው ተጋብዘዋል? ስጦታ ይላኩላቸው"
+    override val invitedBySomeoneSubtitle = "ስማቸውንና ስልካቸውን ለማየት እና የስጦታ ኮዳቸውን ለመፍጠር የጋባዥ ኮዳቸውን ያስገቡ።"
+    override val inviterVerifiedBadge = "ጋባዥ ተረጋግጧል"
+    override val inviterNameLabel: (String) -> String = { name -> "የጋባዥ ስም፡ $name" }
+    override val inviterPhoneLabel: (String) -> String = { phone -> "የጋባዥ ስልክ፡ $phone" }
+    override val generatedGiftCodeHeader = "ለጋባዥዎ የተፈጠረ የስጦታ ኮድ"
+    override val shareGiftCodeInstruction: (String, Int) -> String = { name, coins ->
+        "ይህንን የስጦታ ኮድ ለ$name በቴሌግራም ወይም በማህበራዊ ሚዲያ ይላኩላቸው፤ +$coins GOAT ሳንቲም ቦነስ እንዲቀበሉ!"
+    }
+    override val sendToInviterCta = "ለጋባዥ ላክ"
+    override val giftCodeCopiedToast: (String) -> String = { name -> "የስጦታ ኮዱ ተቀድቷል! ለ$name ይላኩት።" }
+    override val pasteInviterCodeLabel = "የጋባዥ ኮድ ያስገቡ (GOAT-INV-...)"
+    override val verifyInviterGenerateGiftCta = "ጋባዥን አረጋግጥ እና የስጦታ ኮድ ፍጠር"
+    override val inviterVerifiedToast: (String, String) -> String = { name, phone ->
+        "ጋባዥ $name ($phone) ተረጋግጧል! የስጦታ ኮዱን መልሰው ይላኩላቸው።"
+    }
+    override val redeemGiftBoxTitle = "የስጦታ / ቦነስ ሳጥን (ኮድ መቀበያ)"
+    override val redeemGiftBoxSubtitle: (Int) -> String = { coins ->
+        "ከጋበዙት ጓደኛዎ በቴሌግራም ወይም በማህበራዊ ሚዲያ የተላከልዎትን የስጦታ ኮድ በማስገባት +$coins GOAT ሳንቲም (አንድ ጊዜ) ይቀበሉ።"
+    }
+    override val claimedGiftCountBadge: (Int) -> String = { count -> "$count ተቀብለዋል" }
+    override val pasteGiftBonusCodeLabel = "የስጦታ ቦነስ ኮድ ያስገቡ (GOAT-GIFT-...)"
+    override val claimGiftBonusCta: (Int) -> String = { coins -> "+$coins GOAT ሳንቲም ቦነስ ተቀበል" }
+    override val giftBonusClaimedToast: (Int, String) -> String = { coins, name ->
+        "+$coins GOAT ሳንቲም ተቀብለዋል! ከ$name የተገኘ የግብዣ ቦነስ።"
+    }
+    override val giftErrNoAccountPhone = "እባክዎ መጀመሪያ በተመዘገበ ስልክ ቁጥር ይግቡ።"
+    override val giftErrAlreadyBoundInviter = "በዚህ አካውንት ላይ ጋባዥ አስቀድመው አስገብተዋል።"
+    override val giftErrSelfInvite = "የራስዎን የጋባዥ ኮድ ማስገባት አይችሉም።"
+    override val giftErrInvalidInviterCode = "ልክ ያልሆነ የጋባዥ ኮድ። ከጓደኛዎ የተላከውን ሙሉ GOAT-INV-... ኮድ ያስገቡ።"
+    override val giftErrNotForYou = "ይህ የስጦታ ኮድ የተፈጠረው ለሌላ ጋባዥ ስልክ ቁጥር ነው።"
+    override val giftErrSelfReferral = "የራስዎን የስጦታ ኮድ መቀበል አይቻልም።"
+    override val giftErrAlreadyClaimed = "ለዚህ ተጋባዥ ተጠቃሚ የአንድ ጊዜ +5 GOAT ሳንቲም ቦነስ አስቀድመው ተቀብለዋል።"
+    override val giftErrInvalidGiftCode = "ልክ ያልሆነ የስጦታ ኮድ። ከተጋባዥ ጓደኛዎ የተላከውን ሙሉ GOAT-GIFT-... ኮድ ያስገቡ።"
+
+    override val approveWithAdminCodeTitle = "በአድሚን ኮድ አጽድቅ"
+    override val approveWithAdminCodeSub: (String) -> String = { summary ->
+        "በመጠባበቅ ላይ ያለ መጨመር ወይም ማውጣትን በራስ-ሰር ያረጋግጣል ($summary)"
+    }
+    override val approveCodeCta = "አጽድቅ"
+    override val adminCodeErrInvalidFormat = "ትክክለኛ 10-ፊደል አድሚን ኮድ ያስገቡ (XXXXX-XXXXX)።"
+    override val adminCodeErrAlreadyUsed = "ይህ የአድሚን ማረጋገጫ ኮድ ከዚህ በፊት ጥቅም ላይ ውሏል።"
+    override val adminCodeErrExpired = "የዚህ አድሚን ኮድ ጊዜ አልፎበታል። አዲስ ኮድ ይጠይቁ።"
+    override val adminCodeErrNoPending = "የሚጸድቅ በመጠባበቅ ላይ ያለ ግብይት አልተገኘም።"
+    override val adminCodeErrMismatch = "ኮዱ ከማንኛውም በመጠባበቅ ላይ ካለ ግብይት ጋር አይመሳሰልም (ስልክ፣ መጠን እና FT/Transaction ቁጥር ያረጋግጡ)።"
+
+    override val authRememberMeLabel = "አስታውሰኝ"
+    override val authForgotPasswordCta = "የይለፍ ቃል ረሱ?"
+    override val passkeyNotActivatedTitle = "Passkey አልነቃም"
+    override val passkeyNotActivatedBody = "የመሳሪያ Passkey ማገገሚያ አስቀድሞ በGOAT ቅንብር ውስጥ ስላልነቃ ይህን አካውንት መመለስ አይቻልም። ወደፊት የይለፍ ቃል ለመመለስ ከገቡ በኋላ በቅንብር ውስጥ ያንቁት።"
+    override val understoodCta = "ተረድቻለሁ"
+    override val registerNewAccountDialogTitle = "አዲስ አካውንት ይመዝገቡ?"
+    override val registerNewAccountDialogBody: (String) -> String = { phone ->
+        "በዚህ ስልክ ላይ ቀድሞ የGOAT አካውንት ($phone) አለ። አዲስ አካውንት መፍጠር በ0 ሳንቲም አዲስ ጀማሪ ቦርሳ ይጀምራል።"
+    }
+    override val createAccountCta = "አካውንት ፍጠር"
+    override val accountSecuritySectionTitle = "የአካውንት ደህንነት እና Passkey"
+    override val devicePasskeyRecoveryTitle = "የመሳሪያ Passkey ማገገሚያ"
+    override val devicePasskeyRecoverySub = "የረሱትን የይለፍ ቃል ለመመለስ የጣት አሻራ፣ Face ID፣ PIN ወይም Pattern ያንቁ። ቀድሞ ካልነቃ አካውንቱ አይመለስም።"
+    override val statusActiveLabel = "ንቁ"
+    override val statusOffLabel = "ጠፍቷል"
+    override val changePasswordCta = "የይለፍ ቃል ቀይር"
+    override val tempPasswordBannerNote = "በጊዜያዊ የይለፍ ቃል ገብተዋል። አዲስ ቋሚ የይለፍ ቃል ለማዘጋጀት ከታች «የይለፍ ቃል ቀይር» የሚለውን ይጫኑ።"
 }

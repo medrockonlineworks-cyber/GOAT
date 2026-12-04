@@ -261,9 +261,24 @@ class ExampleUnitTest {
         assertEquals(AppLanguage.ENGLISH, AppLanguage.fromCode(null))
         assertEquals(AppLanguage.ENGLISH, AppLanguage.fromCode("unknown"))
         assertTrue(AppLanguage.entries.size >= 8)
+        val enStrings = stringsFor(AppLanguage.ENGLISH)
         AppLanguage.entries.forEach { lang ->
             assertEquals(lang, AppLanguage.fromCode(lang.code))
-            assertTrue(stringsFor(lang).appName.isNotBlank())
+            val s = stringsFor(lang)
+            assertTrue(s.appName.isNotBlank())
+            assertTrue(s.walletTabGift.isNotBlank())
+            assertTrue(s.rechargeRuleHeader.isNotBlank())
+            assertTrue(s.exchangeRuleHeader.isNotBlank())
+            assertTrue(s.withdrawalRuleHeader.isNotBlank())
+            assertTrue(s.giftRuleHeader.isNotBlank())
+            if (lang != AppLanguage.ENGLISH) {
+                assertTrue("Gift tab must be localized for $lang", s.walletTabGift != enStrings.walletTabGift)
+                assertTrue("Recharge rule must be localized for $lang", s.rechargeRuleHeader != enStrings.rechargeRuleHeader)
+                assertTrue("Exchange rule must be localized for $lang", s.exchangeRuleHeader != enStrings.exchangeRuleHeader)
+                assertTrue("Withdrawal rule must be localized for $lang", s.withdrawalRuleHeader != enStrings.withdrawalRuleHeader)
+                assertTrue("Gift rule must be localized for $lang", s.giftRuleHeader != enStrings.giftRuleHeader)
+                assertTrue("Remember me must be localized for $lang", s.authRememberMeLabel != enStrings.authRememberMeLabel)
+            }
         }
 
         // Starter (Lv.0) + Levels 1..10 exact ETB prices and 50-tap coin multipliers

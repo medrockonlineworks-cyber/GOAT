@@ -71,6 +71,7 @@ import androidx.compose.ui.unit.dp
 import com.example.auth.VerificationCodeEngine
 import com.example.domain.PaymentProvider
 import com.example.localization.AppLanguage
+import com.example.localization.LocalStrings
 import com.example.ui.theme.LocalBirrTapColors
 import kotlinx.coroutines.launch
 
@@ -692,23 +693,24 @@ fun UniversalOfflineCodeVerifyCard(
     ) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val strings = LocalStrings.current
     val extended = LocalBirrTapColors.current
     var codeInput by remember { mutableStateOf("") }
     var isVerifying by remember { mutableStateOf(false) }
     var statusError by remember { mutableStateOf<String?>(null) }
 
     fun mapUniversalError(code: String): String = when (code) {
-        "CODE_INVALID_FORMAT" -> "Enter a valid 10-character Admin code (XXXXX-XXXXX)."
-        "CODE_ALREADY_USED" -> "This Admin verification code has already been used."
-        "CODE_EXPIRED" -> "This Admin verification code has expired. Request a new code."
-        "NO_PENDING_TRANSACTIONS" -> "No pending Recharge or Withdrawal found to approve."
-        "CODE_MISMATCH" -> "Code does not match any pending Recharge or Withdrawal (check Phone, Amount & FT/Transaction No.)."
+        "CODE_INVALID_FORMAT" -> strings.adminCodeErrInvalidFormat
+        "CODE_ALREADY_USED" -> strings.adminCodeErrAlreadyUsed
+        "CODE_EXPIRED" -> strings.adminCodeErrExpired
+        "NO_PENDING_TRANSACTIONS" -> strings.adminCodeErrNoPending
+        "CODE_MISMATCH" -> strings.adminCodeErrMismatch
         else -> code
     }
 
     val pendingSummary = buildList {
-        if (pendingRechargeCount > 0) add("$pendingRechargeCount Recharge${if (pendingRechargeCount == 1) "" else "s"}")
-        if (pendingWithdrawalCount > 0) add("$pendingWithdrawalCount Withdrawal${if (pendingWithdrawalCount == 1) "" else "s"}")
+        if (pendingRechargeCount > 0) add("$pendingRechargeCount ${strings.walletTabRecharge}")
+        if (pendingWithdrawalCount > 0) add("$pendingWithdrawalCount ${strings.walletTabWithdraw}")
     }.joinToString(" • ")
 
     Card(
@@ -743,13 +745,13 @@ fun UniversalOfflineCodeVerifyCard(
                     Spacer(modifier = Modifier.width(8.dp))
                     Column {
                         Text(
-                            text = "Approve with Admin Code",
+                            text = strings.approveWithAdminCodeTitle,
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.ExtraBold,
                             color = MaterialTheme.colorScheme.onSurface,
                         )
                         Text(
-                            text = "Auto-matches pending Recharge or Withdrawal offline ($pendingSummary)",
+                            text = strings.approveWithAdminCodeSub(pendingSummary),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -826,7 +828,7 @@ fun UniversalOfflineCodeVerifyCard(
                         )
                     } else {
                         Text(
-                            text = "Approve",
+                            text = strings.approveCodeCta,
                             style = MaterialTheme.typography.labelLarge,
                             fontWeight = FontWeight.ExtraBold,
                         )

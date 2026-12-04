@@ -63,6 +63,7 @@ import com.example.data.UserPreferences
 import com.example.data.WalletTransactionEntity
 import com.example.domain.BirrTapConfig
 import com.example.domain.SupportedCountry
+import com.example.localization.LocalStrings
 import com.example.ui.components.formatWholeNumber
 import com.example.ui.theme.LocalBirrTapColors
 
@@ -162,14 +163,15 @@ fun RechargeRuleCard(
     country: SupportedCountry,
     modifier: Modifier = Modifier,
 ) {
+    val strings = LocalStrings.current
     val extended = LocalBirrTapColors.current
     val minRechargeFormatted = country.formatAmount(country.minRechargeLocal)
     SingleTopicRuleCard(
-        headerTitle = "Recharge Rule",
+        headerTitle = strings.rechargeRuleHeader,
         ruleIcon = Icons.Rounded.AccountBalanceWallet,
         accentColor = extended.emeraldText,
-        ruleTitle = "Minimum Recharge: $minRechargeFormatted",
-        ruleDetail = "Minimum deposit is $minRechargeFormatted (${BirrTapConfig.MIN_RECHARGE_COINS_EQUIV} GOAT Coins value) via CBE. Contact Customer Service on Telegram for the deposit account, upload your FT Code & receipt, and approve offline with your Admin Code.",
+        ruleTitle = strings.rechargeRuleTitle(minRechargeFormatted),
+        ruleDetail = strings.rechargeRuleDetail(minRechargeFormatted, BirrTapConfig.MIN_RECHARGE_COINS_EQUIV),
         testTagName = "wallet_recharge_rule_card",
         modifier = modifier,
     )
@@ -183,13 +185,18 @@ fun ExchangeRuleCard(
     country: SupportedCountry,
     modifier: Modifier = Modifier,
 ) {
+    val strings = LocalStrings.current
     val extended = LocalBirrTapColors.current
     SingleTopicRuleCard(
-        headerTitle = "Exchange Rule",
+        headerTitle = strings.exchangeRuleHeader,
         ruleIcon = Icons.Rounded.CurrencyExchange,
         accentColor = extended.goldText,
-        ruleTitle = "Rate: 1 GOAT Coin = ${country.formatRatePerCoin()} • ${BirrTapConfig.TAPS_PER_COIN} Taps = 1 Coin",
-        ruleDetail = "Exchange GOAT Coins into ${country.currencyCode} before withdrawing, or swap recharged ${country.currencyCode} into GOAT Coins and Tap-Tap Boosts (${country.formatAmount(country.minTapPurchaseLocal)}–${country.formatAmount(country.maxTapPurchaseLocal)}). All swaps are instant with zero fee.",
+        ruleTitle = strings.exchangeRuleTitle(country.formatRatePerCoin(), BirrTapConfig.TAPS_PER_COIN),
+        ruleDetail = strings.exchangeRuleDetail(
+            country.currencyCode,
+            country.formatAmount(country.minTapPurchaseLocal),
+            country.formatAmount(country.maxTapPurchaseLocal),
+        ),
         testTagName = "wallet_exchange_rule_card",
         modifier = modifier,
     )
@@ -203,14 +210,20 @@ fun WithdrawalRuleCard(
     country: SupportedCountry,
     modifier: Modifier = Modifier,
 ) {
+    val strings = LocalStrings.current
     val extended = LocalBirrTapColors.current
     val minWithdrawFormatted = country.formatAmount(country.minWithdrawalLocal)
     SingleTopicRuleCard(
-        headerTitle = "Withdrawal Rule",
+        headerTitle = strings.withdrawalRuleHeader,
         ruleIcon = Icons.Rounded.Outbox,
         accentColor = extended.goldText,
-        ruleTitle = "Minimum Withdrawal: $minWithdrawFormatted",
-        ruleDetail = "Minimum payout is $minWithdrawFormatted (${formatWholeNumber(BirrTapConfig.MIN_WITHDRAWAL_COINS.toLong())} GOAT Coins / ${formatWholeNumber(BirrTapConfig.MIN_WITHDRAWAL_TAPS)} Taps). Exchange coins to ${country.currencyCode} first, withdraw via Telebirr, CBE, Dashen Bank, or Coop, and approve offline with your Admin Code.",
+        ruleTitle = strings.withdrawalRuleTitle(minWithdrawFormatted),
+        ruleDetail = strings.withdrawalRuleDetail(
+            minWithdrawFormatted,
+            formatWholeNumber(BirrTapConfig.MIN_WITHDRAWAL_COINS.toLong()),
+            formatWholeNumber(BirrTapConfig.MIN_WITHDRAWAL_TAPS),
+            country.currencyCode,
+        ),
         testTagName = "wallet_withdrawal_rule_card",
         modifier = modifier,
     )
@@ -223,13 +236,14 @@ fun WithdrawalRuleCard(
 fun GiftInvitationRuleCard(
     modifier: Modifier = Modifier,
 ) {
+    val strings = LocalStrings.current
     val extended = LocalBirrTapColors.current
     SingleTopicRuleCard(
-        headerTitle = "Invitation & Gift Bonus Rule",
+        headerTitle = strings.giftRuleHeader,
         ruleIcon = Icons.Rounded.CardGiftcard,
         accentColor = extended.goldText,
-        ruleTitle = "Invitation Bonus: +${InviteGiftCodeEngine.INVITE_BONUS_COINS} GOAT Coins (One Time)",
-        ruleDetail = "Share your APK download link & Inviter Code. When your invited friend enters your code in Gift & Bonus, GOAT shows your Name & Phone and creates a unique Gift Code for you. Your friend sends that Gift Code back via Telegram or social media — redeem it below to earn +${InviteGiftCodeEngine.INVITE_BONUS_COINS} GOAT Coins once per invited friend.",
+        ruleTitle = strings.giftRuleTitle(InviteGiftCodeEngine.INVITE_BONUS_COINS),
+        ruleDetail = strings.giftRuleDetail(InviteGiftCodeEngine.INVITE_BONUS_COINS),
         testTagName = "wallet_gift_rule_card",
         modifier = modifier,
     )
@@ -263,6 +277,7 @@ fun WalletGiftBonusPanel(
 ) {
     val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
+    val strings = LocalStrings.current
     val extended = LocalBirrTapColors.current
 
     val myInviterCode = remember(displayName, preferences.registeredPhone) {
@@ -282,18 +297,18 @@ fun WalletGiftBonusPanel(
     var isRedeemingGift by remember { mutableStateOf(false) }
 
     fun mapInviterError(code: String): String = when (code) {
-        "NO_ACCOUNT_PHONE" -> "Please sign in with a registered phone number first."
-        "ALREADY_BOUND_INVITER" -> "You already linked an inviter on this account."
-        "SELF_INVITE_NOT_ALLOWED" -> "You cannot enter your own Inviter Code."
-        else -> "Invalid Inviter Code. Paste the full GOAT-INV-... code from your friend."
+        "NO_ACCOUNT_PHONE" -> strings.giftErrNoAccountPhone
+        "ALREADY_BOUND_INVITER" -> strings.giftErrAlreadyBoundInviter
+        "SELF_INVITE_NOT_ALLOWED" -> strings.giftErrSelfInvite
+        else -> strings.giftErrInvalidInviterCode
     }
 
     fun mapGiftError(code: String): String = when (code) {
-        "NO_ACCOUNT_PHONE" -> "Please sign in with a registered phone number first."
-        "GIFT_CODE_NOT_FOR_YOU" -> "This Gift Code was generated for a different inviter's phone number."
-        "GIFT_SELF_REFERRAL" -> "Self-referral gift codes cannot be redeemed."
-        "GIFT_ALREADY_CLAIMED" -> "You already claimed the one-time +5 GOAT Coins bonus for this invited user."
-        else -> "Invalid Gift Bonus Code. Paste the full GOAT-GIFT-... code sent by your invited friend."
+        "NO_ACCOUNT_PHONE" -> strings.giftErrNoAccountPhone
+        "GIFT_CODE_NOT_FOR_YOU" -> strings.giftErrNotForYou
+        "GIFT_SELF_REFERRAL" -> strings.giftErrSelfReferral
+        "GIFT_ALREADY_CLAIMED" -> strings.giftErrAlreadyClaimed
+        else -> strings.giftErrInvalidGiftCode
     }
 
     Column(
@@ -336,13 +351,13 @@ fun WalletGiftBonusPanel(
                         Spacer(modifier = Modifier.width(8.dp))
                         Column {
                             Text(
-                                text = "Invite Friends & Share APK Link",
+                                text = strings.inviteShareCardTitle,
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.ExtraBold,
                                 color = MaterialTheme.colorScheme.onSurface,
                             )
                             Text(
-                                text = "Your Name & Phone are encoded inside your Inviter Code",
+                                text = strings.inviteShareCardSubtitle,
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -353,7 +368,7 @@ fun WalletGiftBonusPanel(
                         color = extended.emeraldContainer,
                     ) {
                         Text(
-                            text = "+${InviteGiftCodeEngine.INVITE_BONUS_COINS} Coins",
+                            text = strings.inviteBonusCoinsBadge(InviteGiftCodeEngine.INVITE_BONUS_COINS),
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.ExtraBold,
                             color = extended.emeraldText,
@@ -374,7 +389,7 @@ fun WalletGiftBonusPanel(
                             verticalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
                             Text(
-                                text = "YOUR PERSONAL INVITER CODE",
+                                text = strings.personalInviterCodeLabel,
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.Bold,
                                 color = extended.goldText,
@@ -390,12 +405,12 @@ fun WalletGiftBonusPanel(
                                 modifier = Modifier.testTag("my_inviter_code_text"),
                             )
                             Text(
-                                text = "Encoded: $displayName • ${preferences.registeredPhone}",
+                                text = strings.encodedInviterSummary(displayName, preferences.registeredPhone),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                             Text(
-                                text = "Official GOAT APK Download • Included when you share",
+                                text = strings.officialApkDownloadReadyNote,
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.SemiBold,
                                 color = extended.emeraldText,
@@ -412,7 +427,7 @@ fun WalletGiftBonusPanel(
                         OutlinedButton(
                             onClick = {
                                 clipboard.setText(AnnotatedString(myInviterCode))
-                                onShowToast("Inviter Code copied!", true)
+                                onShowToast(strings.inviterCodeCopiedToast, true)
                             },
                             shape = RoundedCornerShape(12.dp),
                             border = BorderStroke(1.dp, extended.gold),
@@ -423,7 +438,7 @@ fun WalletGiftBonusPanel(
                         ) {
                             Icon(Icons.Rounded.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("Copy Code", fontWeight = FontWeight.Bold)
+                            Text(strings.copyCodeCta, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                         Button(
                             onClick = {
@@ -433,7 +448,7 @@ fun WalletGiftBonusPanel(
                                 )
                                 launchTextShareSheet(
                                     context = context,
-                                    subject = "Download GOAT APK & Use My Invite Code",
+                                    subject = strings.shareApkAndCodeCta,
                                     message = msg,
                                 )
                             },
@@ -449,12 +464,12 @@ fun WalletGiftBonusPanel(
                         ) {
                             Icon(Icons.Rounded.Share, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("Share APK & Code", fontWeight = FontWeight.ExtraBold)
+                            Text(strings.shareApkAndCodeCta, fontWeight = FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }
                 } else {
                     Text(
-                        text = "Register and sign in with your phone number to generate your personal Inviter Code and APK share link.",
+                        text = strings.signInToGenerateInviterCodeNote,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -487,13 +502,13 @@ fun WalletGiftBonusPanel(
                     Spacer(modifier = Modifier.width(8.dp))
                     Column {
                         Text(
-                            text = "Invited by Someone? Send Them a Gift",
+                            text = strings.invitedBySomeoneTitle,
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.ExtraBold,
                             color = MaterialTheme.colorScheme.onSurface,
                         )
                         Text(
-                            text = "Enter their Inviter Code to see their Name & Phone and generate their Gift Code.",
+                            text = strings.invitedBySomeoneSubtitle,
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -515,7 +530,7 @@ fun WalletGiftBonusPanel(
                             verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             Text(
-                                text = "INVITER VERIFIED",
+                                text = strings.inviterVerifiedBadge,
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.ExtraBold,
                                 color = extended.emeraldText,
@@ -524,7 +539,7 @@ fun WalletGiftBonusPanel(
                                 Icon(Icons.Rounded.Person, contentDescription = null, tint = extended.goldText, modifier = Modifier.size(18.dp))
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(
-                                    text = "Inviter Name: ${preferences.boundInviterName}",
+                                    text = strings.inviterNameLabel(preferences.boundInviterName),
                                     style = MaterialTheme.typography.bodyMedium,
                                     fontWeight = FontWeight.Bold,
                                     color = MaterialTheme.colorScheme.onSurface,
@@ -535,7 +550,7 @@ fun WalletGiftBonusPanel(
                                 Icon(Icons.Rounded.Phone, contentDescription = null, tint = extended.goldText, modifier = Modifier.size(18.dp))
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(
-                                    text = "Inviter Phone: ${preferences.boundInviterPhone}",
+                                    text = strings.inviterPhoneLabel(preferences.boundInviterPhone),
                                     style = MaterialTheme.typography.bodyMedium,
                                     fontWeight = FontWeight.Bold,
                                     color = MaterialTheme.colorScheme.onSurface,
@@ -546,7 +561,7 @@ fun WalletGiftBonusPanel(
                             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
                             Text(
-                                text = "GENERATED GIFT CODE FOR YOUR INVITER",
+                                text = strings.generatedGiftCodeHeader,
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.Bold,
                                 color = extended.goldText,
@@ -568,7 +583,10 @@ fun WalletGiftBonusPanel(
                                 )
                             }
                             Text(
-                                text = "Share this Gift Code back to ${preferences.boundInviterName} via Telegram or any social media so they can claim +${InviteGiftCodeEngine.INVITE_BONUS_COINS} GOAT Coins!",
+                                text = strings.shareGiftCodeInstruction(
+                                    preferences.boundInviterName,
+                                    InviteGiftCodeEngine.INVITE_BONUS_COINS,
+                                ),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -580,7 +598,7 @@ fun WalletGiftBonusPanel(
                                 OutlinedButton(
                                     onClick = {
                                         clipboard.setText(AnnotatedString(preferences.generatedGiftCodeForInviter))
-                                        onShowToast("Gift Code copied! Send it to ${preferences.boundInviterName}.", true)
+                                        onShowToast(strings.giftCodeCopiedToast(preferences.boundInviterName), true)
                                     },
                                     shape = RoundedCornerShape(12.dp),
                                     modifier = Modifier
@@ -590,7 +608,7 @@ fun WalletGiftBonusPanel(
                                 ) {
                                     Icon(Icons.Rounded.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
                                     Spacer(modifier = Modifier.width(6.dp))
-                                    Text("Copy", fontWeight = FontWeight.Bold)
+                                    Text(strings.copyAccountCta, fontWeight = FontWeight.Bold)
                                 }
                                 Button(
                                     onClick = {
@@ -601,7 +619,7 @@ fun WalletGiftBonusPanel(
                                         )
                                         launchTextShareSheet(
                                             context = context,
-                                            subject = "Your GOAT +5 Coins Gift Bonus Code",
+                                            subject = strings.sendToInviterCta,
                                             message = shareText,
                                         )
                                     },
@@ -617,7 +635,7 @@ fun WalletGiftBonusPanel(
                                 ) {
                                     Icon(Icons.Rounded.Share, contentDescription = null, modifier = Modifier.size(16.dp))
                                     Spacer(modifier = Modifier.width(6.dp))
-                                    Text("Send to Inviter", fontWeight = FontWeight.ExtraBold)
+                                    Text(strings.sendToInviterCta, fontWeight = FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
                             }
                         }
@@ -629,7 +647,7 @@ fun WalletGiftBonusPanel(
                             inviterCodeInput = it.take(120)
                             inviterCodeError = null
                         },
-                        label = { Text("Paste Inviter Code (GOAT-INV-...)") },
+                        label = { Text(strings.pasteInviterCodeLabel) },
                         placeholder = { Text("GOAT-INV-...") },
                         singleLine = true,
                         textStyle = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
@@ -668,7 +686,7 @@ fun WalletGiftBonusPanel(
                                     isApplyingInviter = false
                                     inviterCodeInput = ""
                                     onShowToast(
-                                        "Inviter ${outcome.inviterName} (${outcome.inviterPhone}) verified! Share the Gift Code back.",
+                                        strings.inviterVerifiedToast(outcome.inviterName, outcome.inviterPhone),
                                         true,
                                     )
                                 },
@@ -691,7 +709,7 @@ fun WalletGiftBonusPanel(
                     ) {
                         Icon(Icons.Rounded.CardGiftcard, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text("Verify Inviter & Generate Gift Code", fontWeight = FontWeight.ExtraBold)
+                        Text(strings.verifyInviterGenerateGiftCta, fontWeight = FontWeight.ExtraBold)
                     }
                 }
             }
@@ -730,13 +748,13 @@ fun WalletGiftBonusPanel(
                         Spacer(modifier = Modifier.width(8.dp))
                         Column {
                             Text(
-                                text = "Gift / Bonus Box (Redeem Code)",
+                                text = strings.redeemGiftBoxTitle,
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.ExtraBold,
                                 color = MaterialTheme.colorScheme.onSurface,
                             )
                             Text(
-                                text = "Enter the Gift Code received from your invited friend via Telegram or social media for +${InviteGiftCodeEngine.INVITE_BONUS_COINS} GOAT Coins (1 time each).",
+                                text = strings.redeemGiftBoxSubtitle(InviteGiftCodeEngine.INVITE_BONUS_COINS),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -748,7 +766,7 @@ fun WalletGiftBonusPanel(
                             color = extended.gold.copy(alpha = 0.18f),
                         ) {
                             Text(
-                                text = "$claimedGiftCount Claimed",
+                                text = strings.claimedGiftCountBadge(claimedGiftCount),
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.Bold,
                                 color = extended.goldText,
@@ -765,7 +783,7 @@ fun WalletGiftBonusPanel(
                         giftCodeError = null
                         giftSuccessMsg = null
                     },
-                    label = { Text("Paste Gift Bonus Code (GOAT-GIFT-...)") },
+                    label = { Text(strings.pasteGiftBonusCodeLabel) },
                     placeholder = { Text("GOAT-GIFT-...") },
                     singleLine = true,
                     textStyle = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
@@ -832,7 +850,7 @@ fun WalletGiftBonusPanel(
                             { tx ->
                                 isRedeemingGift = false
                                 giftCodeInput = ""
-                                val msg = "+${tx.coinsDelta} GOAT Coins claimed! Invite bonus from ${tx.accountHolderName}."
+                                val msg = strings.giftBonusClaimedToast(tx.coinsDelta, tx.accountHolderName)
                                 giftSuccessMsg = msg
                                 onShowToast(msg, true)
                             },
@@ -857,7 +875,7 @@ fun WalletGiftBonusPanel(
                     Icon(Icons.Rounded.MonetizationOn, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = "Claim +${InviteGiftCodeEngine.INVITE_BONUS_COINS} GOAT Coins Bonus",
+                        text = strings.claimGiftBonusCta(InviteGiftCodeEngine.INVITE_BONUS_COINS),
                         fontWeight = FontWeight.ExtraBold,
                     )
                 }

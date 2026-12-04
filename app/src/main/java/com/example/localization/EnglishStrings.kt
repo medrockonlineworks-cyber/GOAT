@@ -314,4 +314,103 @@ object EnglishStrings : AppStrings {
     override val withdrawMinRequirementTitle = "Minimum Withdrawal Requirement"
     override val withdrawMinRequirementBody: (String) -> String = { minAmt -> "Minimum withdrawal is $minAmt (5,000 GOAT Coins / 250,000 Tap-Taps)." }
     override val withdrawSupportedBanksNote = "Payout channels: Telebirr, CBE, Dashen Bank, and Coop"
+
+    override val walletTabGift = "Gift"
+    override val txTypeGiftBonus = "Invite Gift Bonus"
+    override val rechargeRuleHeader = "Recharge Rule"
+    override val rechargeRuleTitle: (String) -> String = { minAmt -> "Minimum Recharge: $minAmt" }
+    override val rechargeRuleDetail: (String, Int) -> String = { minAmt, coins ->
+        "Minimum deposit is $minAmt ($coins GOAT Coins value) via CBE. Contact Customer Service on Telegram for the deposit account, upload your FT Code & receipt, and approve offline with your Admin Code."
+    }
+    override val exchangeRuleHeader = "Exchange Rule"
+    override val exchangeRuleTitle: (String, Int) -> String = { rate, tapsPerCoin ->
+        "Rate: 1 GOAT Coin = $rate • $tapsPerCoin Taps = 1 Coin"
+    }
+    override val exchangeRuleDetail: (String, String, String) -> String = { currency, minTap, maxTap ->
+        "Exchange GOAT Coins into $currency before withdrawing, or swap recharged $currency into GOAT Coins and Tap-Tap Boosts ($minTap–$maxTap). All swaps are instant with zero fee."
+    }
+    override val withdrawalRuleHeader = "Withdrawal Rule"
+    override val withdrawalRuleTitle: (String) -> String = { minAmt -> "Minimum Withdrawal: $minAmt" }
+    override val withdrawalRuleDetail: (String, String, String, String) -> String = { minAmt, coinsFmt, tapsFmt, currency ->
+        "Minimum payout is $minAmt ($coinsFmt GOAT Coins / $tapsFmt Taps). Exchange coins to $currency first, withdraw via Telebirr, CBE, Dashen Bank, or Coop, and approve offline with your Admin Code."
+    }
+    override val giftRuleHeader = "Invitation & Gift Bonus Rule"
+    override val giftRuleTitle: (Int) -> String = { coins -> "Invitation Bonus: +$coins GOAT Coins (One Time)" }
+    override val giftRuleDetail: (Int) -> String = { coins ->
+        "Share your APK download link & Inviter Code. When your invited friend enters your code in Gift & Bonus, GOAT shows your Name & Phone and creates a unique Gift Code for you. Your friend sends that Gift Code back via Telegram or social media — redeem it below to earn +$coins GOAT Coins once per invited friend."
+    }
+
+    override val inviteShareCardTitle = "Invite Friends & Share APK Link"
+    override val inviteShareCardSubtitle = "Your Name & Phone are encoded inside your Inviter Code"
+    override val inviteBonusCoinsBadge: (Int) -> String = { coins -> "+$coins Coins" }
+    override val personalInviterCodeLabel = "YOUR PERSONAL INVITER CODE"
+    override val encodedInviterSummary: (String, String) -> String = { name, phone -> "Encoded: $name • $phone" }
+    override val officialApkDownloadReadyNote = "Official GOAT APK Download • Included when you share"
+    override val copyCodeCta = "Copy Code"
+    override val shareApkAndCodeCta = "Share APK & Code"
+    override val inviterCodeCopiedToast = "Inviter Code copied!"
+    override val signInToGenerateInviterCodeNote = "Register and sign in with your phone number to generate your personal Inviter Code and APK share link."
+    override val invitedBySomeoneTitle = "Invited by Someone? Send Them a Gift"
+    override val invitedBySomeoneSubtitle = "Enter their Inviter Code to see their Name & Phone and generate their Gift Code."
+    override val inviterVerifiedBadge = "INVITER VERIFIED"
+    override val inviterNameLabel: (String) -> String = { name -> "Inviter Name: $name" }
+    override val inviterPhoneLabel: (String) -> String = { phone -> "Inviter Phone: $phone" }
+    override val generatedGiftCodeHeader = "GENERATED GIFT CODE FOR YOUR INVITER"
+    override val shareGiftCodeInstruction: (String, Int) -> String = { name, coins ->
+        "Share this Gift Code back to $name via Telegram or any social media so they can claim +$coins GOAT Coins!"
+    }
+    override val sendToInviterCta = "Send to Inviter"
+    override val giftCodeCopiedToast: (String) -> String = { name -> "Gift Code copied! Send it to $name." }
+    override val pasteInviterCodeLabel = "Paste Inviter Code (GOAT-INV-...)"
+    override val verifyInviterGenerateGiftCta = "Verify Inviter & Generate Gift Code"
+    override val inviterVerifiedToast: (String, String) -> String = { name, phone ->
+        "Inviter $name ($phone) verified! Share the Gift Code back."
+    }
+    override val redeemGiftBoxTitle = "Gift / Bonus Box (Redeem Code)"
+    override val redeemGiftBoxSubtitle: (Int) -> String = { coins ->
+        "Enter the Gift Code received from your invited friend via Telegram or social media for +$coins GOAT Coins (1 time each)."
+    }
+    override val claimedGiftCountBadge: (Int) -> String = { count -> "$count Claimed" }
+    override val pasteGiftBonusCodeLabel = "Paste Gift Bonus Code (GOAT-GIFT-...)"
+    override val claimGiftBonusCta: (Int) -> String = { coins -> "Claim +$coins GOAT Coins Bonus" }
+    override val giftBonusClaimedToast: (Int, String) -> String = { coins, name ->
+        "+$coins GOAT Coins claimed! Invite bonus from $name."
+    }
+    override val giftErrNoAccountPhone = "Please sign in with a registered phone number first."
+    override val giftErrAlreadyBoundInviter = "You already linked an inviter on this account."
+    override val giftErrSelfInvite = "You cannot enter your own Inviter Code."
+    override val giftErrInvalidInviterCode = "Invalid Inviter Code. Paste the full GOAT-INV-... code from your friend."
+    override val giftErrNotForYou = "This Gift Code was generated for a different inviter's phone number."
+    override val giftErrSelfReferral = "Self-referral gift codes cannot be redeemed."
+    override val giftErrAlreadyClaimed = "You already claimed the one-time +5 GOAT Coins bonus for this invited user."
+    override val giftErrInvalidGiftCode = "Invalid Gift Bonus Code. Paste the full GOAT-GIFT-... code sent by your invited friend."
+
+    override val approveWithAdminCodeTitle = "Approve with Admin Code"
+    override val approveWithAdminCodeSub: (String) -> String = { summary ->
+        "Auto-matches pending Recharge or Withdrawal offline ($summary)"
+    }
+    override val approveCodeCta = "Approve"
+    override val adminCodeErrInvalidFormat = "Enter a valid 10-character Admin code (XXXXX-XXXXX)."
+    override val adminCodeErrAlreadyUsed = "This Admin verification code has already been used."
+    override val adminCodeErrExpired = "This Admin verification code has expired. Request a new code."
+    override val adminCodeErrNoPending = "No pending Recharge or Withdrawal found to approve."
+    override val adminCodeErrMismatch = "Code does not match any pending Recharge or Withdrawal (check Phone, Amount & FT/Transaction No.)."
+
+    override val authRememberMeLabel = "Remember me"
+    override val authForgotPasswordCta = "Forgot Password?"
+    override val passkeyNotActivatedTitle = "Passkey Not Activated"
+    override val passkeyNotActivatedBody = "This account cannot be recovered because Device Passkey Recovery was not activated inside GOAT Settings beforehand. To use Forgot Password recovery in the future, enable Device Passkey Recovery in Settings after logging in."
+    override val understoodCta = "Understood"
+    override val registerNewAccountDialogTitle = "Register New Account?"
+    override val registerNewAccountDialogBody: (String) -> String = { phone ->
+        "This device already has a local GOAT account ($phone). Creating a new account will start a fresh Starter wallet on this device with 0 coins and clear the previous local session."
+    }
+    override val createAccountCta = "Create Account"
+    override val accountSecuritySectionTitle = "Account Security & Passkey"
+    override val devicePasskeyRecoveryTitle = "Device Passkey Recovery"
+    override val devicePasskeyRecoverySub = "Activate Fingerprint, Face ID, PIN, or Pattern passkey so you can recover a forgotten password. Accounts cannot be recovered unless activated first."
+    override val statusActiveLabel = "Active"
+    override val statusOffLabel = "Off"
+    override val changePasswordCta = "Change Password"
+    override val tempPasswordBannerNote = "You signed in with a temporary recovery password. Tap Change Password below to set a new permanent password now."
 }

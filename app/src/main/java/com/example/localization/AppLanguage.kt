@@ -370,6 +370,87 @@ interface AppStrings {
     val withdrawMinRequirementTitle: String
     val withdrawMinRequirementBody: (String) -> String
     val withdrawSupportedBanksNote: String
+
+    // Wallet Gift Tab & Dedicated Per-Tab Rules
+    val walletTabGift: String
+    val txTypeGiftBonus: String
+    val rechargeRuleHeader: String
+    val rechargeRuleTitle: (String) -> String
+    val rechargeRuleDetail: (String, Int) -> String
+    val exchangeRuleHeader: String
+    val exchangeRuleTitle: (String, Int) -> String
+    val exchangeRuleDetail: (String, String, String) -> String
+    val withdrawalRuleHeader: String
+    val withdrawalRuleTitle: (String) -> String
+    val withdrawalRuleDetail: (String, String, String, String) -> String
+    val giftRuleHeader: String
+    val giftRuleTitle: (Int) -> String
+    val giftRuleDetail: (Int) -> String
+
+    // Invitation & Gift Bonus Panel
+    val inviteShareCardTitle: String
+    val inviteShareCardSubtitle: String
+    val inviteBonusCoinsBadge: (Int) -> String
+    val personalInviterCodeLabel: String
+    val encodedInviterSummary: (String, String) -> String
+    val officialApkDownloadReadyNote: String
+    val copyCodeCta: String
+    val shareApkAndCodeCta: String
+    val inviterCodeCopiedToast: String
+    val signInToGenerateInviterCodeNote: String
+    val invitedBySomeoneTitle: String
+    val invitedBySomeoneSubtitle: String
+    val inviterVerifiedBadge: String
+    val inviterNameLabel: (String) -> String
+    val inviterPhoneLabel: (String) -> String
+    val generatedGiftCodeHeader: String
+    val shareGiftCodeInstruction: (String, Int) -> String
+    val sendToInviterCta: String
+    val giftCodeCopiedToast: (String) -> String
+    val pasteInviterCodeLabel: String
+    val verifyInviterGenerateGiftCta: String
+    val inviterVerifiedToast: (String, String) -> String
+    val redeemGiftBoxTitle: String
+    val redeemGiftBoxSubtitle: (Int) -> String
+    val claimedGiftCountBadge: (Int) -> String
+    val pasteGiftBonusCodeLabel: String
+    val claimGiftBonusCta: (Int) -> String
+    val giftBonusClaimedToast: (Int, String) -> String
+    val giftErrNoAccountPhone: String
+    val giftErrAlreadyBoundInviter: String
+    val giftErrSelfInvite: String
+    val giftErrInvalidInviterCode: String
+    val giftErrNotForYou: String
+    val giftErrSelfReferral: String
+    val giftErrAlreadyClaimed: String
+    val giftErrInvalidGiftCode: String
+
+    // Offline Admin Code Verification Card
+    val approveWithAdminCodeTitle: String
+    val approveWithAdminCodeSub: (String) -> String
+    val approveCodeCta: String
+    val adminCodeErrInvalidFormat: String
+    val adminCodeErrAlreadyUsed: String
+    val adminCodeErrExpired: String
+    val adminCodeErrNoPending: String
+    val adminCodeErrMismatch: String
+
+    // Auth Remember Me, Passkey Recovery, Register Confirm & Account Security Settings
+    val authRememberMeLabel: String
+    val authForgotPasswordCta: String
+    val passkeyNotActivatedTitle: String
+    val passkeyNotActivatedBody: String
+    val understoodCta: String
+    val registerNewAccountDialogTitle: String
+    val registerNewAccountDialogBody: (String) -> String
+    val createAccountCta: String
+    val accountSecuritySectionTitle: String
+    val devicePasskeyRecoveryTitle: String
+    val devicePasskeyRecoverySub: String
+    val statusActiveLabel: String
+    val statusOffLabel: String
+    val changePasswordCta: String
+    val tempPasswordBannerNote: String
 }
 
 fun stringsFor(language: AppLanguage): AppStrings =

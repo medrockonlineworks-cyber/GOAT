@@ -1,0 +1,534 @@
+package com.example.localization
+
+/**
+ * Detailed global localizations (Arabic, French, Swahili)
+ * covering Navigation, Tap Arena, Wallet (Recharge, Exchange, Withdraw, Gift & Rules),
+ * Games, Tasks/Levels, Leaderboard, Auth, and Settings.
+ */
+object ArabicStrings : AppStrings by EnglishStrings {
+    override val tagline = "انقر • اربح العملات • اسحب"
+
+    override val navTap = "انقر"
+    override val navGames = "ألعاب"
+    override val navTasks = "المهام"
+    override val navWallet = "المحفظة"
+    override val navLeaderboard = "المتصدرين"
+    override val navSettings = "الإعدادات"
+    override val backContentDesc = "رجوع"
+
+    override val coinBalance = "رصيد العملات"
+    override val currencyWalletLabel = "محفظة النقد"
+    override val coinsUnit = "عملة"
+    override val coinSingular = "عملة"
+    override val tapsRuleBadge: (Int) -> String = { coinsPer50 -> "50 نقرة = $coinsPer50 عملات" }
+    override val tapToEarnHint = "انقر لربح عملات GOAT"
+    override val tapsToNextCoin: (Int) -> String = { rem -> "متبقي $rem نقرة للعملة التالية" }
+    override val coinEarnedBanner: (Int) -> String = { c -> "+$c عملة جديدة!" }
+    override val todayTapsLabel = "نقرات اليوم"
+    override val lifetimeCoinsLabel = "إجمالي العملات"
+    override val dailyGoalLabel = "الهدف اليومي"
+    override val conversionRateNote: (String) -> String = { rate -> "1 عملة GOAT = $rate" }
+    override val levelBadgeShort: (Int) -> String = { lv -> if (lv == 0) "مبتدئ" else "GOAT $lv" }
+
+    override val countryRegionSection = "الدولة والعملة المحلية"
+    override val selectCountryTitle = "اختر الدولة والعملة"
+    override val localCountryMethodsTab: (String) -> String = { country -> "بنوك $country" }
+    override val universalMethodsTab = "طرق الدفع العالمية"
+
+    override val walletTitle = "محفظة GOAT"
+    override val walletTabRecharge = "شحن"
+    override val walletTabExchange = "تحويل"
+    override val walletTabWithdraw = "سحب"
+    override val walletTabGift = "هدية"
+    override val availableCoinsLabel = "العملات المتاحة"
+    override val availableCashLabel: (String) -> String = { cur -> "محفظة $cur" }
+    override val savedAccountsTitle = "الحسابات المحفوظة"
+    override val selectWithdrawMethodTitle: (String) -> String = { cur -> "سحب $cur إلى البنك" }
+    override val selectRechargeMethodTitle: (String) -> String = { cur -> "شحن $cur إلى محفظتك" }
+    override val withdrawMustExchangeBanner: (String) -> String = { cur -> "تُدفع عمليات السحب بعملة $cur. قم بتحويل عملات GOAT إلى $cur أولاً قبل السحب." }
+    override val rechargeMustExchangeBanner: (String) -> String = { cur -> "يدخل $cur المشحون إلى محفظتك النقدية. حوّل إلى عملات GOAT لشراء المستويات." }
+    override val goToExchangeCta = "تحويل الآن"
+    override val walletHistoryTitle = "سجل المعاملات"
+    override val noHistoryYet = "لا توجد معاملات بعد"
+    override val viewHistoryCta = "السجل"
+    override val backToWalletCta = "المحفظة"
+    override val comingSoonBadge = "قريباً"
+    override val availableNowBadge = "متاح الآن"
+    override val exchangeTitle = "صرف عملات GOAT"
+    override val sellCoinsMode: (String) -> String = { cur -> "عملات → $cur" }
+    override val buyCoinsMode: (String) -> String = { cur -> "$cur → عملات" }
+    override val amountToConvertLabel = "المبلغ المراد تحويله"
+    override val youReceivePreviewLabel = "ستحصل على"
+    override val executeExchangeCta = "تحويل الآن"
+    override val confirmWithdrawalCta = "طلب سحب"
+    override val cancelCta = "إلغاء"
+    override val doneCta = "تم"
+    override val txTypeRecharge = "شحن رصيد"
+    override val txTypeWithdrawal = "سحب رصيد"
+    override val txTypeGiftBonus = "مكافأة هدية الدعوة"
+
+    override val rechargeRuleHeader = "قاعدة الشحن"
+    override val rechargeRuleTitle: (String) -> String = { minAmt -> "الحد الأدنى للشحن: $minAmt" }
+    override val rechargeRuleDetail: (String, Int) -> String = { minAmt, coins ->
+        "الحد الأدنى للإيداع هو $minAmt (بقيمة $coins عملة GOAT) عبر CBE. تواصل مع خدمة العملاء على تيليجرام للحصول على الحساب، ارفع رمز FT والإيصال، واعتمد عبر رمز المسؤول."
+    }
+    override val exchangeRuleHeader = "قاعدة التحويل"
+    override val exchangeRuleTitle: (String, Int) -> String = { rate, taps -> "السعر: 1 عملة GOAT = $rate • $taps نقرة = 1 عملة" }
+    override val exchangeRuleDetail: (String, String, String) -> String = { cur, minTap, maxTap ->
+        "حوّل عملات GOAT إلى $cur قبل السحب، أو بدّل $cur المشحون إلى عملات GOAT وحزم Tap-Tap ($minTap–$maxTap). التحويل فوري بدون رسوم."
+    }
+    override val withdrawalRuleHeader = "قاعدة السحب"
+    override val withdrawalRuleTitle: (String) -> String = { minAmt -> "الحد الأدنى للسحب: $minAmt" }
+    override val withdrawalRuleDetail: (String, String, String, String) -> String = { minAmt, coinsFmt, tapsFmt, cur ->
+        "الحد الأدنى للسحب هو $minAmt ($coinsFmt عملة GOAT / $tapsFmt نقرة). حوّل العملات إلى $cur أولاً ثم اسحب عبر Telebirr أو CBE أو Dashen Bank أو Coop."
+    }
+    override val giftRuleHeader = "قاعدة الدعوة ومكافأة الهدية"
+    override val giftRuleTitle: (Int) -> String = { coins -> "مكافأة الدعوة: +$coins عملات GOAT (مرة واحدة)" }
+    override val giftRuleDetail: (Int) -> String = { coins ->
+        "شارك رابط تحميل التطبيق ورمز الدعوة الخاص بك. عندما يدخل صديقك رمزك يظهر له اسمك وهاتفك ويُنشئ لك رمز هدية فريد. يرسل لك الرمز عبر تيليجرام لتسترد +$coins عملات GOAT مرة واحدة لكل صديق."
+    }
+
+    override val inviteShareCardTitle = "ادعُ أصدقاءك وشارك رابط APK"
+    override val inviteShareCardSubtitle = "اسمك ورقم هاتفك مدمجان داخل رمز الدعوة الخاص بك"
+    override val inviteBonusCoinsBadge: (Int) -> String = { coins -> "+$coins عملات" }
+    override val personalInviterCodeLabel = "رمز الدعوة الشخصي الخاص بك"
+    override val encodedInviterSummary: (String, String) -> String = { name, phone -> "البيانات: $name • $phone" }
+    override val officialApkDownloadReadyNote = "تحميل GOAT APK الرسمي • يُرفق تلقائياً عند المشاركة"
+    override val copyCodeCta = "نسخ الرمز"
+    override val shareApkAndCodeCta = "مشاركة APK والرمز"
+    override val inviterCodeCopiedToast = "تم نسخ رمز الدعوة!"
+    override val invitedBySomeoneTitle = "دعاك صديق؟ أرسل له هدية"
+    override val invitedBySomeoneSubtitle = "أدخل رمز الدعوة لرؤية اسمه وهاتفه وإنشاء رمز الهدية الخاص به."
+    override val inviterVerifiedBadge = "تم التحقق من الداعي"
+    override val inviterNameLabel: (String) -> String = { name -> "اسم الداعي: $name" }
+    override val inviterPhoneLabel: (String) -> String = { phone -> "هاتف الداعي: $phone" }
+    override val generatedGiftCodeHeader = "رمز الهدية المُنشأ لداعيك"
+    override val shareGiftCodeInstruction: (String, Int) -> String = { name, coins ->
+        "أرسل رمز الهدية هذا إلى $name عبر تيليجرام أو أي تطبيق تواصل ليحصل على +$coins عملات GOAT!"
+    }
+    override val sendToInviterCta = "إرسال إلى الداعي"
+    override val pasteInviterCodeLabel = "الصق رمز الدعوة (GOAT-INV-...)"
+    override val verifyInviterGenerateGiftCta = "تحقق من الداعي وأنشئ رمز الهدية"
+    override val redeemGiftBoxTitle = "صندوق الهدية / المكافأة"
+    override val redeemGiftBoxSubtitle: (Int) -> String = { coins ->
+        "أدخل رمز الهدية الذي أرسله لك صديقك عبر تيليجرام للحصول على +$coins عملات GOAT (مرة واحدة لكل صديق)."
+    }
+    override val claimedGiftCountBadge: (Int) -> String = { count -> "تم استلام $count" }
+    override val pasteGiftBonusCodeLabel = "الصق رمز مكافأة الهدية (GOAT-GIFT-...)"
+    override val claimGiftBonusCta: (Int) -> String = { coins -> "احصل على +$coins عملات GOAT" }
+    override val approveWithAdminCodeTitle = "اعتماد برمز المسؤول"
+    override val approveCodeCta = "اعتماد"
+
+    override val gamesTitle = "ألعاب GOAT"
+    override val tasksHubTitle = "المهام والمستويات"
+    override val tabDailyTasks = "المهام اليومية"
+    override val tabVipLevels = "مستويات VIP"
+    override val dailyCheckInTitle = "تسجيل الدخول اليومي"
+    override val claimCta = "استلام"
+    override val claimedLabel = "تم الاستلام"
+    override val dailyMissionsTitle = "المهام اليومية"
+    override val currentLevelLabel = "المستوى الحالي"
+    override val unlockedBadge = "مفتوح"
+    override val activeBadge = "نشط"
+    override val lockedBadge = "مقفل"
+    override val buyLevelLocalCta: (String) -> String = { amount -> "ترقية مقابل $amount" }
+    override val coinOnlyPlatformRule = "المستوى المبتدئ مجاني. يتم شراء المستويات 1–10 بالعملة المحلية."
+    override val needMoreCoinsHint: (String) -> String = { currency -> "تحتاج رصيداً إضافياً؟ قم بشحن $currency في المحفظة." }
+
+    override val leaderboardTitle = "قائمة المتصدرين"
+    override val filterAllTime = "الكل"
+    override val filterWeekly = "أسبوعي"
+    override val filterToday = "اليوم"
+    override val yourRankLabel = "ترتيبك"
+
+    override val buyTapTapTitle = "شراء Tap-Tap"
+    override val buyTapTapCta = "شراء Tap-Tap"
+    override val buyTapTapModalTitle = "شراء حزمة Tap-Tap"
+
+    override val settingsTitle = "الإعدادات"
+    override val profileSection = "الملف الشخصي"
+    override val saveCta = "حفظ"
+    override val languageSection = "اللغة"
+    override val languageDescription = "اختر لغة التطبيق المفضلة"
+    override val appearanceSection = "المظهر"
+    override val darkModeLabel = "الوضع الداكن"
+    override val notificationsSection = "الإشعارات"
+    override val allowNotificationsCta = "السماح بالإشعارات"
+    override val appUpdatesSection = "تحديثات التطبيق"
+    override val checkUpdatesCta = "التحقق من التحديثات"
+    override val downloadUpdateApkCta = "تنزيل وتثبيت التحديث"
+    override val logoutCta = "تسجيل الخروج"
+    override val accountSecuritySectionTitle = "أمان الحساب ومفتاح المرور"
+    override val devicePasskeyRecoveryTitle = "استرداد بمفتاح الجهاز (Passkey)"
+    override val statusActiveLabel = "مفعّل"
+    override val statusOffLabel = "متوقف"
+    override val changePasswordCta = "تغيير كلمة المرور"
+
+    override val authRegisterTitle = "إنشاء حساب GOAT"
+    override val authLoginTitle = "مرحباً بعودتك إلى GOAT"
+    override val authTabRegister = "إنشاء حساب"
+    override val authTabLogin = "تسجيل الدخول"
+    override val authRegisterCta = "إنشاء حساب"
+    override val authLoginCta = "تسجيل الدخول"
+    override val authPhoneLabel = "رقم الهاتف"
+    override val authPasswordLabel = "كلمة المرور"
+    override val authConfirmPasswordLabel = "تأكيد كلمة المرور"
+    override val authRememberMeLabel = "تذكرني"
+    override val authForgotPasswordCta = "نسيت كلمة المرور؟"
+    override val authSwitchToLoginPrompt = "لديك حساب بالفعل؟ تسجيل الدخول"
+    override val authSwitchToRegisterPrompt = "مستخدم جديد؟ إنشاء حساب"
+    override val understoodCta = "مفهوم"
+    override val createAccountCta = "إنشاء حساب"
+}
+
+object FrenchStrings : AppStrings by EnglishStrings {
+    override val tagline = "Tapez • Gagnez • Retirez"
+
+    override val navTap = "Taper"
+    override val navGames = "Jeux"
+    override val navTasks = "Tâches"
+    override val navWallet = "Portefeuille"
+    override val navLeaderboard = "Classement"
+    override val navSettings = "Paramètres"
+    override val backContentDesc = "Retour"
+
+    override val coinBalance = "Solde de Pièces"
+    override val currencyWalletLabel = "Portefeuille Cash"
+    override val coinsUnit = "Pièces"
+    override val coinSingular = "Pièce"
+    override val tapsRuleBadge: (Int) -> String = { coinsPer50 -> "50 Taps = $coinsPer50 ${if (coinsPer50 == 1) "Pièce" else "Pièces"}" }
+    override val tapToEarnHint = "TAPEZ LA PIÈCE"
+    override val tapsToNextCoin: (Int) -> String = { rem -> "$rem taps avant la prochaine pièce" }
+    override val coinEarnedBanner: (Int) -> String = { c -> "+$c Pièces Gagnées !" }
+    override val todayTapsLabel = "Taps d'aujourd'hui"
+    override val lifetimeCoinsLabel = "Total des Pièces"
+    override val dailyGoalLabel = "Objectif Quotidien"
+    override val conversionRateNote: (String) -> String = { rate -> "1 Pièce GOAT = $rate" }
+    override val levelBadgeShort: (Int) -> String = { lv -> if (lv == 0) "Débutant" else "GOAT $lv" }
+
+    override val countryRegionSection = "Pays et Devise Locale"
+    override val selectCountryTitle = "Choisir le Pays et la Devise"
+    override val localCountryMethodsTab: (String) -> String = { country -> "Banques ($country)" }
+    override val universalMethodsTab = "Méthodes Mondiales"
+
+    override val walletTitle = "Portefeuille GOAT"
+    override val walletTabRecharge = "Recharger"
+    override val walletTabExchange = "Échanger"
+    override val walletTabWithdraw = "Retirer"
+    override val walletTabGift = "Cadeau"
+    override val availableCoinsLabel = "Pièces Disponibles"
+    override val availableCashLabel: (String) -> String = { cur -> "Solde $cur" }
+    override val savedAccountsTitle = "Comptes Enregistrés"
+    override val selectWithdrawMethodTitle: (String) -> String = { cur -> "Retirer $cur vers Banque" }
+    override val selectRechargeMethodTitle: (String) -> String = { cur -> "Recharger $cur dans votre Portefeuille" }
+    override val withdrawMustExchangeBanner: (String) -> String = { cur -> "Les retraits sont payés en $cur. Échangez d'abord vos Pièces GOAT en $cur." }
+    override val rechargeMustExchangeBanner: (String) -> String = { cur -> "Les $cur rechargés vont dans votre Solde Cash. Échangez en Pièces GOAT pour acheter des niveaux." }
+    override val goToExchangeCta = "Échanger"
+    override val walletHistoryTitle = "Historique"
+    override val noHistoryYet = "Aucune transaction"
+    override val viewHistoryCta = "Historique"
+    override val backToWalletCta = "Portefeuille"
+    override val comingSoonBadge = "Bientôt"
+    override val availableNowBadge = "Disponible"
+    override val exchangeTitle = "Échange de Devise GOAT"
+    override val sellCoinsMode: (String) -> String = { cur -> "Pièces → $cur" }
+    override val buyCoinsMode: (String) -> String = { cur -> "$cur → Pièces" }
+    override val amountToConvertLabel = "Montant à Échanger"
+    override val youReceivePreviewLabel = "Vous Recevrez"
+    override val executeExchangeCta = "Échanger Maintenant"
+    override val confirmWithdrawalCta = "Demander le Retrait"
+    override val cancelCta = "Annuler"
+    override val doneCta = "Terminé"
+    override val txTypeRecharge = "Recharge"
+    override val txTypeWithdrawal = "Retrait"
+    override val txTypeGiftBonus = "Bonus Cadeau d'Invitation"
+
+    override val rechargeRuleHeader = "Règle de Recharge"
+    override val rechargeRuleTitle: (String) -> String = { minAmt -> "Recharge Minimum : $minAmt" }
+    override val rechargeRuleDetail: (String, Int) -> String = { minAmt, coins ->
+        "Le dépôt minimum est de $minAmt (valeur $coins Pièces GOAT) via CBE. Contactez le support sur Telegram pour le compte, envoyez votre code FT et reçu, puis validez avec votre Code Admin."
+    }
+    override val exchangeRuleHeader = "Règle d'Échange"
+    override val exchangeRuleTitle: (String, Int) -> String = { rate, taps -> "Taux : 1 Pièce GOAT = $rate • $taps Taps = 1 Pièce" }
+    override val exchangeRuleDetail: (String, String, String) -> String = { cur, minTap, maxTap ->
+        "Échangez vos Pièces GOAT en $cur avant un retrait, ou convertissez vos $cur en Pièces GOAT et Boosts Tap-Tap ($minTap–$maxTap). Échange instantané sans frais."
+    }
+    override val withdrawalRuleHeader = "Règle de Retrait"
+    override val withdrawalRuleTitle: (String) -> String = { minAmt -> "Retrait Minimum : $minAmt" }
+    override val withdrawalRuleDetail: (String, String, String, String) -> String = { minAmt, coinsFmt, tapsFmt, cur ->
+        "Le retrait minimum est de $minAmt ($coinsFmt Pièces GOAT / $tapsFmt Taps). Échangez vos pièces en $cur puis retirez via Telebirr, CBE, Dashen Bank ou Coop."
+    }
+    override val giftRuleHeader = "Règle d'Invitation & Bonus Cadeau"
+    override val giftRuleTitle: (Int) -> String = { coins -> "Bonus d'Invitation : +$coins Pièces GOAT (Une Fois)" }
+    override val giftRuleDetail: (Int) -> String = { coins ->
+        "Partagez votre lien APK et Code Parrain. Quand votre ami saisit votre code, GOAT affiche votre Nom et Téléphone et génère un Code Cadeau unique. Votre ami vous l'envoie via Telegram pour débloquer +$coins Pièces GOAT une fois par ami."
+    }
+
+    override val inviteShareCardTitle = "Inviter des Amis & Partager l'APK"
+    override val inviteShareCardSubtitle = "Votre Nom et Téléphone sont encodés dans votre Code Parrain"
+    override val inviteBonusCoinsBadge: (Int) -> String = { coins -> "+$coins Pièces" }
+    override val personalInviterCodeLabel = "VOTRE CODE PARRAIN PERSONNEL"
+    override val encodedInviterSummary: (String, String) -> String = { name, phone -> "Encodé : $name • $phone" }
+    override val officialApkDownloadReadyNote = "Téléchargement Officiel GOAT APK • Inclus lors du partage"
+    override val copyCodeCta = "Copier"
+    override val shareApkAndCodeCta = "Partager APK & Code"
+    override val inviterCodeCopiedToast = "Code Parrain copié !"
+    override val invitedBySomeoneTitle = "Invité par un Ami ? Envoyez un Cadeau"
+    override val invitedBySomeoneSubtitle = "Saisissez son Code Parrain pour voir son Nom et Téléphone et générer son Code Cadeau."
+    override val inviterVerifiedBadge = "PARRAIN VÉRIFIÉ"
+    override val inviterNameLabel: (String) -> String = { name -> "Nom du Parrain : $name" }
+    override val inviterPhoneLabel: (String) -> String = { phone -> "Téléphone du Parrain : $phone" }
+    override val generatedGiftCodeHeader = "CODE CADEAU GÉNÉRÉ POUR VOTRE PARRAIN"
+    override val shareGiftCodeInstruction: (String, Int) -> String = { name, coins ->
+        "Partagez ce Code Cadeau à $name via Telegram ou les réseaux sociaux pour qu'il reçoive +$coins Pièces GOAT !"
+    }
+    override val sendToInviterCta = "Envoyer au Parrain"
+    override val pasteInviterCodeLabel = "Coller le Code Parrain (GOAT-INV-...)"
+    override val verifyInviterGenerateGiftCta = "Vérifier et Générer le Code Cadeau"
+    override val redeemGiftBoxTitle = "Boîte Cadeau / Bonus"
+    override val redeemGiftBoxSubtitle: (Int) -> String = { coins ->
+        "Saisissez le Code Cadeau reçu de votre ami via Telegram pour gagner +$coins Pièces GOAT (1 fois par ami)."
+    }
+    override val claimedGiftCountBadge: (Int) -> String = { count -> "$count Réclamés" }
+    override val pasteGiftBonusCodeLabel = "Coller le Code Cadeau (GOAT-GIFT-...)"
+    override val claimGiftBonusCta: (Int) -> String = { coins -> "Réclamer +$coins Pièces GOAT" }
+    override val approveWithAdminCodeTitle = "Valider avec Code Admin"
+    override val approveCodeCta = "Valider"
+
+    override val gamesTitle = "Jeux GOAT"
+    override val tasksHubTitle = "Tâches & Niveaux"
+    override val tabDailyTasks = "Tâches du Jour"
+    override val tabVipLevels = "Niveaux VIP"
+    override val dailyCheckInTitle = "Connexion Quotidienne"
+    override val claimCta = "Réclamer"
+    override val claimedLabel = "Réclamé"
+    override val dailyMissionsTitle = "Missions Quotidiennes"
+    override val currentLevelLabel = "Niveau Actuel"
+    override val unlockedBadge = "Débloqué"
+    override val activeBadge = "Actif"
+    override val lockedBadge = "Verrouillé"
+    override val buyLevelLocalCta: (String) -> String = { amount -> "Débloquer pour $amount" }
+    override val coinOnlyPlatformRule = "Le niveau Débutant est gratuit. Les niveaux 1–10 s'achètent en devise locale."
+    override val needMoreCoinsHint: (String) -> String = { currency -> "Besoin de fonds ? Rechargez $currency dans le Portefeuille." }
+
+    override val leaderboardTitle = "Classement"
+    override val filterAllTime = "Tout"
+    override val filterWeekly = "Semaine"
+    override val filterToday = "Aujourd'hui"
+    override val yourRankLabel = "Votre Rang"
+
+    override val buyTapTapTitle = "Acheter Tap-Tap"
+    override val buyTapTapCta = "Acheter Tap-Tap"
+    override val buyTapTapModalTitle = "Acheter un Boost Tap-Tap"
+
+    override val settingsTitle = "Paramètres"
+    override val profileSection = "Profil"
+    override val saveCta = "Enregistrer"
+    override val languageSection = "Langue"
+    override val languageDescription = "Choisissez votre langue préférée"
+    override val appearanceSection = "Apparence"
+    override val darkModeLabel = "Mode Sombre"
+    override val notificationsSection = "Notifications"
+    override val allowNotificationsCta = "Autoriser les Notifications"
+    override val appUpdatesSection = "Mises à Jour"
+    override val checkUpdatesCta = "Vérifier les Mises à Jour"
+    override val downloadUpdateApkCta = "Télécharger & Installer"
+    override val logoutCta = "Déconnexion"
+    override val accountSecuritySectionTitle = "Sécurité du Compte & Passkey"
+    override val devicePasskeyRecoveryTitle = "Récupération par Passkey"
+    override val statusActiveLabel = "Actif"
+    override val statusOffLabel = "Désactivé"
+    override val changePasswordCta = "Changer le Mot de Passe"
+
+    override val authRegisterTitle = "Créer Votre Compte GOAT"
+    override val authLoginTitle = "Bon Retour sur GOAT"
+    override val authTabRegister = "S'inscrire"
+    override val authTabLogin = "Se Connecter"
+    override val authRegisterCta = "S'inscrire"
+    override val authLoginCta = "Se Connecter"
+    override val authPhoneLabel = "Numéro de Téléphone"
+    override val authPasswordLabel = "Mot de Passe"
+    override val authConfirmPasswordLabel = "Confirmer le Mot de Passe"
+    override val authRememberMeLabel = "Se souvenir de moi"
+    override val authForgotPasswordCta = "Mot de passe oublié ?"
+    override val authSwitchToLoginPrompt = "Déjà un compte ? Se Connecter"
+    override val authSwitchToRegisterPrompt = "Nouveau ? Créer un compte"
+    override val understoodCta = "Compris"
+    override val createAccountCta = "Créer un Compte"
+}
+
+object SwahiliStrings : AppStrings by EnglishStrings {
+    override val tagline = "Gonga • Pata Sarafu • Toa Pesa"
+
+    override val navTap = "Gonga"
+    override val navGames = "Michezo"
+    override val navTasks = "Kazi"
+    override val navWallet = "Pochi"
+    override val navLeaderboard = "Orodha"
+    override val navSettings = "Mipangilio"
+    override val backContentDesc = "Rudi nyuma"
+
+    override val coinBalance = "Salio la Sarafu"
+    override val currencyWalletLabel = "Pochi ya Fedha"
+    override val coinsUnit = "Sarafu"
+    override val coinSingular = "Sarafu"
+    override val tapsRuleBadge: (Int) -> String = { coinsPer50 -> "Gonga 50 = Sarafu $coinsPer50" }
+    override val tapToEarnHint = "GONGA SARAFU YA GOAT"
+    override val tapsToNextCoin: (Int) -> String = { rem -> "Bado gonga $rem kupata sarafu" }
+    override val coinEarnedBanner: (Int) -> String = { c -> "+$c Sarafu Umepata!" }
+    override val todayTapsLabel = "Gonga za Leo"
+    override val lifetimeCoinsLabel = "Jumla ya Sarafu"
+    override val dailyGoalLabel = "Lengo la Siku"
+    override val conversionRateNote: (String) -> String = { rate -> "Sarafu 1 ya GOAT = $rate" }
+    override val levelBadgeShort: (Int) -> String = { lv -> if (lv == 0) "Mwanzo" else "GOAT $lv" }
+
+    override val countryRegionSection = "Nchi na Sarafu"
+    override val selectCountryTitle = "Chagua Nchi na Sarafu"
+    override val localCountryMethodsTab: (String) -> String = { country -> "Benki za $country" }
+    override val universalMethodsTab = "Njia za Kimataifa"
+
+    override val walletTitle = "Pochi ya GOAT"
+    override val walletTabRecharge = "Weka Pesa"
+    override val walletTabExchange = "Badilisha"
+    override val walletTabWithdraw = "Toa Pesa"
+    override val walletTabGift = "Zawadi"
+    override val availableCoinsLabel = "Sarafu Zilizopo"
+    override val availableCashLabel: (String) -> String = { cur -> "Pochi ya $cur" }
+    override val savedAccountsTitle = "Akaunti Zilizohifadhiwa"
+    override val selectWithdrawMethodTitle: (String) -> String = { cur -> "Toa $cur kwenda Benki" }
+    override val selectRechargeMethodTitle: (String) -> String = { cur -> "Weka $cur kwenye Pochi Yako" }
+    override val withdrawMustExchangeBanner: (String) -> String = { cur -> "Malipo ya kutoa ni kwa $cur. Badilisha Sarafu za GOAT kuwa $cur kwanza." }
+    override val rechargeMustExchangeBanner: (String) -> String = { cur -> "$cur uliyoweka inaingia kwenye Pochi ya Fedha. Badilisha kuwa Sarafu kununua ngazi." }
+    override val goToExchangeCta = "Badilisha Sasa"
+    override val walletHistoryTitle = "Historia ya Pochi"
+    override val noHistoryYet = "Hakuna miamala bado"
+    override val viewHistoryCta = "Historia"
+    override val backToWalletCta = "Pochi"
+    override val comingSoonBadge = "Inakuja Hivi Karibuni"
+    override val availableNowBadge = "Inapatikana"
+    override val exchangeTitle = "Ubadilishaji wa Sarafu GOAT"
+    override val sellCoinsMode: (String) -> String = { cur -> "Sarafu → $cur" }
+    override val buyCoinsMode: (String) -> String = { cur -> "$cur → Sarafu" }
+    override val amountToConvertLabel = "Kiasi cha Kubadilisha"
+    override val youReceivePreviewLabel = "Utapokea"
+    override val executeExchangeCta = "Badilisha Sasa"
+    override val confirmWithdrawalCta = "Omba Kutoa Pesa"
+    override val cancelCta = "Ghairi"
+    override val doneCta = "Imekamilika"
+    override val txTypeRecharge = "Kuweka Pesa"
+    override val txTypeWithdrawal = "Kutoa Pesa"
+    override val txTypeGiftBonus = "Bonasi ya Zawadi ya Mwaliko"
+
+    override val rechargeRuleHeader = "Sheria ya Kuweka Pesa"
+    override val rechargeRuleTitle: (String) -> String = { minAmt -> "Kiwango cha Chini: $minAmt" }
+    override val rechargeRuleDetail: (String, Int) -> String = { minAmt, coins ->
+        "Kiwango cha chini cha kuweka pesa ni $minAmt (thamani ya Sarafu $coins za GOAT) kupitia CBE. Wasiliana na Huduma kwa Wateja Telegram, pakia FT Code na risiti, kisha thibitisha kwa Admin Code."
+    }
+    override val exchangeRuleHeader = "Sheria ya Ubadilishaji"
+    override val exchangeRuleTitle: (String, Int) -> String = { rate, taps -> "Kiwango: Sarafu 1 = $rate • Gonga $taps = Sarafu 1" }
+    override val exchangeRuleDetail: (String, String, String) -> String = { cur, minTap, maxTap ->
+        "Badilisha Sarafu za GOAT kuwa $cur kabla ya kutoa pesa, au badilisha $cur kuwa Sarafu na Tap-Tap ($minTap–$maxTap). Papo hapo bila ada."
+    }
+    override val withdrawalRuleHeader = "Sheria ya Kutoa Pesa"
+    override val withdrawalRuleTitle: (String) -> String = { minAmt -> "Kiwango cha Chini cha Kutoa: $minAmt" }
+    override val withdrawalRuleDetail: (String, String, String, String) -> String = { minAmt, coinsFmt, tapsFmt, cur ->
+        "Kiwango cha chini ni $minAmt (Sarafu $coinsFmt za GOAT / Gonga $tapsFmt). Badilisha kuwa $cur kwanza, toa kupitia Telebirr, CBE, Dashen Bank, au Coop."
+    }
+    override val giftRuleHeader = "Sheria ya Mwaliko na Zawadi"
+    override val giftRuleTitle: (Int) -> String = { coins -> "Bonasi ya Mwaliko: +$coins Sarafu za GOAT (Mara Moja)" }
+    override val giftRuleDetail: (Int) -> String = { coins ->
+        "Shiriki kiungo cha APK na Kodi yako ya Mwaliko. Rafiki yako akiingiza kodi yako ataona Jina na Simu yako na kutengeneza Kodi ya Zawadi. Akikutumia kodi hiyo Telegram, iingize hapa upate +$coins Sarafu za GOAT mara moja."
+    }
+
+    override val inviteShareCardTitle = "Alika Marafiki & Shiriki APK"
+    override val inviteShareCardSubtitle = "Jina na Nambari yako ya Simu ziko ndani ya Kodi ya Mwaliko"
+    override val inviteBonusCoinsBadge: (Int) -> String = { coins -> "+$coins Sarafu" }
+    override val personalInviterCodeLabel = "KODI YAKO YA MWALIKO"
+    override val encodedInviterSummary: (String, String) -> String = { name, phone -> "Ndani: $name • $phone" }
+    override val officialApkDownloadReadyNote = "Upakuaji Rasmi wa GOAT APK • Inajumuishwa unaposambaza"
+    override val copyCodeCta = "Nakili Kodi"
+    override val shareApkAndCodeCta = "Shiriki APK & Kodi"
+    override val inviterCodeCopiedToast = "Kodi ya Mwaliko imenakiliwa!"
+    override val invitedBySomeoneTitle = "Umealikwa? Mtumie Zawadi"
+    override val invitedBySomeoneSubtitle = "Ingiza Kodi yake ya Mwaliko kuona Jina na Simu yake na kutengeneza Kodi ya Zawadi."
+    override val inviterVerifiedBadge = "MWALIKAJI AMETHIBITISHWA"
+    override val inviterNameLabel: (String) -> String = { name -> "Jina la Mwalikaji: $name" }
+    override val inviterPhoneLabel: (String) -> String = { phone -> "Simu ya Mwalikaji: $phone" }
+    override val generatedGiftCodeHeader = "KODI YA ZAWADI KWA MWALIKAJI WAKO"
+    override val shareGiftCodeInstruction: (String, Int) -> String = { name, coins ->
+        "Tuma Kodi hii ya Zawadi kwa $name kupitia Telegram au mitandao ya kijamii ili apate +$coins Sarafu za GOAT!"
+    }
+    override val sendToInviterCta = "Tuma kwa Mwalikaji"
+    override val pasteInviterCodeLabel = "Bandika Kodi ya Mwaliko (GOAT-INV-...)"
+    override val verifyInviterGenerateGiftCta = "Thibitisha Mwalikaji & Tengeneza Kodi"
+    override val redeemGiftBoxTitle = "Sanduku la Zawadi / Bonasi"
+    override val redeemGiftBoxSubtitle: (Int) -> String = { coins ->
+        "Ingiza Kodi ya Zawadi uliyopokea kutoka kwa rafiki yako Telegram kupata +$coins Sarafu za GOAT (mara moja kwa kila rafiki)."
+    }
+    override val claimedGiftCountBadge: (Int) -> String = { count -> "$count Zimepokelewa" }
+    override val pasteGiftBonusCodeLabel = "Bandika Kodi ya Zawadi (GOAT-GIFT-...)"
+    override val claimGiftBonusCta: (Int) -> String = { coins -> "Dai +$coins Sarafu za GOAT" }
+    override val approveWithAdminCodeTitle = "Thibitisha kwa Kodi ya Admin"
+    override val approveCodeCta = "Thibitisha"
+
+    override val gamesTitle = "Michezo ya GOAT"
+    override val tasksHubTitle = "Kazi na Ngazi"
+    override val tabDailyTasks = "Kazi za Kila Siku"
+    override val tabVipLevels = "Ngazi za VIP"
+    override val dailyCheckInTitle = "Kuingia Kila Siku"
+    override val claimCta = "Chukua"
+    override val claimedLabel = "Imechukuliwa"
+    override val dailyMissionsTitle = "Kazi za Leo"
+    override val currentLevelLabel = "Ngazi ya Sasa"
+    override val unlockedBadge = "Imefunguliwa"
+    override val activeBadge = "Inatumika"
+    override val lockedBadge = "Imefungwa"
+    override val buyLevelLocalCta: (String) -> String = { amount -> "Panda Ngazi kwa $amount" }
+    override val coinOnlyPlatformRule = "Ngazi ya Mwanzo ni bure. Ngazi 1–10 hununuliwa kwa fedha ya ndani."
+    override val needMoreCoinsHint: (String) -> String = { currency -> "Unahitaji fedha zaidi? Weka $currency kwenye Pochi." }
+
+    override val leaderboardTitle = "Orodha ya Washindi"
+    override val filterAllTime = "Wakati Wote"
+    override val filterWeekly = "Wiki Hii"
+    override val filterToday = "Leo"
+    override val yourRankLabel = "Nafasi Yako"
+
+    override val buyTapTapTitle = "Nunua Tap-Tap"
+    override val buyTapTapCta = "Nunua Tap-Tap"
+    override val buyTapTapModalTitle = "Nunua Tap-Tap"
+
+    override val settingsTitle = "Mipangilio"
+    override val profileSection = "Wasifu"
+    override val saveCta = "Hifadhi"
+    override val languageSection = "Lugha"
+    override val languageDescription = "Chagua lugha unayopendelea"
+    override val appearanceSection = "Muonekano"
+    override val darkModeLabel = "Hali ya Giza"
+    override val notificationsSection = "Arifa"
+    override val allowNotificationsCta = "Ruhusu Arifa"
+    override val appUpdatesSection = "Masasisho ya App"
+    override val checkUpdatesCta = "Angalia Masasisho"
+    override val downloadUpdateApkCta = "Pakua na Sakinisha"
+    override val logoutCta = "Toka"
+    override val accountSecuritySectionTitle = "Usalama wa Akaunti & Passkey"
+    override val devicePasskeyRecoveryTitle = "Urejeshaji kwa Passkey ya Kifaa"
+    override val statusActiveLabel = "Imewashwa"
+    override val statusOffLabel = "Imezimwa"
+    override val changePasswordCta = "Badilisha Nenosiri"
+
+    override val authRegisterTitle = "Fungua Akaunti ya GOAT"
+    override val authLoginTitle = "Karibu Tena GOAT"
+    override val authTabRegister = "Jisajili"
+    override val authTabLogin = "Ingia"
+    override val authRegisterCta = "Jisajili"
+    override val authLoginCta = "Ingia"
+    override val authPhoneLabel = "Nambari ya Simu"
+    override val authPasswordLabel = "Nenosiri"
+    override val authConfirmPasswordLabel = "Thibitisha Nenosiri"
+    override val authRememberMeLabel = "Nikumbuke"
+    override val authForgotPasswordCta = "Umesahau nenosiri?"
+    override val authSwitchToLoginPrompt = "Una akaunti tayari? Ingia"
+    override val authSwitchToRegisterPrompt = "Mtumiaji mpya? Fungua akaunti"
+    override val understoodCta = "Nimeelewa"
+    override val createAccountCta = "Fungua Akaunti"
+}
