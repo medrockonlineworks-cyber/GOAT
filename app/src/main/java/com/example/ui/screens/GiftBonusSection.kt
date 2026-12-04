@@ -395,8 +395,9 @@ fun WalletGiftBonusPanel(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                             Text(
-                                text = "APK Download Link: ${InviteGiftCodeEngine.APK_DOWNLOAD_URL}",
+                                text = "Official GOAT APK Download • Included when you share",
                                 style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.SemiBold,
                                 color = extended.emeraldText,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
