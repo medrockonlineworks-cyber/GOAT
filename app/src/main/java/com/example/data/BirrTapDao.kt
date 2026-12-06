@@ -855,8 +855,8 @@ interface BirrTapDao {
     suspend fun getTransferAuditLogsOnce(): List<TransferAuditLogEntity>
 
     /**
-     * Atomically verifies VIP membership (currentLevel >= 1) and available wallet balance,
-     * reserves the transfer amount from walletFiatUsd, persists the PENDING transfer record,
+     * Atomically verifies VIP membership (currentLevel >= 1) and available GOAT Coin balance,
+     * reserves the transfer coins strictly from `coinBalance`, persists the PENDING transfer record,
      * appends a permanent wallet ledger entry, and records an audit log.
      *
      * Returns pair of (created VipMoneyTransferEntity?, errorCode?).
@@ -867,6 +867,12 @@ interface BirrTapDao {
         todayKey: String,
     ): Pair<VipMoneyTransferEntity?, String?> {
         val base = resetDailyIfNeeded(getProfileOnce() ?: UserProfileEntity(lastTapDayKey = todayKey), todayKey)
+        val coinsAmount = com.example.auth.VipTransferCodeEngine.resolveTransferCoins(
+            amountLocal = transfer.amountLocal,
+            currencyCode = transfer.currencyCode,
+            amountUsd = transfer.amountUsd,
+        )
+        val canonicalUsd = coinsAmount * BirrTapConfig.USD_PER_COIN
         if (base.currentLevel < 1) {
             insertTransferAuditLog(
                 TransferAuditLogEntity(
@@ -875,15 +881,17 @@ interface BirrTapDao {
                     actorPhoneKey = transfer.senderPhoneKey,
                     action = "CODE_GENERATED",
                     outcome = "DENIED",
-                    amountUsd = transfer.amountUsd,
-                    currencyCode = transfer.currencyCode,
+                    amountUsd = canonicalUsd,
+                    currencyCode = com.example.auth.VipTransferCodeEngine.TRANSFER_CURRENCY_COINS,
                     details = "Non-VIP account (level=${base.currentLevel}) blocked from generating transfer code",
                     createdAtMs = transfer.createdAtMs,
                 )
             )
             return null to "VIP_REQUIRED"
         }
-        if (transfer.amountUsd <= 0.0 || transfer.amountLocal <= 0.0) {
+        if (coinsAmount < com.example.auth.VipTransferCodeEngine.MIN_TRANSFER_COINS ||
+            !transfer.currencyCode.equals(com.example.auth.VipTransferCodeEngine.TRANSFER_CURRENCY_COINS, ignoreCase = true)
+        ) {
             return null to "INVALID_AMOUNT"
         }
         if (transfer.senderPhoneKey.isBlank() || transfer.recipientPhoneKey.isBlank() ||
@@ -891,7 +899,7 @@ interface BirrTapDao {
         ) {
             return null to "INVALID_RECIPIENT"
         }
-        if (base.walletFiatUsd + 0.0005 < transfer.amountUsd) {
+        if (base.coinBalance < coinsAmount) {
             insertTransferAuditLog(
                 TransferAuditLogEntity(
                     transactionId = transfer.transactionId,
@@ -899,38 +907,45 @@ interface BirrTapDao {
                     actorPhoneKey = transfer.senderPhoneKey,
                     action = "CODE_GENERATED",
                     outcome = "DENIED",
-                    amountUsd = transfer.amountUsd,
-                    currencyCode = transfer.currencyCode,
-                    details = "Insufficient available wallet balance",
+                    amountUsd = canonicalUsd,
+                    currencyCode = com.example.auth.VipTransferCodeEngine.TRANSFER_CURRENCY_COINS,
+                    details = "Insufficient available GOAT Coins (have=${base.coinBalance}, need=$coinsAmount)",
                     createdAtMs = transfer.createdAtMs,
                 )
             )
             return null to "INSUFFICIENT_BALANCE"
         }
 
-        // Deduct & reserve atomically from sender's available balance
+        // Deduct & reserve atomically strictly from sender's GOAT Coin balance
         upsertProfile(
             base.copy(
-                walletFiatUsd = (base.walletFiatUsd - transfer.amountUsd).coerceAtLeast(0.0),
+                coinBalance = (base.coinBalance - coinsAmount).coerceAtLeast(0),
             )
         )
-        val insertedId = insertVipTransfer(transfer.copy(status = "PENDING", direction = "SENT")).toInt()
+        val normalizedTransfer = transfer.copy(
+            amountLocal = coinsAmount.toDouble(),
+            currencyCode = com.example.auth.VipTransferCodeEngine.TRANSFER_CURRENCY_COINS,
+            amountUsd = canonicalUsd,
+            status = "PENDING",
+            direction = "SENT",
+        )
+        val insertedId = insertVipTransfer(normalizedTransfer).toInt()
         insertWalletTransaction(
             WalletTransactionEntity(
                 referenceCode = transfer.transactionId,
                 type = "TRANSFER_SENT",
                 providerId = "vip_transfer",
-                title = "VIP Transfer Sent",
+                title = "VIP Coin Transfer Sent",
                 accountHolderName = transfer.recipientPhone,
                 accountIdentifier = "To ${transfer.recipientPhone} • Reserved 24h",
-                coinsDelta = 0,
-                localAmountDelta = -transfer.amountLocal,
-                currencyCode = transfer.currencyCode,
-                usdEquivalent = transfer.amountUsd,
+                coinsDelta = -coinsAmount,
+                localAmountDelta = 0.0,
+                currencyCode = com.example.auth.VipTransferCodeEngine.TRANSFER_CURRENCY_COINS,
+                usdEquivalent = canonicalUsd,
                 status = "PENDING",
                 createdAt = transfer.createdAtMs,
                 userPhone = transfer.senderPhone,
-                description = "Reserved transfer ${transfer.transactionId} for recipient ${transfer.recipientPhone}",
+                description = "Reserved $coinsAmount GOAT Coins (${transfer.transactionId}) for recipient ${transfer.recipientPhone}",
             )
         )
         insertTransferAuditLog(
@@ -940,17 +955,18 @@ interface BirrTapDao {
                 actorPhoneKey = transfer.senderPhoneKey,
                 action = "CODE_GENERATED",
                 outcome = "SUCCESS",
-                amountUsd = transfer.amountUsd,
-                currencyCode = transfer.currencyCode,
-                details = "Reserved ${transfer.amountLocal} ${transfer.currencyCode} for ${transfer.recipientPhoneKey}",
+                amountUsd = canonicalUsd,
+                currencyCode = com.example.auth.VipTransferCodeEngine.TRANSFER_CURRENCY_COINS,
+                details = "Reserved $coinsAmount GOAT Coins for ${transfer.recipientPhoneKey}",
                 createdAtMs = transfer.createdAtMs,
             )
         )
-        return transfer.copy(id = insertedId, status = "PENDING", direction = "SENT") to null
+        return normalizedTransfer.copy(id = insertedId) to null
     }
 
     /**
-     * Atomically redeems a valid, unexpired VIP transfer code for the assigned recipient.
+     * Atomically redeems a valid, unexpired VIP transfer code for the assigned recipient,
+     * crediting strictly GOAT Coins (`coinBalance`).
      * Uses DB-level single-use enforcement (`used_verification_codes` PK ABORT) and conditional
      * status transitions so double-redemption and race conditions are impossible.
      */
@@ -974,6 +990,15 @@ interface BirrTapDao {
         val existingRows = getVipTransfersByHash(codeHash)
         val existingSent = existingRows.firstOrNull { it.direction == "SENT" }
         val existingReceived = existingRows.firstOrNull { it.direction == "RECEIVED" }
+        val coinsAmount = com.example.auth.VipTransferCodeEngine.resolveTransferCoins(
+            amountLocal = amountLocal,
+            currencyCode = currencyCode,
+            amountUsd = amountUsd,
+        )
+        val canonicalUsd = coinsAmount * BirrTapConfig.USD_PER_COIN
+        if (coinsAmount < com.example.auth.VipTransferCodeEngine.MIN_TRANSFER_COINS) {
+            return null to "INVALID_AMOUNT"
+        }
 
         if (existingReceived != null || existingSent?.status == "RECEIVED") {
             insertTransferAuditLog(
@@ -983,8 +1008,8 @@ interface BirrTapDao {
                     actorPhoneKey = recipientPhoneKey,
                     action = "REDEEM_DENIED",
                     outcome = "DENIED",
-                    amountUsd = amountUsd,
-                    currencyCode = currencyCode,
+                    amountUsd = canonicalUsd,
+                    currencyCode = com.example.auth.VipTransferCodeEngine.TRANSFER_CURRENCY_COINS,
                     details = "Duplicate redemption blocked (already received)",
                     createdAtMs = nowMs,
                 )
@@ -999,8 +1024,8 @@ interface BirrTapDao {
                     actorPhoneKey = recipientPhoneKey,
                     action = "REDEEM_DENIED",
                     outcome = "DENIED",
-                    amountUsd = amountUsd,
-                    currencyCode = currencyCode,
+                    amountUsd = canonicalUsd,
+                    currencyCode = com.example.auth.VipTransferCodeEngine.TRANSFER_CURRENCY_COINS,
                     details = "Redemption blocked (code already refunded to sender)",
                     createdAtMs = nowMs,
                 )
@@ -1015,8 +1040,8 @@ interface BirrTapDao {
                     actorPhoneKey = recipientPhoneKey,
                     action = "REDEEM_DENIED",
                     outcome = "DENIED",
-                    amountUsd = amountUsd,
-                    currencyCode = currencyCode,
+                    amountUsd = canonicalUsd,
+                    currencyCode = com.example.auth.VipTransferCodeEngine.TRANSFER_CURRENCY_COINS,
                     details = "Duplicate redemption blocked by single-use code ledger",
                     createdAtMs = nowMs,
                 )
@@ -1035,8 +1060,8 @@ interface BirrTapDao {
                     actorPhoneKey = recipientPhoneKey,
                     action = "REDEEM_DENIED",
                     outcome = "DENIED",
-                    amountUsd = amountUsd,
-                    currencyCode = currencyCode,
+                    amountUsd = canonicalUsd,
+                    currencyCode = com.example.auth.VipTransferCodeEngine.TRANSFER_CURRENCY_COINS,
                     details = "Recipient attempted to claim expired transfer code",
                     createdAtMs = nowMs,
                 )
@@ -1056,7 +1081,7 @@ interface BirrTapDao {
         val base = resetDailyIfNeeded(getProfileOnce() ?: UserProfileEntity(lastTapDayKey = todayKey), todayKey)
         upsertProfile(
             base.copy(
-                walletFiatUsd = base.walletFiatUsd + amountUsd,
+                coinBalance = base.coinBalance + coinsAmount,
             )
         )
 
@@ -1064,17 +1089,17 @@ interface BirrTapDao {
             referenceCode = "$transactionId-RCV",
             type = "TRANSFER_RECEIVED",
             providerId = "vip_transfer",
-            title = "VIP Transfer Received",
+            title = "VIP Coin Transfer Received",
             accountHolderName = senderPhoneDisplay,
             accountIdentifier = "From $senderPhoneDisplay • Ref $transactionId",
-            coinsDelta = 0,
-            localAmountDelta = amountLocal,
-            currencyCode = currencyCode,
-            usdEquivalent = amountUsd,
+            coinsDelta = coinsAmount,
+            localAmountDelta = 0.0,
+            currencyCode = com.example.auth.VipTransferCodeEngine.TRANSFER_CURRENCY_COINS,
+            usdEquivalent = canonicalUsd,
             status = "COMPLETED",
             createdAt = nowMs,
             userPhone = recipientPhoneDisplay,
-            description = "Claimed VIP wallet transfer $transactionId from $senderPhoneDisplay",
+            description = "Claimed $coinsAmount GOAT Coins ($transactionId) from $senderPhoneDisplay",
         )
         val walletTxId = insertWalletTransaction(walletTx).toInt()
         insertUsedCode(UsedVerificationCodeEntity(code = dedupeKey, txId = walletTxId, usedAt = nowMs))
@@ -1088,9 +1113,9 @@ interface BirrTapDao {
             senderPhoneKey = senderPhoneKey,
             recipientPhone = recipientPhoneDisplay,
             recipientPhoneKey = recipientPhoneKey,
-            amountLocal = amountLocal,
-            currencyCode = currencyCode,
-            amountUsd = amountUsd,
+            amountLocal = coinsAmount.toDouble(),
+            currencyCode = com.example.auth.VipTransferCodeEngine.TRANSFER_CURRENCY_COINS,
+            amountUsd = canonicalUsd,
             status = "RECEIVED",
             createdAtMs = createdAtMs,
             expiresAtMs = expiresAtMs,
@@ -1105,9 +1130,9 @@ interface BirrTapDao {
                 actorPhoneKey = recipientPhoneKey,
                 action = "TRANSFER_RECEIVED",
                 outcome = "SUCCESS",
-                amountUsd = amountUsd,
-                currencyCode = currencyCode,
-                details = "Recipient $recipientPhoneKey claimed $amountLocal $currencyCode from $senderPhoneKey",
+                amountUsd = canonicalUsd,
+                currencyCode = com.example.auth.VipTransferCodeEngine.TRANSFER_CURRENCY_COINS,
+                details = "Recipient $recipientPhoneKey claimed $coinsAmount GOAT Coins from $senderPhoneKey",
                 createdAtMs = nowMs,
             )
         )
@@ -1115,8 +1140,8 @@ interface BirrTapDao {
     }
 
     /**
-     * Atomically refunds an expired unclaimed VIP transfer back to the original sender
-     * after the 24-hour window has elapsed.
+     * Atomically refunds an expired unclaimed VIP transfer back to the original sender's
+     * GOAT Coin balance (`coinBalance`) after the 24-hour window has elapsed.
      */
     @Transaction
     suspend fun refundExpiredVipTransferBySenderTransaction(
@@ -1148,6 +1173,13 @@ interface BirrTapDao {
             return null to "UNAUTHORIZED_REFUND"
         }
 
+        val coinsAmount = com.example.auth.VipTransferCodeEngine.resolveTransferCoins(
+            amountLocal = sentRow.amountLocal,
+            currencyCode = sentRow.currencyCode,
+            amountUsd = sentRow.amountUsd,
+        )
+        val canonicalUsd = coinsAmount * BirrTapConfig.USD_PER_COIN
+
         if (sentRow.status == "RECEIVED") {
             insertTransferAuditLog(
                 TransferAuditLogEntity(
@@ -1156,8 +1188,8 @@ interface BirrTapDao {
                     actorPhoneKey = actorPhoneKey,
                     action = "REFUND_DENIED",
                     outcome = "DENIED",
-                    amountUsd = sentRow.amountUsd,
-                    currencyCode = sentRow.currencyCode,
+                    amountUsd = canonicalUsd,
+                    currencyCode = com.example.auth.VipTransferCodeEngine.TRANSFER_CURRENCY_COINS,
                     details = "Refund blocked because transfer was already claimed by recipient",
                     createdAtMs = nowMs,
                 )
@@ -1173,8 +1205,8 @@ interface BirrTapDao {
                     actorPhoneKey = actorPhoneKey,
                     action = "REFUND_DENIED",
                     outcome = "DENIED",
-                    amountUsd = sentRow.amountUsd,
-                    currencyCode = sentRow.currencyCode,
+                    amountUsd = canonicalUsd,
+                    currencyCode = com.example.auth.VipTransferCodeEngine.TRANSFER_CURRENCY_COINS,
                     details = "Duplicate refund blocked",
                     createdAtMs = nowMs,
                 )
@@ -1191,8 +1223,8 @@ interface BirrTapDao {
                     actorPhoneKey = actorPhoneKey,
                     action = "REFUND_DENIED",
                     outcome = "DENIED",
-                    amountUsd = sentRow.amountUsd,
-                    currencyCode = sentRow.currencyCode,
+                    amountUsd = canonicalUsd,
+                    currencyCode = com.example.auth.VipTransferCodeEngine.TRANSFER_CURRENCY_COINS,
                     details = "Early refund rejected before 24-hour expiration",
                     createdAtMs = nowMs,
                 )
@@ -1208,7 +1240,7 @@ interface BirrTapDao {
         val base = resetDailyIfNeeded(getProfileOnce() ?: UserProfileEntity(lastTapDayKey = todayKey), todayKey)
         upsertProfile(
             base.copy(
-                walletFiatUsd = base.walletFiatUsd + sentRow.amountUsd,
+                coinBalance = base.coinBalance + coinsAmount,
             )
         )
 
@@ -1217,17 +1249,17 @@ interface BirrTapDao {
             referenceCode = "${sentRow.transactionId}-REF",
             type = "TRANSFER_REFUNDED",
             providerId = "vip_transfer",
-            title = "VIP Transfer Refunded",
+            title = "VIP Coin Transfer Refunded",
             accountHolderName = sentRow.recipientPhone,
             accountIdentifier = "Expired transfer recovered • Ref ${sentRow.transactionId}",
-            coinsDelta = 0,
-            localAmountDelta = sentRow.amountLocal,
-            currencyCode = sentRow.currencyCode,
-            usdEquivalent = sentRow.amountUsd,
+            coinsDelta = coinsAmount,
+            localAmountDelta = 0.0,
+            currencyCode = com.example.auth.VipTransferCodeEngine.TRANSFER_CURRENCY_COINS,
+            usdEquivalent = canonicalUsd,
             status = "COMPLETED",
             createdAt = nowMs,
             userPhone = actorPhoneDisplay,
-            description = "Recovered unclaimed expired transfer ${sentRow.transactionId} (${sentRow.amountLocal} ${sentRow.currencyCode})",
+            description = "Recovered unclaimed expired transfer ${sentRow.transactionId} ($coinsAmount GOAT Coins)",
         )
         val refundTxId = insertWalletTransaction(refundTx).toInt()
         insertUsedCode(UsedVerificationCodeEntity(code = dedupeKey, txId = refundTxId, usedAt = nowMs))
@@ -1239,9 +1271,9 @@ interface BirrTapDao {
                 actorPhoneKey = actorPhoneKey,
                 action = "TRANSFER_REFUNDED",
                 outcome = "SUCCESS",
-                amountUsd = sentRow.amountUsd,
-                currencyCode = sentRow.currencyCode,
-                details = "Sender $actorPhoneKey recovered ${sentRow.amountLocal} ${sentRow.currencyCode} after 24h expiration",
+                amountUsd = canonicalUsd,
+                currencyCode = com.example.auth.VipTransferCodeEngine.TRANSFER_CURRENCY_COINS,
+                details = "Sender $actorPhoneKey recovered $coinsAmount GOAT Coins after 24h expiration",
                 createdAtMs = nowMs,
             )
         )

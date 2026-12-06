@@ -44,10 +44,10 @@ object EnglishStrings : AppStrings {
     override val selectWithdrawMethodTitle: (String) -> String = { currency -> "Withdraw $currency to Bank or Global Method" }
     override val selectRechargeMethodTitle: (String) -> String = { currency -> "Recharge $currency into Your Wallet" }
     override val withdrawMustExchangeBanner: (String) -> String = { currency ->
-        "Withdrawals are paid in $currency. Exchange your GOAT Coins to $currency first before withdrawing."
+        "Withdrawals use your $currency Wallet only. Exchange GOAT Coins ↔ $currency anytime before withdrawing."
     }
     override val rechargeMustExchangeBanner: (String) -> String = { currency ->
-        "Recharged $currency enters your Cash Wallet. Use $currency directly to upgrade GOAT Levels or buy Tap-Tap Boosts."
+        "All approved $currency recharges accumulate in your Purchase Wallet — used exclusively to buy Tap-Tap and VIP Levels."
     }
     override val goToExchangeCta = "Exchange Now"
     override val walletHistoryTitle = "Wallet Activity"
@@ -356,6 +356,7 @@ object EnglishStrings : AppStrings {
     override val copyApkAndCodeCta = "Copy APK & Code"
     override val apkSavedAndCodeCopiedToast = "GOAT.apk saved to Downloads & Invite Code copied!"
     override val purchaseWalletLabel = "Purchase Wallet"
+    override val etbWalletRoleSubtitle = "Withdraw & Exchange"
     override val purchaseWalletSubtitle = "Recharge only • Tap-Tap & Levels"
     override val purchaseWalletRechargeOnlyNote = "All recharges accumulate in your Purchase Wallet for Tap-Tap & VIP Levels."
     override fun insufficientPurchaseWalletError(availableFormatted: String) =
@@ -430,24 +431,24 @@ object EnglishStrings : AppStrings {
     override val changePasswordCta = "Change Password"
     override val tempPasswordBannerNote = "You signed in with a temporary recovery password. Tap Change Password below to set a new permanent password now."
 
-    // VIP Wallet Money Transfer System
+    // VIP Wallet Coin Transfer System
     override val walletTabTransfer = "Transfer"
-    override val transferMoneyTitle = "VIP Money Transfer"
-    override val transferMoneySubtitle = "Send & receive cash securely using 24-hour transfer codes"
+    override val transferMoneyTitle = "VIP Coin Transfer"
+    override val transferMoneySubtitle = "Send & receive GOAT Coins securely using 24-hour transfer codes"
     override val transferNonVipBadge = "Non-VIP"
-    override val transferSendMoneyTab = "Send Money"
-    override val transferReceiveMoneyTab = "Receive Money"
+    override val transferSendMoneyTab = "Send Coins"
+    override val transferReceiveMoneyTab = "Receive"
     override val transferHistoryTab = "History"
-    override val transferAvailableBalanceLabel = "Available Balance"
+    override val transferAvailableBalanceLabel = "Available Coins"
     override val transferReservedBalanceLabel = "Reserved (24h)"
     override val transferReservedShortLabel = "Reserved"
     override val transferVipRequiredTitle = "VIP Membership Required"
-    override val transferVipRequiredDesc = "Only active VIP members (GOAT 1–10) can send money and generate transfer codes. Non-VIP users can still receive transfers."
+    override val transferVipRequiredDesc = "Only active VIP members (GOAT 1–10) can send GOAT Coins and generate transfer codes. Non-VIP users can still receive transfers."
     override val transferUpgradeVipCta = "Upgrade to VIP"
     override val transferRecipientPhoneLabel = "Recipient Registered Phone Number"
     override val transferAmountLabel = "Transfer Amount"
     override val transferReservedPreviewLabel = "Will Be Reserved (24h)"
-    override val transferRemainingAfterSendLabel = "Available After Send"
+    override val transferRemainingAfterSendLabel = "Coins After Send"
     override val transferGenerateCodeCta = "Generate Transfer Code"
     override val transferActiveCodeTitle = "Active Transfer Code"
     override val transferCodeLabel = "TRANSFER CODE (VALID 24 HOURS)"
@@ -462,20 +463,20 @@ object EnglishStrings : AppStrings {
     override val transferCopyCodeCta = "Copy Code"
     override val transferShareCodeCta = "Share Code"
     override val transferPasteCodeCta = "Paste Code"
-    override val transferRecoverFundsCta = "Recover Expired Funds"
-    override val transferReceiveMoneyTitle = "Receive Money"
-    override val transferReceiveMoneySubtitle = "Claim funds sent to your phone or recover your own expired transfer after 24 hours."
+    override val transferRecoverFundsCta = "Recover Expired Coins"
+    override val transferReceiveMoneyTitle = "Receive GOAT Coins"
+    override val transferReceiveMoneySubtitle = "Claim GOAT Coins sent to your phone or recover your own expired transfer after 24 hours."
     override val transferYourPhoneLabel = "Your Registered Phone"
-    override val transferSenderRecoveryHint = "Recipients must claim within 24 hours. If unclaimed after 24 hours, the original sender can enter the same code here to recover a full refund."
+    override val transferSenderRecoveryHint = "Recipients must claim within 24 hours. If unclaimed after 24 hours, the original sender can enter the same code here to recover a full coin refund."
     override val transferEnterCodeLabel = "Enter Transfer Code (GOAT-TX-...)"
-    override val transferReceiveMoneyCta = "Receive Money"
-    override val transferReceiveConfirmedTitle = "Money Received Successfully!"
+    override val transferReceiveMoneyCta = "Receive Coins"
+    override val transferReceiveConfirmedTitle = "GOAT Coins Received!"
     override val transferRefundConfirmedTitle = "Expired Transfer Refunded!"
     override val transferFilterAll = "All"
     override val transferFilterSent = "Sent"
     override val transferFilterReceived = "Received"
     override val transferNoHistoryTitle = "No Transfers Yet"
-    override val transferNoHistorySub = "Your sent and received VIP money transfers will appear here with live status tracking."
+    override val transferNoHistorySub = "Your sent and received VIP GOAT Coin transfers will appear here with live status tracking."
     override val transferStatusPending = "Pending"
     override val transferStatusReceived = "Received"
     override val transferStatusExpired = "Expired"
@@ -484,30 +485,30 @@ object EnglishStrings : AppStrings {
     override val txTypeTransferReceived = "VIP Transfer Received"
     override val txTypeTransferRefunded = "VIP Transfer Refunded"
     override val transferCodeCopiedToast = "Transfer code copied!"
-    override val transferCodeGeneratedToast = "Transfer code generated! Funds reserved for 24 hours."
-    override val transferReceiveSuccessToast: (String) -> String = { amt -> "Received $amt into your wallet!" }
-    override val transferRefundSuccessToast: (String) -> String = { amt -> "Refunded $amt back to your available balance!" }
+    override val transferCodeGeneratedToast = "Transfer code generated! GOAT Coins reserved for 24 hours."
+    override val transferReceiveSuccessToast: (String) -> String = { amt -> "Received $amt into your GOAT Coins wallet!" }
+    override val transferRefundSuccessToast: (String) -> String = { amt -> "Refunded $amt back to your GOAT Coins balance!" }
     override val transferNotifGeneratedTitle = "Transfer Code Generated"
     override val transferNotifGeneratedBody: (String, String) -> String = { amt, phone ->
         "$amt reserved for $phone. Valid for 24 hours."
     }
-    override val transferNotifReceivedTitle = "Money Received!"
+    override val transferNotifReceivedTitle = "GOAT Coins Received!"
     override val transferNotifReceivedBody: (String, String) -> String = { amt, txId ->
-        "$amt credited to your wallet (Ref: $txId)."
+        "$amt credited to your GOAT Coins wallet (Ref: $txId)."
     }
     override val transferNotifExpiredTitle = "Transfer Expired — Refund Eligible"
     override val transferNotifExpiredBody: (String, String) -> String = { amt, txId ->
-        "Unclaimed $amt ($txId) expired after 24h. Recover it in Receive Money."
+        "Unclaimed $amt ($txId) expired after 24h. Recover it in Receive."
     }
     override val transferNotifRefundedTitle = "Transfer Refunded!"
     override val transferNotifRefundedBody: (String, String) -> String = { amt, txId ->
-        "$amt ($txId) returned to your available wallet balance."
+        "$amt ($txId) returned to your GOAT Coins balance."
     }
-    override val transferErrVipRequired = "Active VIP membership (GOAT 1–10) is required to send money."
+    override val transferErrVipRequired = "Active VIP membership (GOAT 1–10) is required to send GOAT Coins."
     override val transferErrInvalidRecipient = "Enter a valid recipient phone number (9–15 digits)."
-    override val transferErrSelfTransfer = "You cannot transfer money to your own registered phone number."
-    override val transferErrInvalidAmount = "Enter a valid transfer amount greater than zero."
-    override val transferErrInsufficientBalance = "Insufficient available wallet balance for this transfer."
+    override val transferErrSelfTransfer = "You cannot transfer GOAT Coins to your own registered phone number."
+    override val transferErrInvalidAmount = "Enter at least 1 GOAT Coin to transfer."
+    override val transferErrInsufficientBalance = "Insufficient available GOAT Coins for this transfer."
     override val transferErrInvalidCode = "Invalid or tampered transfer code. Check the full GOAT-TX-... code."
     override val transferErrWrongPhone = "This transfer code is bound to a different phone number."
     override val transferErrCodeExpired = "This transfer code has expired after 24 hours and can no longer be claimed by the recipient."
@@ -519,18 +520,18 @@ object EnglishStrings : AppStrings {
         "Sender refund is locked until the 24-hour expiration completes ($rem remaining)."
     }
     override val transferImportantWarningTitle = "Important Transfer Warning"
-    override val transferImportantWarningBody = "Double-check the recipient's exact registered phone number and transfer amount before sending. If you enter the wrong phone number or amount, or if the recipient does not claim within 24 hours, the code will expire and the money will be wasted."
-    override val transferFieldPhoneWarning = "Warning: Enter the recipient's exact registered phone number (9–15 digits) or the money will be wasted."
+    override val transferImportantWarningBody = "Transfers use GOAT Coins only. Double-check the recipient's exact registered phone number and coin amount before sending. If you enter the wrong phone number or amount, or if the recipient does not claim within 24 hours, the code will expire."
+    override val transferFieldPhoneWarning = "Warning: Enter the recipient's exact registered phone number (9–15 digits) or the transfer will fail for them."
     override val transferFieldSelfPhoneWarning = "Warning: You entered your own phone number. Enter the recipient's registered phone number instead."
-    override val transferFieldAmountExceedsWarning = "Warning: Amount exceeds your available balance. Enter a valid amount within your balance."
-    override val transferConfirmDialogTitle = "Verify Phone Number & Amount"
+    override val transferFieldAmountExceedsWarning = "Warning: Amount exceeds your available GOAT Coins. Enter an amount within your coin balance."
+    override val transferConfirmDialogTitle = "Verify Phone Number & Coins"
     override val transferConfirmDialogBody: (String, String) -> String = { phone, amount ->
-        "Recipient Phone: $phone\nTransfer Amount: $amount\n\nWarning: Check that both the phone number and amount are 100% correct. If you use the wrong phone number or amount, or if the recipient does not claim within 24 hours, the code will expire and the money will be wasted."
+        "Recipient Phone: $phone\nTransfer Amount: $amount\n\nWarning: Check that both the phone number and GOAT Coins amount are 100% correct. Transfers are deducted strictly from your GOAT Coins balance and expire after 24 hours if unclaimed."
     }
     override val transferConfirmGenerateCta = "Confirm & Generate"
-    override val transferActiveExpiryWarning = "Warning: Share this code immediately. If the recipient does not claim it within 24 hours, the code expires and the money will be wasted for the recipient (save the code if you need to recover after 24h)."
+    override val transferActiveExpiryWarning = "Warning: Share this code immediately. If the recipient does not claim it within 24 hours, the code expires for the recipient (save the code if you need to recover your GOAT Coins after 24h)."
     override val transferReceiveWarningTitle = "Phone & 24-Hour Claim Warning"
-    override val transferReceiveWarningBody = "You must use the exact registered phone number assigned to the code and claim within 24 hours, otherwise the code expires and the money will be wasted for the recipient. After 24 hours, only the original sender can enter the same code here to recover it."
+    override val transferReceiveWarningBody = "You must use the exact registered phone number assigned to the code and claim within 24 hours, otherwise the code expires for the recipient. After 24 hours, only the original sender can enter the same code here to recover their GOAT Coins."
 
     override val rechargeNowTab = "Recharge Now"
     override val withdrawNowTab = "Withdraw Now"

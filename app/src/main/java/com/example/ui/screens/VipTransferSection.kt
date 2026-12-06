@@ -100,7 +100,7 @@ fun WalletVipTransferPanel(
     uiState: BirrTapUiState,
     onGenerateTransfer: (
         recipientPhone: String,
-        localAmount: Double,
+        coinsAmount: Int,
         onSuccess: (VipMoneyTransferEntity) -> Unit,
         onError: (String) -> Unit,
     ) -> Unit,
@@ -322,12 +322,12 @@ fun WalletVipTransferPanel(
                     },
                     onNavigateToLevels = onNavigateToLevels,
                     onGenerateClick = {
-                        val parsed = amountInput.trim().replace(",", "").toDoubleOrNull() ?: 0.0
+                        val parsedCoins = amountInput.trim().replace(",", "").toIntOrNull() ?: 0
                         sendError = null
                         isSending = true
                         onGenerateTransfer(
                             recipientPhone.trim(),
-                            parsed,
+                            parsedCoins,
                             { created ->
                                 isSending = false
                                 highlightedSentId = created.id
@@ -487,9 +487,9 @@ private fun SendMoneyCard(
 ) {
     val strings = LocalStrings.current
     val extended = LocalBirrTapColors.current
-    val allowDecimals = country.decimalPlaces > 0
-    val parsedAmount = amountInput.trim().replace(",", "").toDoubleOrNull() ?: 0.0
-    val remainingAfterSend = (uiState.walletLocalBalance - parsedAmount).coerceAtLeast(0.0)
+    val availableCoins = uiState.profile.coinBalance
+    val parsedCoins = amountInput.trim().replace(",", "").toIntOrNull() ?: 0
+    val remainingAfterSendCoins = (availableCoins - parsedCoins).coerceAtLeast(0)
     var showConfirmWarningDialog by remember { mutableStateOf(false) }
 
     val trimmedPhone = recipientPhone.trim()
@@ -502,10 +502,10 @@ private fun SendMoneyCard(
         isPhoneFormatInvalid -> strings.transferFieldPhoneWarning
         else -> null
     }
-    val isAmountExceedingBalance = parsedAmount > uiState.walletLocalBalance + 0.01
+    val isAmountExceedingBalance = parsedCoins > availableCoins
 
     if (showConfirmWarningDialog) {
-        val formattedConfirmAmount = country.formatAmount(parsedAmount)
+        val formattedConfirmAmount = VipTransferCodeEngine.formatCoinsAmount(parsedCoins)
         AlertDialog(
             onDismissRequest = { showConfirmWarningDialog = false },
             icon = {
@@ -580,7 +580,7 @@ private fun SendMoneyCard(
             modifier = Modifier.padding(18.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            // Balance Accounting Summary Strip (Available + Reserved)
+            // Balance Accounting Summary Strip (Available GOAT Coins + Reserved GOAT Coins)
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -599,13 +599,20 @@ private fun SendMoneyCard(
                         )
                         Spacer(modifier = Modifier.height(2.dp))
                         Text(
-                            text = country.formatAmount(uiState.walletLocalBalance),
+                            text = "${formatWholeNumber(availableCoins.toLong())} ${strings.coinsUnit}",
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.ExtraBold,
                             color = extended.emeraldText,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.testTag("transfer_available_balance_text"),
+                        )
+                        Text(
+                            text = "≈ ${country.formatAmount(availableCoins * country.currencyPerCoin)}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
                     }
                 }
@@ -623,13 +630,20 @@ private fun SendMoneyCard(
                         )
                         Spacer(modifier = Modifier.height(2.dp))
                         Text(
-                            text = country.formatAmount(uiState.reservedTransferLocal),
+                            text = "${formatWholeNumber(uiState.reservedTransferCoins.toLong())} ${strings.coinsUnit}",
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.ExtraBold,
                             color = extended.goldText,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.testTag("transfer_reserved_balance_text"),
+                        )
+                        Text(
+                            text = "≈ ${country.formatAmount(uiState.reservedTransferCoins * country.currencyPerCoin)}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
                     }
                 }
@@ -756,18 +770,18 @@ private fun SendMoneyCard(
                     .testTag("transfer_recipient_phone_input"),
             )
 
-            // Transfer Amount Input
+            // Transfer Amount Input (GOAT Coins only)
             OutlinedTextField(
                 value = amountInput,
                 onValueChange = { value ->
-                    if (isValidTransferAmountInput(value, allowDecimals)) {
+                    if (isValidTransferAmountInput(value, allowDecimals = false)) {
                         onAmountChange(value)
                     }
                 },
                 enabled = isVip && !isSending,
                 isError = isAmountExceedingBalance,
-                label = { Text("${strings.transferAmountLabel} (${country.currencyCode})") },
-                placeholder = { Text("1000") },
+                label = { Text("${strings.transferAmountLabel} (${strings.coinsUnit})") },
+                placeholder = { Text("100") },
                 supportingText = if (isAmountExceedingBalance) {
                     {
                         Text(
@@ -782,7 +796,7 @@ private fun SendMoneyCard(
                 },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(
-                    keyboardType = if (allowDecimals) KeyboardType.Decimal else KeyboardType.Number,
+                    keyboardType = KeyboardType.Number,
                 ),
                 shape = RoundedCornerShape(14.dp),
                 modifier = Modifier
@@ -790,8 +804,8 @@ private fun SendMoneyCard(
                     .testTag("transfer_amount_input"),
             )
 
-            // Quick Amount Preset Chips
-            if (isVip && uiState.walletLocalBalance > 0.0) {
+            // Quick Amount Preset Chips (GOAT Coins)
+            if (isVip && availableCoins > 0) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -802,10 +816,10 @@ private fun SendMoneyCard(
                         1.0 to strings.maxButton,
                     )
                     presets.forEachIndexed { idx, (fraction, label) ->
-                        val presetVal = uiState.walletLocalBalance * fraction
+                        val presetCoins = (availableCoins * fraction).toInt().coerceIn(1, availableCoins)
                         OutlinedButton(
                             onClick = {
-                                onAmountChange(formatTransferNumericInput(presetVal, country.decimalPlaces))
+                                onAmountChange(presetCoins.toString())
                             },
                             enabled = !isSending,
                             shape = RoundedCornerShape(12.dp),
@@ -821,8 +835,8 @@ private fun SendMoneyCard(
                 }
             }
 
-            // Live Reservation Preview
-            if (isVip && parsedAmount > 0.0) {
+            // Live Reservation Preview (GOAT Coins)
+            if (isVip && parsedCoins > 0) {
                 Surface(
                     shape = RoundedCornerShape(12.dp),
                     color = MaterialTheme.colorScheme.surface,
@@ -843,7 +857,7 @@ private fun SendMoneyCard(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                             Text(
-                                text = country.formatAmount(parsedAmount),
+                                text = "${formatWholeNumber(parsedCoins.toLong())} ${strings.coinsUnit} (≈ ${country.formatAmount(parsedCoins * country.currencyPerCoin)})",
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.Bold,
                                 color = extended.goldText,
@@ -859,10 +873,10 @@ private fun SendMoneyCard(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                             Text(
-                                text = country.formatAmount(remainingAfterSend),
+                                text = "${formatWholeNumber(remainingAfterSendCoins.toLong())} ${strings.coinsUnit}",
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.Bold,
-                                color = if (parsedAmount > uiState.walletLocalBalance + 0.01) {
+                                color = if (parsedCoins > availableCoins) {
                                     extended.crimsonText
                                 } else {
                                     extended.emeraldText
@@ -885,7 +899,7 @@ private fun SendMoneyCard(
                         showConfirmWarningDialog = true
                     }
                 },
-                enabled = isVip && !isSending && recipientPhone.isNotBlank() && parsedAmount > 0.0,
+                enabled = isVip && !isSending && recipientPhone.isNotBlank() && parsedCoins > 0,
                 shape = RoundedCornerShape(14.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = extended.gold,
@@ -1777,10 +1791,16 @@ private fun mapTransferErrorMessage(
 }
 
 private fun formatTransferAmount(amountLocal: Double, currencyCode: String): String {
+    if (currencyCode.equals(VipTransferCodeEngine.TRANSFER_CURRENCY_COINS, ignoreCase = true)) {
+        return VipTransferCodeEngine.formatCoinsAmount(kotlin.math.round(amountLocal).toInt())
+    }
     val country = CountryRegistry.countries.firstOrNull { it.currencyCode == currencyCode }
     return country?.formatAmount(amountLocal)
         ?: String.format(Locale.US, "%,.2f %s", amountLocal, currencyCode)
 }
+
+private fun formatWholeNumber(value: Long): String =
+    String.format(Locale.US, "%,d", value)
 
 private fun formatTransferDateTime(epochMs: Long): String {
     if (epochMs <= 0L) return "-"

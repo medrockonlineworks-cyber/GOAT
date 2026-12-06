@@ -64,7 +64,7 @@ data class BirrTapUiState(
     val activeCountry: SupportedCountry = CountryRegistry.byIso("ET"),
     val walletLocalBalance: Double = 0.0,
     val purchaseWalletLocalBalance: Double = 0.0,
-    val reservedTransferLocal: Double = 0.0,
+    val reservedTransferCoins: Int = 0,
     val savedAccounts: List<SavedPayoutAccountEntity> = emptyList(),
     val walletTransactions: List<WalletTransactionEntity> = emptyList(),
     val vipTransfers: List<VipMoneyTransferEntity> = emptyList(),
@@ -185,7 +185,15 @@ class BirrTapViewModel(
         val country = CountryRegistry.byIso(core.preferences.countryIso)
         val localCash = country.usdToLocal(effectiveProfile.walletFiatUsd)
         val purchaseWalletLocal = country.usdToLocal(effectiveProfile.purchaseWalletUsd)
-        val reservedLocal = country.usdToLocal(transfer.reservedTransferUsd)
+        val reservedCoins = transfer.vipTransfers
+            .filter { it.direction == "SENT" && it.status in listOf("PENDING", "EXPIRED") }
+            .sumOf {
+                com.example.auth.VipTransferCodeEngine.resolveTransferCoins(
+                    amountLocal = it.amountLocal,
+                    currencyCode = it.currencyCode,
+                    amountUsd = it.amountUsd,
+                )
+            }
         val ranked = buildRankedLeaderboard(
             peers = core.peers,
             user = effectiveProfile,
@@ -202,7 +210,7 @@ class BirrTapViewModel(
             activeCountry = country,
             walletLocalBalance = localCash,
             purchaseWalletLocalBalance = purchaseWalletLocal,
-            reservedTransferLocal = reservedLocal,
+            reservedTransferCoins = reservedCoins,
             savedAccounts = core.savedAccounts,
             walletTransactions = core.transactions,
             vipTransfers = transfer.vipTransfers,
@@ -731,16 +739,14 @@ class BirrTapViewModel(
 
     fun generateVipTransfer(
         recipientPhone: String,
-        localAmount: Double,
+        coinsAmount: Int,
         onSuccess: (VipMoneyTransferEntity) -> Unit,
         onError: (String) -> Unit,
     ) {
-        val country = uiState.value.activeCountry
         viewModelScope.launch {
             repository.generateVipTransfer(
                 recipientPhone = recipientPhone,
-                localAmount = localAmount,
-                country = country,
+                coinsAmount = coinsAmount,
             ).onSuccess { created ->
                 emitTransferNotification(
                     type = "TRANSFER_SENT",
@@ -804,9 +810,13 @@ class BirrTapViewModel(
         transactionId: String,
         counterpartyPhone: String,
     ) {
-        val countryMatch = CountryRegistry.countries.firstOrNull { it.currencyCode == currencyCode }
-        val formatted = countryMatch?.formatAmount(amountLocal)
-            ?: String.format(java.util.Locale.US, "%,.2f %s", amountLocal, currencyCode)
+        val formatted = if (currencyCode.equals(com.example.auth.VipTransferCodeEngine.TRANSFER_CURRENCY_COINS, ignoreCase = true)) {
+            com.example.auth.VipTransferCodeEngine.formatCoinsAmount(kotlin.math.round(amountLocal).toInt())
+        } else {
+            val countryMatch = CountryRegistry.countries.firstOrNull { it.currencyCode == currencyCode }
+            countryMatch?.formatAmount(amountLocal)
+                ?: String.format(java.util.Locale.US, "%,.2f %s", amountLocal, currencyCode)
+        }
         transferNotificationFlow.value = VipTransferNotificationEvent(
             eventId = System.currentTimeMillis(),
             type = type,

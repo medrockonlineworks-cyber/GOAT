@@ -58,6 +58,8 @@ object VipTransferCodeEngine {
     const val TRANSFER_EXPIRY_MS: Long = 24L * 60L * 60L * 1000L
     const val TRANSFER_EXPIRY_SEC: Long = 24L * 60L * 60L
     const val MIN_TRANSFER_USD: Double = 0.01
+    const val TRANSFER_CURRENCY_COINS: String = "COINS"
+    const val MIN_TRANSFER_COINS: Int = 1
 
     private const val CODE_PREFIX = "GOAT-TX-"
     private const val HMAC_ALGO = "HmacSHA256"
@@ -68,6 +70,20 @@ object VipTransferCodeEngine {
     private val urlEncoder: Base64.Encoder = Base64.getUrlEncoder().withoutPadding()
     private val urlDecoder: Base64.Decoder = Base64.getUrlDecoder()
     private val codeRegex = Regex("GOAT-TX-[A-Za-z0-9_-]+", RegexOption.IGNORE_CASE)
+
+    fun resolveTransferCoins(amountLocal: Double, currencyCode: String, amountUsd: Double): Int {
+        return if (currencyCode.equals(TRANSFER_CURRENCY_COINS, ignoreCase = true)) {
+            kotlin.math.round(amountLocal).toInt().coerceAtLeast(0)
+        } else {
+            kotlin.math.round(amountUsd / com.example.domain.BirrTapConfig.USD_PER_COIN).toInt().coerceAtLeast(0)
+        }
+    }
+
+    fun formatCoinsAmount(coins: Int): String {
+        val safe = coins.coerceAtLeast(0)
+        val whole = String.format(Locale.US, "%,d", safe)
+        return if (safe == 1) "$whole GOAT Coin" else "$whole GOAT Coins"
+    }
 
     /**
      * Extracts strictly the `GOAT-TX-...` token if pasted inside a shared chat message,
@@ -251,7 +267,7 @@ object VipTransferCodeEngine {
         transferCode: String,
         transactionId: String,
     ): String = buildString {
-        appendLine("GOAT VIP Money Transfer")
+        appendLine("GOAT VIP Coin Transfer")
         appendLine("Amount: $formattedAmount")
         appendLine("Recipient: $recipientPhone")
         appendLine("Ref: $transactionId")
@@ -259,7 +275,7 @@ object VipTransferCodeEngine {
         appendLine("Transfer Code (tap code to copy, valid for 24 hours):")
         appendLine("`$transferCode`")
         appendLine()
-        append("Open GOAT -> Wallet -> Transfer -> Receive Money to claim. (- $senderName)")
+        append("Open GOAT -> Wallet -> Transfer -> Receive to claim. (- $senderName)")
     }
 
     fun formatCountdown(remainingMs: Long): String {

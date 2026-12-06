@@ -65,36 +65,45 @@ class VipTransferSystemTest {
         dao = InMemoryAtomicBirrTapDao()
     }
 
-    private suspend fun seedUser(vipLevel: Int, balanceEtb: Double) {
+    private suspend fun seedUser(
+        vipLevel: Int,
+        coinBalance: Int,
+        walletEtb: Double = 50_000.0,
+        purchaseWalletEtb: Double = 25_000.0,
+    ) {
         dao.upsertProfile(
             UserProfileEntity(
                 id = 1,
                 displayName = "GOAT Member",
                 currentLevel = vipLevel,
-                walletFiatUsd = ethiopia.localToUsd(balanceEtb),
+                coinBalance = coinBalance,
+                walletFiatUsd = ethiopia.localToUsd(walletEtb),
+                purchaseWalletUsd = ethiopia.localToUsd(purchaseWalletEtb),
                 lastTapDayKey = todayKey,
             )
         )
     }
 
-    private suspend fun availableEtb(): Double =
-        ethiopia.usdToLocal(dao.getProfileOnce()!!.walletFiatUsd)
+    private suspend fun availableCoins(): Int =
+        dao.getProfileOnce()!!.coinBalance
 
-    private suspend fun reservedEtb(): Double =
-        ethiopia.usdToLocal(dao.observeReservedTransferUsd().first())
+    private suspend fun reservedCoins(): Int =
+        dao.getVipTransfersOnce()
+            .filter { it.direction == "SENT" && it.status in listOf("PENDING", "EXPIRED") }
+            .sumOf { VipTransferCodeEngine.resolveTransferCoins(it.amountLocal, it.currencyCode, it.amountUsd) }
 
-    private suspend fun sendMoney(
+    private suspend fun sendCoins(
         sender: String,
         recipient: String,
-        amountEtb: Double,
+        coinsAmount: Int,
         nowMs: Long = baseTimeMs,
     ): Pair<VipMoneyTransferEntity?, String?> {
-        val usd = ethiopia.localToUsd(amountEtb)
+        val usd = coinsAmount * com.example.domain.BirrTapConfig.USD_PER_COIN
         val gen = VipTransferCodeEngine.generateTransferCode(
             senderPhone = sender,
             recipientPhone = recipient,
-            amountLocal = amountEtb,
-            currencyCode = ethiopia.currencyCode,
+            amountLocal = coinsAmount.toDouble(),
+            currencyCode = VipTransferCodeEngine.TRANSFER_CURRENCY_COINS,
             amountUsd = usd,
             nowMs = nowMs,
         ) ?: return null to "INVALID_INPUT"
@@ -179,54 +188,68 @@ class VipTransferSystemTest {
         }
     }
 
-    // 1. VIP user successfully generates a transfer code & reserves balance (5,000 -> 4,000 + 1,000 reserved)
+    // 1. VIP user successfully generates a transfer code & reserves GOAT Coins (500 -> 400 + 100 reserved)
+    //    while ETB Wallet & Purchase Wallet remain completely untouched
     @Test
     fun test01_vipUserSuccessfullyGeneratesTransferCode() = runBlocking {
-        seedUser(vipLevel = 1, balanceEtb = 5_000.0)
+        seedUser(vipLevel = 1, coinBalance = 500, walletEtb = 50_000.0, purchaseWalletEtb = 25_000.0)
 
-        val (created, err) = sendMoney(senderPhone, recipientPhone, 1_000.0, baseTimeMs)
+        val (created, err) = sendCoins(senderPhone, recipientPhone, 100, baseTimeMs)
         assertNull(err)
         assertNotNull(created)
         assertTrue(created!!.transferCode.startsWith("GOAT-TX-"))
         assertEquals("PENDING", created.status)
         assertEquals("SENT", created.direction)
+        assertEquals(VipTransferCodeEngine.TRANSFER_CURRENCY_COINS, created.currencyCode)
         assertEquals(VipTransferCodeEngine.TRANSFER_EXPIRY_MS, created.expiresAtMs - created.createdAtMs)
-        assertEquals(4_000.0, availableEtb(), 0.05)
-        assertEquals(1_000.0, reservedEtb(), 0.05)
+        assertEquals(400, availableCoins())
+        assertEquals(100, reservedCoins())
+        // ETB Wallet & Purchase Wallet strictly untouched
+        val profile = dao.getProfileOnce()!!
+        assertEquals(50_000.0, ethiopia.usdToLocal(profile.walletFiatUsd), 0.05)
+        assertEquals(25_000.0, ethiopia.usdToLocal(profile.purchaseWalletUsd), 0.05)
 
         val logs = dao.getTransferAuditLogsOnce()
         assertTrue(logs.any { it.action == "CODE_GENERATED" && it.outcome == "SUCCESS" })
     }
 
-    // 2. Non-VIP user cannot send money
+    // 2. Non-VIP user cannot send GOAT Coins
     @Test
     fun test02_nonVipUserCannotSendMoney() = runBlocking {
-        seedUser(vipLevel = 0, balanceEtb = 5_000.0)
+        seedUser(vipLevel = 0, coinBalance = 500)
 
-        val (created, err) = sendMoney(senderPhone, recipientPhone, 1_000.0, baseTimeMs)
+        val (created, err) = sendCoins(senderPhone, recipientPhone, 100, baseTimeMs)
         assertNull(created)
         assertEquals("VIP_REQUIRED", err)
-        assertEquals(5_000.0, availableEtb(), 0.05)
-        assertEquals(0.0, reservedEtb(), 0.01)
+        assertEquals(500, availableCoins())
+        assertEquals(0, reservedCoins())
         assertTrue(dao.getVipTransfersOnce().isEmpty())
 
         val logs = dao.getTransferAuditLogsOnce()
         assertTrue(logs.any { it.action == "CODE_GENERATED" && it.outcome == "DENIED" })
     }
 
-    // 3. Recipient successfully receives money & balances stay accurate across sender & recipient
+    // 3. Recipient successfully receives GOAT Coins & balances stay accurate across sender & recipient
     @Test
     fun test03_recipientSuccessfullyReceivesMoney() = runBlocking {
-        seedUser(vipLevel = 3, balanceEtb = 5_000.0)
-        val (sent, err) = sendMoney(senderPhone, recipientPhone, 1_000.0, baseTimeMs)
+        seedUser(vipLevel = 3, coinBalance = 500)
+        val (sent, err) = sendCoins(senderPhone, recipientPhone, 100, baseTimeMs)
         assertNull(err)
-        assertEquals(4_000.0, availableEtb(), 0.05)
-        assertEquals(1_000.0, reservedEtb(), 0.05)
+        assertEquals(400, availableCoins())
+        assertEquals(100, reservedCoins())
 
         // Separate recipient wallet DB
         val recipientDao = InMemoryAtomicBirrTapDao()
         recipientDao.upsertProfile(
-            UserProfileEntity(id = 1, displayName = "Recipient", currentLevel = 0, walletFiatUsd = 0.0, lastTapDayKey = todayKey)
+            UserProfileEntity(
+                id = 1,
+                displayName = "Recipient",
+                currentLevel = 0,
+                coinBalance = 0,
+                walletFiatUsd = 0.0,
+                purchaseWalletUsd = 0.0,
+                lastTapDayKey = todayKey,
+            )
         )
 
         val (received, claimErr) = receiveOrRefund(
@@ -239,18 +262,21 @@ class VipTransferSystemTest {
         assertNotNull(received)
         assertEquals("RECEIVED", received!!.status)
         assertEquals("RECEIVED", received.direction)
-        assertEquals(1_000.0, ethiopia.usdToLocal(recipientDao.getProfileOnce()!!.walletFiatUsd), 0.05)
-        assertEquals(4_000.0, availableEtb(), 0.05)
+        val recipientProfile = recipientDao.getProfileOnce()!!
+        assertEquals(100, recipientProfile.coinBalance)
+        assertEquals(0.0, recipientProfile.walletFiatUsd, 0.0001)
+        assertEquals(0.0, recipientProfile.purchaseWalletUsd, 0.0001)
+        assertEquals(400, availableCoins())
     }
 
     // 4. Incorrect phone number cannot redeem a code
     @Test
     fun test04_incorrectPhoneNumberCannotRedeemCode() = runBlocking {
-        seedUser(vipLevel = 1, balanceEtb = 5_000.0)
-        val (sent, _) = sendMoney(senderPhone, recipientPhone, 1_000.0, baseTimeMs)
+        seedUser(vipLevel = 1, coinBalance = 500)
+        val (sent, _) = sendCoins(senderPhone, recipientPhone, 100, baseTimeMs)
 
         val strangerDao = InMemoryAtomicBirrTapDao()
-        strangerDao.upsertProfile(UserProfileEntity(id = 1, walletFiatUsd = 0.0, lastTapDayKey = todayKey))
+        strangerDao.upsertProfile(UserProfileEntity(id = 1, coinBalance = 0, lastTapDayKey = todayKey))
 
         val (res, err) = receiveOrRefund(
             targetDao = strangerDao,
@@ -260,18 +286,18 @@ class VipTransferSystemTest {
         )
         assertNull(res)
         assertEquals("WRONG_PHONE_NUMBER", err)
-        assertEquals(0.0, ethiopia.usdToLocal(strangerDao.getProfileOnce()!!.walletFiatUsd), 0.01)
+        assertEquals(0, strangerDao.getProfileOnce()!!.coinBalance)
         assertTrue(strangerDao.getTransferAuditLogsOnce().any { it.action == "REDEEM_DENIED" })
     }
 
     // 5. Expired codes cannot be redeemed by recipients
     @Test
     fun test05_expiredCodesCannotBeRedeemedByRecipients() = runBlocking {
-        seedUser(vipLevel = 1, balanceEtb = 5_000.0)
-        val (sent, _) = sendMoney(senderPhone, recipientPhone, 1_000.0, baseTimeMs)
+        seedUser(vipLevel = 1, coinBalance = 500)
+        val (sent, _) = sendCoins(senderPhone, recipientPhone, 100, baseTimeMs)
 
         val recipientDao = InMemoryAtomicBirrTapDao()
-        recipientDao.upsertProfile(UserProfileEntity(id = 1, walletFiatUsd = 0.0, lastTapDayKey = todayKey))
+        recipientDao.upsertProfile(UserProfileEntity(id = 1, coinBalance = 0, lastTapDayKey = todayKey))
 
         val after24h = baseTimeMs + VipTransferCodeEngine.TRANSFER_EXPIRY_MS + 1_000L
         val (res, err) = receiveOrRefund(
@@ -282,16 +308,16 @@ class VipTransferSystemTest {
         )
         assertNull(res)
         assertEquals("CODE_EXPIRED", err)
-        assertEquals(0.0, ethiopia.usdToLocal(recipientDao.getProfileOnce()!!.walletFiatUsd), 0.01)
+        assertEquals(0, recipientDao.getProfileOnce()!!.coinBalance)
     }
 
-    // 6. Sender can recover unclaimed money after 24 hours (4,000 -> 5,000 ETB, status = REFUNDED)
+    // 6. Sender can recover unclaimed GOAT Coins after 24 hours (400 -> 500 Coins, status = REFUNDED)
     @Test
     fun test06_senderRecoversUnclaimedMoneyAfter24Hours() = runBlocking {
-        seedUser(vipLevel = 1, balanceEtb = 5_000.0)
-        val (sent, _) = sendMoney(senderPhone, recipientPhone, 1_000.0, baseTimeMs)
-        assertEquals(4_000.0, availableEtb(), 0.05)
-        assertEquals(1_000.0, reservedEtb(), 0.05)
+        seedUser(vipLevel = 1, coinBalance = 500)
+        val (sent, _) = sendCoins(senderPhone, recipientPhone, 100, baseTimeMs)
+        assertEquals(400, availableCoins())
+        assertEquals(100, reservedCoins())
 
         val after24h = baseTimeMs + VipTransferCodeEngine.TRANSFER_EXPIRY_MS + 5_000L
         val expired = dao.syncExpiredVipTransfersTransaction(after24h)
@@ -307,19 +333,19 @@ class VipTransferSystemTest {
         assertNull(err)
         assertNotNull(refunded)
         assertEquals("REFUNDED", refunded!!.status)
-        assertEquals(5_000.0, availableEtb(), 0.05)
-        assertEquals(0.0, reservedEtb(), 0.01)
+        assertEquals(500, availableCoins())
+        assertEquals(0, reservedCoins())
 
         val logs = dao.getTransferAuditLogsOnce()
         assertTrue(logs.any { it.action == "TRANSFER_EXPIRED" && it.outcome == "SUCCESS" })
         assertTrue(logs.any { it.action == "TRANSFER_REFUNDED" && it.outcome == "SUCCESS" })
     }
 
-    // 7. Sender cannot recover money before 24-hour expiration
+    // 7. Sender cannot recover GOAT Coins before 24-hour expiration
     @Test
     fun test07_senderCannotRecoverMoneyBeforeExpiration() = runBlocking {
-        seedUser(vipLevel = 1, balanceEtb = 5_000.0)
-        val (sent, _) = sendMoney(senderPhone, recipientPhone, 1_000.0, baseTimeMs)
+        seedUser(vipLevel = 1, coinBalance = 500)
+        val (sent, _) = sendCoins(senderPhone, recipientPhone, 100, baseTimeMs)
 
         val after12h = baseTimeMs + 12L * 60L * 60L * 1000L
         val (res, err) = receiveOrRefund(
@@ -330,63 +356,63 @@ class VipTransferSystemTest {
         )
         assertNull(res)
         assertEquals("REFUND_TOO_EARLY", err)
-        assertEquals(4_000.0, availableEtb(), 0.05)
-        assertEquals(1_000.0, reservedEtb(), 0.05)
+        assertEquals(400, availableCoins())
+        assertEquals(100, reservedCoins())
         assertTrue(dao.getTransferAuditLogsOnce().any { it.action == "REFUND_DENIED" })
     }
 
     // 8 & 9. Each code works only once; double redemption strictly prevented
     @Test
     fun test08_09_singleUseAndDoubleRedemptionPrevented() = runBlocking {
-        seedUser(vipLevel = 2, balanceEtb = 5_000.0)
-        val (sent, _) = sendMoney(senderPhone, recipientPhone, 1_000.0, baseTimeMs)
+        seedUser(vipLevel = 2, coinBalance = 500)
+        val (sent, _) = sendCoins(senderPhone, recipientPhone, 100, baseTimeMs)
 
         val recipientDao = InMemoryAtomicBirrTapDao()
-        recipientDao.upsertProfile(UserProfileEntity(id = 1, walletFiatUsd = 0.0, lastTapDayKey = todayKey))
+        recipientDao.upsertProfile(UserProfileEntity(id = 1, coinBalance = 0, lastTapDayKey = todayKey))
 
         val (first, firstErr) = receiveOrRefund(recipientDao, recipientPhone, sent!!.transferCode, baseTimeMs + 10_000L)
         assertNull(firstErr)
         assertNotNull(first)
-        assertEquals(1_000.0, ethiopia.usdToLocal(recipientDao.getProfileOnce()!!.walletFiatUsd), 0.05)
+        assertEquals(100, recipientDao.getProfileOnce()!!.coinBalance)
 
         val (second, secondErr) = receiveOrRefund(recipientDao, recipientPhone, sent.transferCode, baseTimeMs + 20_000L)
         assertNull(second)
         assertEquals("ALREADY_REDEEMED", secondErr)
-        assertEquals(1_000.0, ethiopia.usdToLocal(recipientDao.getProfileOnce()!!.walletFiatUsd), 0.05)
+        assertEquals(100, recipientDao.getProfileOnce()!!.coinBalance)
     }
 
     // 10. Double refunds prevented & refunded code never redeemable again
     @Test
     fun test10_doubleRefundPreventedAndRefundedCodeNeverRedeemable() = runBlocking {
-        seedUser(vipLevel = 1, balanceEtb = 5_000.0)
-        val (sent, _) = sendMoney(senderPhone, recipientPhone, 1_000.0, baseTimeMs)
+        seedUser(vipLevel = 1, coinBalance = 500)
+        val (sent, _) = sendCoins(senderPhone, recipientPhone, 100, baseTimeMs)
 
         val after24h = baseTimeMs + VipTransferCodeEngine.TRANSFER_EXPIRY_MS + 10_000L
         val (firstRefund, err1) = receiveOrRefund(dao, senderPhone, sent!!.transferCode, after24h)
         assertNull(err1)
         assertNotNull(firstRefund)
-        assertEquals(5_000.0, availableEtb(), 0.05)
+        assertEquals(500, availableCoins())
 
         val (secondRefund, err2) = receiveOrRefund(dao, senderPhone, sent.transferCode, after24h + 5_000L)
         assertNull(secondRefund)
         assertEquals("ALREADY_REFUNDED", err2)
-        assertEquals(5_000.0, availableEtb(), 0.05)
+        assertEquals(500, availableCoins())
 
         // Recipient trying to redeem an already refunded code is blocked
         val (recipientRetry, err3) = receiveOrRefund(dao, recipientPhone, sent.transferCode, baseTimeMs + 5_000L)
         assertNull(recipientRetry)
         assertEquals("ALREADY_REFUNDED", err3)
-        assertEquals(5_000.0, availableEtb(), 0.05)
+        assertEquals(500, availableCoins())
     }
 
     // 11. Simultaneous concurrent redemption attempts are handled safely (10 parallel coroutines -> strictly 1 succeeds)
     @Test
     fun test11_simultaneousConcurrentRedemptionHandledSafely() = runBlocking {
-        seedUser(vipLevel = 4, balanceEtb = 5_000.0)
-        val (sent, _) = sendMoney(senderPhone, recipientPhone, 1_000.0, baseTimeMs)
+        seedUser(vipLevel = 4, coinBalance = 500)
+        val (sent, _) = sendCoins(senderPhone, recipientPhone, 100, baseTimeMs)
 
         val recipientDao = InMemoryAtomicBirrTapDao()
-        recipientDao.upsertProfile(UserProfileEntity(id = 1, walletFiatUsd = 0.0, lastTapDayKey = todayKey))
+        recipientDao.upsertProfile(UserProfileEntity(id = 1, coinBalance = 0, lastTapDayKey = todayKey))
 
         val results = (1..10).map {
             async(Dispatchers.Default) {
@@ -404,20 +430,24 @@ class VipTransferSystemTest {
 
         assertEquals("Exactly 1 concurrent claim must succeed", 1, successes)
         assertEquals("Remaining 9 concurrent claims must be rejected", 9, failures)
-        assertEquals(1_000.0, ethiopia.usdToLocal(recipientDao.getProfileOnce()!!.walletFiatUsd), 0.05)
+        assertEquals(100, recipientDao.getProfileOnce()!!.coinBalance)
     }
 
-    // 12. Security, insufficient balance, tamper resistance, code extraction & all 8 languages localization
+    // 12. Security, GOAT Coins-only balance check (ETB/Purchase Wallet cannot fund transfer), tamper resistance & localization
     @Test
     fun test12_securityTamperCheckInsufficientBalanceAndLocalization() = runBlocking {
-        seedUser(vipLevel = 1, balanceEtb = 500.0)
-        val (tooMuch, err) = sendMoney(senderPhone, recipientPhone, 1_000.0, baseTimeMs)
+        // Plenty of ETB Wallet (50,000) & Purchase Wallet (25,000), but only 50 GOAT Coins
+        seedUser(vipLevel = 1, coinBalance = 50, walletEtb = 50_000.0, purchaseWalletEtb = 25_000.0)
+        val (tooMuch, err) = sendCoins(senderPhone, recipientPhone, 100, baseTimeMs)
         assertNull(tooMuch)
         assertEquals("INSUFFICIENT_BALANCE", err)
-        assertEquals(500.0, availableEtb(), 0.05)
+        assertEquals(50, availableCoins())
+        assertEquals(50_000.0, ethiopia.usdToLocal(dao.getProfileOnce()!!.walletFiatUsd), 0.05)
+        assertEquals(25_000.0, ethiopia.usdToLocal(dao.getProfileOnce()!!.purchaseWalletUsd), 0.05)
 
-        val (valid, validErr) = sendMoney(senderPhone, recipientPhone, 200.0, baseTimeMs)
+        val (valid, validErr) = sendCoins(senderPhone, recipientPhone, 20, baseTimeMs)
         assertNull(validErr)
+        assertEquals(30, availableCoins())
 
         // Tamper signature -> must be rejected
         val last = valid!!.transferCode.last()
@@ -428,7 +458,7 @@ class VipTransferSystemTest {
         val sharedText = VipTransferCodeEngine.buildTransferShareMessage(
             senderName = "GOAT Member",
             recipientPhone = recipientPhone,
-            formattedAmount = "200 ETB",
+            formattedAmount = VipTransferCodeEngine.formatCoinsAmount(20),
             transferCode = valid.transferCode,
             transactionId = valid.transactionId,
         )

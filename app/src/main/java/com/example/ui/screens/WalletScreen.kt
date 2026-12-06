@@ -189,7 +189,7 @@ fun WalletScreen(
     ) -> Unit,
     onGenerateVipTransfer: (
         recipientPhone: String,
-        localAmount: Double,
+        coinsAmount: Int,
         onSuccess: (VipMoneyTransferEntity) -> Unit,
         onError: (String) -> Unit,
     ) -> Unit = { _, _, _, _ -> },
@@ -350,18 +350,17 @@ fun WalletScreen(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(24.dp))
-                        .height(216.dp),
+                        .clip(RoundedCornerShape(24.dp)),
                 ) {
                     Image(
                         painter = painterResource(id = R.drawable.img_ethiopia_banner),
                         contentDescription = null,
                         contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize(),
+                        modifier = Modifier.matchParentSize(),
                     )
                     Box(
                         modifier = Modifier
-                            .fillMaxSize()
+                            .matchParentSize()
                             .background(
                                 Brush.horizontalGradient(
                                     colors = listOf(
@@ -374,9 +373,9 @@ fun WalletScreen(
                     )
                     Column(
                         modifier = Modifier
-                            .fillMaxSize()
+                            .fillMaxWidth()
                             .padding(16.dp),
-                        verticalArrangement = Arrangement.SpaceBetween,
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         // Top Row: Wallet Title + History Toggle
                         Row(
@@ -504,19 +503,6 @@ fun WalletScreen(
                                         overflow = TextOverflow.Ellipsis,
                                         modifier = Modifier.testTag("wallet_local_balance_text"),
                                     )
-                                    Text(
-                                        text = if (uiState.reservedTransferLocal > 0.009) {
-                                            "${strings.transferReservedShortLabel}: ${country.formatAmount(uiState.reservedTransferLocal)}"
-                                        } else if (country.currencyCode == "USD") {
-                                            "1 Coin = ${country.formatRatePerCoin()}"
-                                        } else {
-                                            formatUsd(uiState.profile.walletFiatUsd)
-                                        },
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = if (uiState.reservedTransferLocal > 0.009) extended.gold else Color(0xFFCFD8DC),
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
                                 }
                             }
                             Surface(
@@ -541,11 +527,6 @@ fun WalletScreen(
                                         overflow = TextOverflow.Ellipsis,
                                         modifier = Modifier.testTag("wallet_coin_balance_text"),
                                     )
-                                    Text(
-                                        text = "≈ ${country.formatAmount(coinBalance * country.currencyPerCoin)}",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = Color(0xFFCFD8DC),
-                                    )
                                 }
                             }
                         }
@@ -554,7 +535,7 @@ fun WalletScreen(
                         Surface(
                             shape = RoundedCornerShape(16.dp),
                             color = Color(0x45000000),
-                            border = BorderStroke(1.dp, Color(0xFF64B5F6).copy(alpha = 0.55f)),
+                            border = BorderStroke(1.dp, Color(0xFF64B5F6).copy(alpha = 0.65f)),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .testTag("wallet_purchase_card"),
@@ -562,7 +543,7 @@ fun WalletScreen(
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                    .padding(horizontal = 12.dp, vertical = 12.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.SpaceBetween,
                             ) {
@@ -570,7 +551,7 @@ fun WalletScreen(
                                     Text(
                                         text = strings.purchaseWalletLabel,
                                         style = MaterialTheme.typography.labelSmall,
-                                        fontWeight = FontWeight.SemiBold,
+                                        fontWeight = FontWeight.Bold,
                                         color = Color(0xFFBBDEFB),
                                     )
                                     Spacer(modifier = Modifier.height(2.dp))
@@ -582,17 +563,6 @@ fun WalletScreen(
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
                                         modifier = Modifier.testTag("wallet_purchase_balance_text"),
-                                    )
-                                    Text(
-                                        text = if (country.currencyCode == "USD") {
-                                            strings.purchaseWalletSubtitle
-                                        } else {
-                                            "${formatUsd(uiState.profile.purchaseWalletUsd)} • ${strings.purchaseWalletSubtitle}"
-                                        },
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = Color(0xFFCFD8DC),
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
                                     )
                                 }
                                 Spacer(modifier = Modifier.width(8.dp))
@@ -866,12 +836,14 @@ fun WalletScreen(
 
                         when (activeSubTab) {
                             RechargeWithdrawSubTab.NOW -> {
-                                // Mandatory Exchange Policy Info Banner + 1-Tap Switch to Exchange
+                                // Wallet Policy Info Banner (Recharge -> Purchase Wallet; Withdraw -> ETB Wallet + Exchange CTA)
                                 item(key = "exchange_policy_banner") {
+                                    val bannerTint = if (isWithdraw) extended.gold else Color(0xFF64B5F6)
+                                    val bannerAccent = if (isWithdraw) extended.goldText else Color(0xFF90CAF9)
                                     Surface(
                                         shape = RoundedCornerShape(16.dp),
-                                        color = extended.gold.copy(alpha = 0.12f),
-                                        border = BorderStroke(1.dp, extended.gold.copy(alpha = 0.45f)),
+                                        color = bannerTint.copy(alpha = 0.12f),
+                                        border = BorderStroke(1.dp, bannerTint.copy(alpha = 0.45f)),
                                         modifier = Modifier.fillMaxWidth(),
                                     ) {
                                         Row(
@@ -886,9 +858,9 @@ fun WalletScreen(
                                                 modifier = Modifier.weight(1f),
                                             ) {
                                                 Icon(
-                                                    imageVector = Icons.Rounded.SwapHoriz,
+                                                    imageVector = if (isWithdraw) Icons.Rounded.SwapHoriz else Icons.Rounded.AddCard,
                                                     contentDescription = null,
-                                                    tint = extended.goldText,
+                                                    tint = bannerAccent,
                                                     modifier = Modifier.size(20.dp),
                                                 )
                                                 Spacer(modifier = Modifier.width(8.dp))
@@ -902,22 +874,24 @@ fun WalletScreen(
                                                     color = MaterialTheme.colorScheme.onSurface,
                                                 )
                                             }
-                                            Spacer(modifier = Modifier.width(8.dp))
-                                            OutlinedButton(
-                                                onClick = { walletMode = WalletMode.EXCHANGE },
-                                                shape = RoundedCornerShape(10.dp),
-                                                border = BorderStroke(1.5.dp, extended.goldText),
-                                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
-                                                modifier = Modifier
-                                                    .defaultMinSize(minHeight = 44.dp)
-                                                    .testTag("banner_go_exchange_button"),
-                                            ) {
-                                                Text(
-                                                    text = strings.goToExchangeCta,
-                                                    style = MaterialTheme.typography.labelSmall,
-                                                    fontWeight = FontWeight.Bold,
-                                                    color = extended.goldText,
-                                                )
+                                            if (isWithdraw) {
+                                                Spacer(modifier = Modifier.width(8.dp))
+                                                OutlinedButton(
+                                                    onClick = { walletMode = WalletMode.EXCHANGE },
+                                                    shape = RoundedCornerShape(10.dp),
+                                                    border = BorderStroke(1.5.dp, extended.goldText),
+                                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                                                    modifier = Modifier
+                                                        .defaultMinSize(minHeight = 44.dp)
+                                                        .testTag("banner_go_exchange_button"),
+                                                ) {
+                                                    Text(
+                                                        text = strings.goToExchangeCta,
+                                                        style = MaterialTheme.typography.labelSmall,
+                                                        fontWeight = FontWeight.Bold,
+                                                        color = extended.goldText,
+                                                    )
+                                                }
                                             }
                                         }
                                     }

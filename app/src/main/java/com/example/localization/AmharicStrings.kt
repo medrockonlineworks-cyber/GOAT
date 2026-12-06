@@ -44,10 +44,10 @@ object AmharicStrings : AppStrings {
     override val selectWithdrawMethodTitle: (String) -> String = { currency -> "$currency ወደ ባንክ ወይም ዓለም አቀፍ ክፍያ ያውጡ" }
     override val selectRechargeMethodTitle: (String) -> String = { currency -> "$currency ወደ ቦርሳዎ ይጨምሩ" }
     override val withdrawMustExchangeBanner: (String) -> String = { currency ->
-        "ወጪ የሚከፈለው በ$currency ነው። ከማውጣትዎ በፊት የGOAT ሳንቲምዎን ወደ $currency ይቀይሩ።"
+        "ወጪ የሚፈጸመው ከየ$currency ቦርሳ ብቻ ነው። ከማውጣትዎ በፊት GOAT ሳንቲም ↔ $currency መቀየር ይችላሉ።"
     }
     override val rechargeMustExchangeBanner: (String) -> String = { currency ->
-        "የጨመሩት $currency ወደ የገንዘብ ቦርሳ ይገባል። የGOAT ደረጃዎችን እና ታፕ-ታፕ በቀጥታ በ$currency ይግዙ።"
+        "የሚጨምሩት ማንኛውም $currency በየግዢ ቦርሳ ውስጥ ይጠራቀማል። ታፕ-ታፕ እና የVIP ደረጃዎችን ለመግዛት ብቻ ያገለግላል።"
     }
     override val goToExchangeCta = "አሁን ቀይር"
     override val walletHistoryTitle = "የቦርሳ እንቅስቃሴ ታሪክ"
@@ -356,6 +356,7 @@ object AmharicStrings : AppStrings {
     override val copyApkAndCodeCta = "APK እና ኮድ ቅዳ"
     override val apkSavedAndCodeCopiedToast = "GOAT.apk በDownloads ተቀምጧል እና የጋባዥ ኮድ ተቀድቷል!"
     override val purchaseWalletLabel = "የግዢ ቦርሳ"
+    override val etbWalletRoleSubtitle = "ወጪ እና ምንዛሪ"
     override val purchaseWalletSubtitle = "በመሙላት ብቻ • Tap-Tap እና ደረጃዎች"
     override val purchaseWalletRechargeOnlyNote = "ማንኛውም ገንዘብ መሙላት ለTap-Tap እና VIP ደረጃዎች በግዢ ቦርሳዎ ውስጥ ይጠራቀማል።"
     override fun insufficientPurchaseWalletError(availableFormatted: String) =
@@ -430,24 +431,24 @@ object AmharicStrings : AppStrings {
     override val changePasswordCta = "የይለፍ ቃል ቀይር"
     override val tempPasswordBannerNote = "በጊዜያዊ የይለፍ ቃል ገብተዋል። አዲስ ቋሚ የይለፍ ቃል ለማዘጋጀት ከታች «የይለፍ ቃል ቀይር» የሚለውን ይጫኑ።"
 
-    // VIP Wallet Money Transfer System
+    // VIP Wallet Coin Transfer System
     override val walletTabTransfer = "ዝውውር"
-    override val transferMoneyTitle = "የVIP ገንዘብ ዝውውር"
-    override val transferMoneySubtitle = "በ24 ሰዓት የዝውውር ኮድ ደህንነቱ በተጠበቀ ሁኔታ ገንዘብ ይላኩና ይቀበሉ"
+    override val transferMoneyTitle = "የVIP ኮይን ዝውውር"
+    override val transferMoneySubtitle = "በ24 ሰዓት የዝውውር ኮድ ደህንነቱ በተጠበቀ ሁኔታ GOAT ኮይን ይላኩና ይቀበሉ"
     override val transferNonVipBadge = "VIP ያልሆነ"
-    override val transferSendMoneyTab = "ገንዘብ ላክ"
-    override val transferReceiveMoneyTab = "ገንዘብ ተቀበል"
+    override val transferSendMoneyTab = "ኮይን ላክ"
+    override val transferReceiveMoneyTab = "ኮይን ተቀበል"
     override val transferHistoryTab = "ታሪክ"
-    override val transferAvailableBalanceLabel = "ያለዎት ቀሪ ሂሳብ"
+    override val transferAvailableBalanceLabel = "ያለዎት ኮይን"
     override val transferReservedBalanceLabel = "የተያዘ (24 ሰዓት)"
     override val transferReservedShortLabel = "የተያዘ"
     override val transferVipRequiredTitle = "የVIP አባልነት ያስፈልጋል"
-    override val transferVipRequiredDesc = "ገንዘብ መላክና የዝውውር ኮድ መፍጠር የሚችሉት ንቁ የVIP አባላት (GOAT 1–10) ብቻ ናቸው። VIP ያልሆኑ ተጠቃሚዎች ገንዘብ መቀበል ይችላሉ።"
+    override val transferVipRequiredDesc = "GOAT ኮይን መላክና የዝውውር ኮድ መፍጠር የሚችሉት ንቁ የVIP አባላት (GOAT 1–10) ብቻ ናቸው። VIP ያልሆኑ ተጠቃሚዎች ኮይን መቀበል ይችላሉ።"
     override val transferUpgradeVipCta = "ወደ VIP ያሳድጉ"
     override val transferRecipientPhoneLabel = "የተቀባዩ የተመዘገበ ስልክ ቁጥር"
     override val transferAmountLabel = "የዝውውር መጠን"
     override val transferReservedPreviewLabel = "የሚያዝ መጠን (24 ሰዓት)"
-    override val transferRemainingAfterSendLabel = "ከዝውውር በኋላ የሚቀር"
+    override val transferRemainingAfterSendLabel = "ከዝውውር በኋላ የሚቀር ኮይን"
     override val transferGenerateCodeCta = "የዝውውር ኮድ ፍጠር"
     override val transferActiveCodeTitle = "ንቁ የዝውውር ኮድ"
     override val transferCodeLabel = "የዝውውር ኮድ (ለ24 ሰዓት ያገለግላል)"
@@ -462,20 +463,20 @@ object AmharicStrings : AppStrings {
     override val transferCopyCodeCta = "ኮድ ቅዳ"
     override val transferShareCodeCta = "ኮድ አጋራ"
     override val transferPasteCodeCta = "ኮድ ለጥፍ"
-    override val transferRecoverFundsCta = "ጊዜው ያለፈበትን ገንዘብ መልስ"
-    override val transferReceiveMoneyTitle = "ገንዘብ ተቀበል"
-    override val transferReceiveMoneySubtitle = "ወደ ስልክዎ የተላከውን ገንዘብ ይቀበሉ ወይም ከ24 ሰዓት በኋላ ያልተወሰደ ዝውውርዎን ይመልሱ።"
+    override val transferRecoverFundsCta = "ጊዜው ያለፈበትን ኮይን መልስ"
+    override val transferReceiveMoneyTitle = "GOAT ኮይን ተቀበል"
+    override val transferReceiveMoneySubtitle = "ወደ ስልክዎ የተላከውን GOAT ኮይን ይቀበሉ ወይም ከ24 ሰዓት በኋላ ያልተወሰደ ዝውውርዎን ይመልሱ።"
     override val transferYourPhoneLabel = "የእርስዎ የተመዘገበ ስልክ"
-    override val transferSenderRecoveryHint = "ተቀባዩ በ24 ሰዓት ውስጥ መቀበል አለበት። በ24 ሰዓት ውስጥ ካልተወሰደ ዋናው ላኪ ይህንኑ ኮድ እዚህ በማስገባት ሙሉ ገንዘቡን መመለስ ይችላል።"
+    override val transferSenderRecoveryHint = "ተቀባዩ በ24 ሰዓት ውስጥ መቀበል አለበት። በ24 ሰዓት ውስጥ ካልተወሰደ ዋናው ላኪ ይህንኑ ኮድ እዚህ በማስገባት ሙሉ ኮይኑን መመለስ ይችላል።"
     override val transferEnterCodeLabel = "የዝውውር ኮድ ያስገቡ (GOAT-TX-...)"
-    override val transferReceiveMoneyCta = "ገንዘብ ተቀበል"
-    override val transferReceiveConfirmedTitle = "ገንዘቡ በተሳካ ሁኔታ ገብቷል!"
+    override val transferReceiveMoneyCta = "ኮይን ተቀበል"
+    override val transferReceiveConfirmedTitle = "GOAT ኮይን በተሳካ ሁኔታ ገብቷል!"
     override val transferRefundConfirmedTitle = "ጊዜው ያለፈበት ዝውውር ተመልሷል!"
     override val transferFilterAll = "ሁሉም"
     override val transferFilterSent = "የተላኩ"
     override val transferFilterReceived = "የተቀበሉ"
     override val transferNoHistoryTitle = "እስካሁን ዝውውር የለም"
-    override val transferNoHistorySub = "የላኳቸው እና የተቀበሏቸው የVIP ገንዘብ ዝውውሮች እዚህ ይታያሉ።"
+    override val transferNoHistorySub = "የላኳቸው እና የተቀበሏቸው የVIP GOAT ኮይን ዝውውሮች እዚህ ይታያሉ።"
     override val transferStatusPending = "በመጠባበቅ ላይ"
     override val transferStatusReceived = "ተቀብለዋል"
     override val transferStatusExpired = "ጊዜው አልፏል"
@@ -484,30 +485,30 @@ object AmharicStrings : AppStrings {
     override val txTypeTransferReceived = "የVIP ዝውውር ተቀብለዋል"
     override val txTypeTransferRefunded = "የVIP ዝውውር ተመልሷል"
     override val transferCodeCopiedToast = "የዝውውር ኮዱ ተቀድቷል!"
-    override val transferCodeGeneratedToast = "የዝውውር ኮዱ ተፈጥሯል! ገንዘቡ ለ24 ሰዓት ተይዟል።"
-    override val transferReceiveSuccessToast: (String) -> String = { amt -> "$amt ወደ ቦርሳዎ ገብቷል!" }
-    override val transferRefundSuccessToast: (String) -> String = { amt -> "$amt ወደ ቀሪ ሂሳብዎ ተመልሷል!" }
+    override val transferCodeGeneratedToast = "የዝውውር ኮዱ ተፈጥሯል! GOAT ኮይኑ ለ24 ሰዓት ተይዟል።"
+    override val transferReceiveSuccessToast: (String) -> String = { amt -> "$amt ወደ ኮይን ቦርሳዎ ገብቷል!" }
+    override val transferRefundSuccessToast: (String) -> String = { amt -> "$amt ወደ ኮይን ቀሪ ሂሳብዎ ተመልሷል!" }
     override val transferNotifGeneratedTitle = "የዝውውር ኮድ ተፈጥሯል"
     override val transferNotifGeneratedBody: (String, String) -> String = { amt, phone ->
         "$amt ለ $phone ተይዟል። ለ24 ሰዓት ያገለግላል።"
     }
-    override val transferNotifReceivedTitle = "ገንዘብ ደርሶዎታል!"
+    override val transferNotifReceivedTitle = "GOAT ኮይን ደርሶዎታል!"
     override val transferNotifReceivedBody: (String, String) -> String = { amt, txId ->
-        "$amt ወደ ቦርሳዎ ገብቷል ($txId)።"
+        "$amt ወደ ኮይን ቦርሳዎ ገብቷል ($txId)።"
     }
     override val transferNotifExpiredTitle = "ዝውውር ጊዜው አልፏል — መመለስ ይቻላል"
     override val transferNotifExpiredBody: (String, String) -> String = { amt, txId ->
-        "ያልተወሰደው $amt ($txId) ከ24 ሰዓት በኋላ አልፏል። በ«ገንዘብ ተቀበል» ውስጥ ይመልሱት።"
+        "ያልተወሰደው $amt ($txId) ከ24 ሰዓት በኋላ አልፏል። በ«ኮይን ተቀበል» ውስጥ ይመልሱት።"
     }
-    override val transferNotifRefundedTitle = "የዝውውር ገንዘብ ተመልሷል!"
+    override val transferNotifRefundedTitle = "የዝውውር ኮይን ተመልሷል!"
     override val transferNotifRefundedBody: (String, String) -> String = { amt, txId ->
-        "$amt ($txId) ወደ ቦርሳዎ ቀሪ ሂሳብ ተመልሷል።"
+        "$amt ($txId) ወደ GOAT ኮይን ቀሪ ሂሳብዎ ተመልሷል።"
     }
-    override val transferErrVipRequired = "ገንዘብ ለመላክ ንቁ የVIP አባልነት (GOAT 1–10) ያስፈልጋል።"
+    override val transferErrVipRequired = "GOAT ኮይን ለመላክ ንቁ የVIP አባልነት (GOAT 1–10) ያስፈልጋል።"
     override val transferErrInvalidRecipient = "ትክክለኛ የተቀባይ ስልክ ቁጥር ያስገቡ (9–15 አሃዝ)።"
-    override val transferErrSelfTransfer = "ወደ ራስዎ የተመዘገበ ስልክ ቁጥር ገንዘብ መላክ አይችሉም።"
-    override val transferErrInvalidAmount = "ከዜሮ በላይ ትክክለኛ የዝውውር መጠን ያስገቡ።"
-    override val transferErrInsufficientBalance = "ለዚህ ዝውውር በቂ የቦርሳ ቀሪ ሂሳብ የለዎትም።"
+    override val transferErrSelfTransfer = "ወደ ራስዎ የተመዘገበ ስልክ ቁጥር ኮይን መላክ አይችሉም።"
+    override val transferErrInvalidAmount = "ቢያንስ 1 GOAT ኮይን ያስገቡ።"
+    override val transferErrInsufficientBalance = "ለዚህ ዝውውር በቂ የGOAT ኮይን ቀሪ ሂሳብ የለዎትም።"
     override val transferErrInvalidCode = "ልክ ያልሆነ የዝውውር ኮድ። ሙሉ GOAT-TX-... ኮድ ያረጋግጡ።"
     override val transferErrWrongPhone = "ይህ የዝውውር ኮድ የተመደበው ለሌላ ስልክ ቁጥር ነው።"
     override val transferErrCodeExpired = "ይህ የዝውውር ኮድ ከ24 ሰዓት በኋላ ጊዜው አልፎበታል፤ በተቀባይ ሊወሰድ አይችልም።"
@@ -516,13 +517,13 @@ object AmharicStrings : AppStrings {
     override val transferErrUnauthorizedRefund = "ጊዜው ያለፈበትን ዝውውር መመለስ የሚችለው ዋናው ላኪ ብቻ ነው።"
     override val transferErrNoAccountPhone = "እባክዎ መጀመሪያ በተመዘገበ ስልክ ቁጥር ይግቡ።"
     override val transferErrRefundTooEarly: (String) -> String = { rem ->
-        "የ24 ሰዓት ጊዜው ሳይጠናቀቅ ላኪው ገንዘብ መመለስ አይችልም (የቀረው፡ $rem)።"
+        "የ24 ሰዓት ጊዜው ሳይጠናቀቅ ላኪው ኮይን መመለስ አይችልም (የቀረው፡ $rem)።"
     }
     override val transferImportantWarningTitle = "አስፈላጊ የዝውውር ማስጠንቀቂያ"
-    override val transferImportantWarningBody = "ኮድ ከመፍጠርዎ በፊት የተቀባዩን ትክክለኛ የተመዘገበ ስልክ ቁጥር እና የገንዘብ መጠን በደንብ ያረጋግጡ። የተሳሳተ ስልክ ቁጥር ወይም መጠን ካስገቡ፣ ወይም ተቀባዩ በ24 ሰዓት ውስጥ ካልወሰደው፣ ኮዱ ጊዜው ያልፍበታል እና ገንዘቡ ይባክናል።"
-    override val transferFieldPhoneWarning = "ማስጠንቀቂያ፡ የተቀባዩን ትክክለኛ የተመዘገበ ስልክ ቁጥር (9–15 አሃዝ) ያስገቡ፣ አለበለዚያ ገንዘቡ ይባክናል።"
+    override val transferImportantWarningBody = "ዝውውር በGOAT ኮይን ብቻ ነው። ኮድ ከመፍጠርዎ በፊት የተቀባዩን ትክክለኛ የተመዘገበ ስልክ ቁጥር እና የኮይን መጠን በደንብ ያረጋግጡ።"
+    override val transferFieldPhoneWarning = "ማስጠንቀቂያ፡ የተቀባዩን ትክክለኛ የተመዘገበ ስልክ ቁጥር (9–15 አሃዝ) ያስገቡ።"
     override val transferFieldSelfPhoneWarning = "ማስጠንቀቂያ፡ የራስዎን ስልክ ቁጥር አስገብተዋል። እባክዎ የተቀባዩን የተመዘገበ ስልክ ቁጥር ያስገቡ።"
-    override val transferFieldAmountExceedsWarning = "ማስጠንቀቂያ፡ የገባው መጠን ካለዎት ቀሪ ሂሳብ ይበልጣል። ትክክለኛ መጠን ያስገቡ።"
+    override val transferFieldAmountExceedsWarning = "ማስጠንቀቂያ፡ የገባው መጠን ካለዎት የGOAT ኮይን ቀሪ ሂሳብ ይበልጣል። ትክክለኛ መጠን ያስገቡ።"
     override val transferConfirmDialogTitle = "ስልክ ቁጥርና መጠን ያረጋግጡ"
     override val transferConfirmDialogBody: (String, String) -> String = { phone, amount ->
         "የተቀባይ ስልክ፡ $phone\nየዝውውር መጠን፡ $amount\n\nማስጠንቀቂያ፡ ስልክ ቁጥሩ እና መጠኑ 100% ትክክል መሆናቸውን ያረጋግጡ። የተሳሳተ ስልክ ቁጥር ወይም መጠን ከተጠቀሙ፣ ወይም ተቀባዩ በ24 ሰዓት ውስጥ ካልወሰደው፣ ኮዱ ጊዜው ያልፍበታል እና ገንዘቡ ይባክናል።"

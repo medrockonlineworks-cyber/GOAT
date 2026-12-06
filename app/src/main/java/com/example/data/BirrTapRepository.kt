@@ -463,6 +463,9 @@ class BirrTapRepository(
     }
 
     private fun formatTxLocalAmount(amount: Double, currencyCode: String): String {
+        if (currencyCode.equals(VipTransferCodeEngine.TRANSFER_CURRENCY_COINS, ignoreCase = true)) {
+            return VipTransferCodeEngine.formatCoinsAmount(kotlin.math.round(amount).toInt())
+        }
         val match = CountryRegistry.countries.firstOrNull { it.currencyCode == currencyCode }
         return match?.formatAmount(amount)
             ?: String.format(Locale.US, "%,.2f %s", amount, currencyCode)
@@ -1004,12 +1007,11 @@ class BirrTapRepository(
 
     /**
      * Generates a cryptographically signed, recipient-bound, 24-hour VIP transfer code
-     * and atomically reserves the transfer amount from the sender's available wallet balance.
+     * and atomically reserves the transfer amount strictly from the sender's GOAT Coin balance.
      */
     suspend fun generateVipTransfer(
         recipientPhone: String,
-        localAmount: Double,
-        country: SupportedCountry,
+        coinsAmount: Int,
         nowMs: Long = System.currentTimeMillis(),
     ): Result<VipMoneyTransferEntity> = transferMutex.withLock {
         val prefs = preferencesRepository.preferencesFlow.first()
@@ -1030,7 +1032,7 @@ class BirrTapRepository(
                     action = "CODE_GENERATED",
                     outcome = "DENIED",
                     amountUsd = 0.0,
-                    currencyCode = country.currencyCode,
+                    currencyCode = VipTransferCodeEngine.TRANSFER_CURRENCY_COINS,
                     details = "Non-VIP user (level=${profile.currentLevel}) cannot generate transfer codes",
                     createdAtMs = nowMs,
                 )
@@ -1045,20 +1047,17 @@ class BirrTapRepository(
         if (recipientKey == senderKey) {
             return@withLock Result.failure(IllegalArgumentException("SELF_TRANSFER_NOT_ALLOWED"))
         }
-        if (!localAmount.isFinite() || localAmount <= 0.0) {
+        if (coinsAmount < VipTransferCodeEngine.MIN_TRANSFER_COINS) {
             return@withLock Result.failure(IllegalArgumentException("INVALID_AMOUNT"))
         }
-        val usdAmount = country.localToUsd(localAmount)
-        if (!usdAmount.isFinite() || usdAmount < VipTransferCodeEngine.MIN_TRANSFER_USD) {
-            return@withLock Result.failure(IllegalArgumentException("INVALID_AMOUNT"))
-        }
+        val usdAmount = coinsAmount * com.example.domain.BirrTapConfig.USD_PER_COIN
 
         val generated = withContext(Dispatchers.Default) {
             VipTransferCodeEngine.generateTransferCode(
                 senderPhone = senderPhone,
                 recipientPhone = recipientPhone.trim(),
-                amountLocal = localAmount,
-                currencyCode = country.currencyCode,
+                amountLocal = coinsAmount.toDouble(),
+                currencyCode = VipTransferCodeEngine.TRANSFER_CURRENCY_COINS,
                 amountUsd = usdAmount,
                 nowMs = nowMs,
             )

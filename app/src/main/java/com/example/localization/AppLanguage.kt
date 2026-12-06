@@ -402,6 +402,7 @@ interface AppStrings {
     val copyApkAndCodeCta: String
     val apkSavedAndCodeCopiedToast: String
     val purchaseWalletLabel: String
+    val etbWalletRoleSubtitle: String
     val purchaseWalletSubtitle: String
     val purchaseWalletRechargeOnlyNote: String
     fun insufficientPurchaseWalletError(availableFormatted: String): String
