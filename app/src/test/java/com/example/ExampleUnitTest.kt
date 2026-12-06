@@ -227,6 +227,22 @@ class ExampleUnitTest {
             "https://raw.githubusercontent.com/medrockonlineworks-cyber/GOAT/main/bank-logos/telebirr.webp",
             BankLogoLoader.buildRemoteLogoUrl("telebirr", branch = "main", extension = "webp"),
         )
+
+        // Case-insensitive & human-friendly GitHub filename matching
+        assertTrue(BankLogoLoader.fileNameMatchesProvider("cbe.png", "cbe"))
+        assertTrue(BankLogoLoader.fileNameMatchesProvider("CBE.PNG", "cbe"))
+        assertTrue(BankLogoLoader.fileNameMatchesProvider("CBE_Logo.jpg", "cbe"))
+        assertTrue(BankLogoLoader.fileNameMatchesProvider("Telebirr.JPG", "telebirr"))
+        assertTrue(BankLogoLoader.fileNameMatchesProvider("Dashen-Bank.png", "dashen"))
+        assertTrue(BankLogoLoader.fileNameMatchesProvider("Coop Bank.webp", "coop"))
+        assertTrue(BankLogoLoader.fileNameMatchesProvider("cbe_birr.png", "cbebirr"))
+        assertFalse(BankLogoLoader.fileNameMatchesProvider("README.md", "cbe"))
+        assertFalse(BankLogoLoader.fileNameMatchesProvider("dashen.png", "cbe"))
+
+        // Safe GitHub logo URL validation
+        assertTrue(BankLogoLoader.isSafeLogoDownloadUrl("https://raw.githubusercontent.com/medrockonlineworks-cyber/GOAT/main/bank-logos/CBE.png"))
+        assertFalse(BankLogoLoader.isSafeLogoDownloadUrl("http://raw.githubusercontent.com/medrockonlineworks-cyber/GOAT/main/bank-logos/cbe.png"))
+        assertFalse(BankLogoLoader.isSafeLogoDownloadUrl("https://evil.example.com/cbe.png"))
     }
 
     @Test

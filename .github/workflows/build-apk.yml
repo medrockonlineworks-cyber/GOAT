@@ -134,9 +134,23 @@ jobs:
       - name: Bundle bank logos from bank-logos folder
         run: |
           mkdir -p app/src/main/assets/bank-logos
+          LOGO_COUNT=0
           if [ -d bank-logos ]; then
-            find bank-logos -maxdepth 2 -type f \( -iname "*.png" -o -iname "*.jpg" -o -iname "*.jpeg" -o -iname "*.webp" \) -exec cp -f {} app/src/main/assets/bank-logos/ \;
+            while IFS= read -r -d '' logo_file; do
+              base_name="$(basename "$logo_file")"
+              lower_name="$(printf '%s' "$base_name" | tr '[:upper:]' '[:lower:]')"
+              cp -f "$logo_file" "app/src/main/assets/bank-logos/$lower_name"
+              LOGO_COUNT=$((LOGO_COUNT + 1))
+            done < <(find bank-logos -maxdepth 2 -type f \( -iname "*.png" -o -iname "*.jpg" -o -iname "*.jpeg" -o -iname "*.webp" \) -print0)
           fi
+          echo "Bundled $LOGO_COUNT bank logo(s) from bank-logos/ into APK assets."
+          {
+            echo "### Bundled GitHub Bank Logos"
+            echo "- **Count:** ${LOGO_COUNT}"
+            if [ "$LOGO_COUNT" -gt 0 ]; then
+              ls -1 app/src/main/assets/bank-logos | sed 's/^/- `/;s/$/`/'
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Build Debug APK
         run: >
