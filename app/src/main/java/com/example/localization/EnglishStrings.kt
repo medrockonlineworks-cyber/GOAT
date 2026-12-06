@@ -353,6 +353,8 @@ object EnglishStrings : AppStrings {
     override val officialApkDownloadReadyNote = "Official GOAT APK Download • Included when you share"
     override val copyCodeCta = "Copy Code"
     override val shareApkAndCodeCta = "Share APK & Code"
+    override val copyApkAndCodeCta = "Copy APK & Code"
+    override val apkSavedAndCodeCopiedToast = "GOAT.apk saved to Downloads & Invite Code copied!"
     override val inviterCodeCopiedToast = "Inviter Code copied!"
     override val signInToGenerateInviterCodeNote = "Register and sign in with your phone number to generate your personal Inviter Code and APK share link."
     override val invitedBySomeoneTitle = "Invited by Someone? Send Them a Gift"

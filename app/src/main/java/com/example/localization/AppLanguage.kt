@@ -399,6 +399,8 @@ interface AppStrings {
     val officialApkDownloadReadyNote: String
     val copyCodeCta: String
     val shareApkAndCodeCta: String
+    val copyApkAndCodeCta: String
+    val apkSavedAndCodeCopiedToast: String
     val inviterCodeCopiedToast: String
     val signInToGenerateInviterCodeNote: String
     val invitedBySomeoneTitle: String

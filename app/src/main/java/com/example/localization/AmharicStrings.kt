@@ -353,6 +353,8 @@ object AmharicStrings : AppStrings {
     override val officialApkDownloadReadyNote = "ኦፊሴላዊ GOAT APK ማውረጃ • ሲያጋሩ አብሮ ይላካል"
     override val copyCodeCta = "ኮድ ቅዳ"
     override val shareApkAndCodeCta = "APK እና ኮድ አጋራ"
+    override val copyApkAndCodeCta = "APK እና ኮድ ቅዳ"
+    override val apkSavedAndCodeCopiedToast = "GOAT.apk በDownloads ተቀምጧል እና የጋባዥ ኮድ ተቀድቷል!"
     override val inviterCodeCopiedToast = "የጋባዥ ኮዱ ተቀድቷል!"
     override val signInToGenerateInviterCodeNote = "የግል ጋባዥ ኮድዎን እና የAPK ማጋሪያ ሊንክ ለማግኘት በስልክ ቁጥርዎ ይመዝገቡና ይግቡ።"
     override val invitedBySomeoneTitle = "በሰው ተጋብዘዋል? ስጦታ ይላኩላቸው"

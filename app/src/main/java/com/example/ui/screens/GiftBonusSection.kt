@@ -1,9 +1,13 @@
 package com.example.ui.screens
 
 import android.content.ClipData
+import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
+import android.os.Environment
+import android.provider.MediaStore
 import androidx.core.content.FileProvider
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
@@ -25,6 +29,7 @@ import androidx.compose.material.icons.rounded.CardGiftcard
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.CurrencyExchange
+import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.Gavel
 import androidx.compose.material.icons.rounded.Lock
@@ -158,6 +163,68 @@ private fun launchApkWithMessageShareSheet(
         addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
     }
     runCatching { context.startActivity(chooser) }
+}
+
+/**
+ * Copies the installed GOAT.apk directly into the phone's Downloads/GOAT.apk folder
+ * without requiring any storage permission (MediaStore.Downloads on Android 10+,
+ * app-scoped external Downloads on Android 7-9).
+ */
+private suspend fun copyGoatApkToDownloads(context: Context): Boolean = withContext(Dispatchers.IO) {
+    runCatching {
+        val sourceApkPath = context.applicationInfo.sourceDir
+        if (sourceApkPath.isNullOrBlank()) return@runCatching false
+        val sourceFile = File(sourceApkPath)
+        if (!sourceFile.exists() || !sourceFile.canRead() || sourceFile.length() <= 0L) {
+            return@runCatching false
+        }
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val resolver = context.contentResolver
+            val downloadsUri = MediaStore.Downloads.EXTERNAL_CONTENT_URI
+            // Replace any previous GOAT.apk owned by this app so Downloads stays clean
+            runCatching {
+                resolver.delete(
+                    downloadsUri,
+                    "${MediaStore.Downloads.DISPLAY_NAME} = ?",
+                    arrayOf("GOAT.apk"),
+                )
+            }
+            val values = ContentValues().apply {
+                put(MediaStore.Downloads.DISPLAY_NAME, "GOAT.apk")
+                put(MediaStore.Downloads.MIME_TYPE, "application/vnd.android.package-archive")
+                put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS)
+                put(MediaStore.Downloads.IS_PENDING, 1)
+            }
+            val itemUri = resolver.insert(downloadsUri, values) ?: return@runCatching false
+            try {
+                resolver.openOutputStream(itemUri)?.use { output ->
+                    sourceFile.inputStream().use { input ->
+                        input.copyTo(output, bufferSize = 64 * 1024)
+                    }
+                } ?: return@runCatching false
+                val doneValues = ContentValues().apply {
+                    put(MediaStore.Downloads.IS_PENDING, 0)
+                }
+                resolver.update(itemUri, doneValues, null, null)
+                true
+            } catch (_: Throwable) {
+                runCatching { resolver.delete(itemUri, null, null) }
+                false
+            }
+        } else {
+            val dir = context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS)
+                ?: File(context.cacheDir, "apk_share")
+            dir.mkdirs()
+            val target = File(dir, "GOAT.apk")
+            sourceFile.inputStream().use { input ->
+                target.outputStream().use { output ->
+                    input.copyTo(output, bufferSize = 64 * 1024)
+                }
+            }
+            target.exists() && target.length() == sourceFile.length()
+        }
+    }.getOrDefault(false)
 }
 
 @Composable
@@ -447,6 +514,7 @@ fun WalletGiftBonusPanel(
     val extended = LocalBirrTapColors.current
     val coroutineScope = rememberCoroutineScope()
     var isPreparingApkShare by remember { mutableStateOf(false) }
+    var isSavingApkCopy by remember { mutableStateOf(false) }
 
     val nextSilentCopySequence = maxOf(preferences.inviterCodeCopyCount, claimedGiftCount) + 1
     val myInviterCode = remember(
@@ -624,12 +692,16 @@ fun WalletGiftBonusPanel(
                                     inviterName = displayName,
                                     inviterCode = myInviterCode,
                                 )
+                                // Always also copy invite message + code to clipboard so even if an app
+                                // (e.g. WhatsApp) drops EXTRA_TEXT on APK files, the user can paste in 1 tap.
+                                clipboard.setText(AnnotatedString(msg))
                                 isPreparingApkShare = true
                                 coroutineScope.launch {
                                     try {
                                         val apkUri = prepareShareableGoatApkUri(context)
                                         onRecordInviterCodeCopy()
                                         if (apkUri != null) {
+                                            onShowToast(strings.inviterCodeCopiedToast, true)
                                             launchApkWithMessageShareSheet(
                                                 context = context,
                                                 apkUri = apkUri,
@@ -671,6 +743,61 @@ fun WalletGiftBonusPanel(
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(strings.shareApkAndCodeCta, fontWeight = FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
+                    }
+
+                    OutlinedButton(
+                        onClick = {
+                            if (isSavingApkCopy) return@OutlinedButton
+                            val msg = InviteGiftCodeEngine.buildInviteShareMessage(
+                                inviterName = displayName,
+                                inviterCode = myInviterCode,
+                            )
+                            isSavingApkCopy = true
+                            coroutineScope.launch {
+                                try {
+                                    val saved = copyGoatApkToDownloads(context)
+                                    clipboard.setText(AnnotatedString(msg))
+                                    onRecordInviterCodeCopy()
+                                    if (saved) {
+                                        onShowToast(strings.apkSavedAndCodeCopiedToast, true)
+                                    } else {
+                                        onShowToast(strings.inviterCodeCopiedToast, true)
+                                    }
+                                } finally {
+                                    isSavingApkCopy = false
+                                }
+                            }
+                        },
+                        enabled = !isSavingApkCopy,
+                        shape = RoundedCornerShape(12.dp),
+                        border = BorderStroke(1.dp, extended.emerald),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .defaultMinSize(minHeight = 48.dp)
+                            .testTag("copy_apk_and_code_button"),
+                    ) {
+                        if (isSavingApkCopy) {
+                            CircularProgressIndicator(
+                                strokeWidth = 2.dp,
+                                color = extended.emeraldText,
+                                modifier = Modifier.size(16.dp),
+                            )
+                        } else {
+                            Icon(
+                                Icons.Rounded.Download,
+                                contentDescription = null,
+                                tint = extended.emeraldText,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = strings.copyApkAndCodeCta,
+                            fontWeight = FontWeight.Bold,
+                            color = extended.emeraldText,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
                     }
                 } else {
                     Text(
