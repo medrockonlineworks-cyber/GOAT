@@ -77,7 +77,7 @@ object EnglishStrings : AppStrings {
     override val pendingApprovalPreviewNote = "Funds will be credited to your wallet once the operator verifies and approves your Transaction ID."
     override val invalidRechargeAmountError: (String) -> String = { minStr -> "Minimum recharge is $minStr." }
     override val invalidTransactionRefError = "Enter a valid Bank Reference / Transaction ID (at least 6 letters or numbers)."
-    override val duplicateTransactionRefError = "This Reference / Transaction ID has already been submitted."
+    override val duplicateTransactionRefError = "This FT Code / Transaction ID has already been used. Each FT Code or Transaction ID can only be used one time."
     override val rechargeAccountPreviewPrefix = "Deposit Acct"
     override val operatorReviewTitle = "Pending Recharge Approvals"
     override val operatorReviewSub = "System / Operator verification queue. Approve to credit the user's wallet or Reject if transfer proof is invalid."
@@ -325,7 +325,7 @@ object EnglishStrings : AppStrings {
     override val rechargeRuleHeader = "Recharge Rule"
     override val rechargeRuleTitle: (String) -> String = { minAmt -> "Minimum Recharge: $minAmt" }
     override val rechargeRuleDetail: (String, Int) -> String = { minAmt, coins ->
-        "Minimum deposit is $minAmt ($coins GOAT Coins value) via CBE. Contact Customer Service on Telegram for the deposit account, upload your FT Code & receipt, and approve offline with your Admin Code."
+        "Minimum deposit is $minAmt ($coins GOAT Coins value) via CBE. Contact Customer Service on Telegram for the deposit account, upload your FT Code & receipt (each FT Code / Transaction ID can only be used one time), and approve offline with your System Verification Code."
     }
     override val exchangeRuleHeader = "Exchange Rule"
     override val exchangeRuleTitle: (String, Int) -> String = { rate, tapsPerCoin ->
@@ -337,7 +337,7 @@ object EnglishStrings : AppStrings {
     override val withdrawalRuleHeader = "Withdrawal Rule"
     override val withdrawalRuleTitle: (String) -> String = { minAmt -> "Minimum Withdrawal: $minAmt" }
     override val withdrawalRuleDetail: (String, String, String, String) -> String = { minAmt, coinsFmt, tapsFmt, currency ->
-        "Minimum payout is $minAmt ($coinsFmt GOAT Coins / $tapsFmt Taps). Exchange coins to $currency first, withdraw via Telebirr, CBE, Dashen Bank, or Coop, and approve offline with your Admin Code."
+        "Minimum payout is $minAmt ($coinsFmt GOAT Coins / $tapsFmt Taps). Exchange coins to $currency first, withdraw via Telebirr, CBE, Dashen Bank, or Coop, and approve offline with your System Verification Code."
     }
     override val giftRuleHeader = "Invitation & Gift Bonus Rule"
     override val giftRuleTitle: (Int) -> String = { coins -> "Invitation Bonus: +$coins GOAT Coins (One Time)" }
@@ -392,14 +392,14 @@ object EnglishStrings : AppStrings {
     override val giftOneTimeOnlyBadge = "1 Time Only"
     override val giftOneTimeLockedNote = "Locked: Each invited person can generate a Gift Code strictly 1 time only. Copy or send this code to your inviter."
 
-    override val approveWithAdminCodeTitle = "Approve with Admin Code"
+    override val approveWithAdminCodeTitle = "Approve with System Verification Code"
     override val approveWithAdminCodeSub: (String) -> String = { summary ->
         "Auto-matches pending Recharge or Withdrawal offline ($summary)"
     }
     override val approveCodeCta = "Approve"
-    override val adminCodeErrInvalidFormat = "Enter a valid 10-character Admin code (XXXXX-XXXXX)."
-    override val adminCodeErrAlreadyUsed = "This Admin verification code has already been used."
-    override val adminCodeErrExpired = "This Admin verification code has expired. Request a new code."
+    override val adminCodeErrInvalidFormat = "Enter a valid 10-character System Verification Code (XXXXX-XXXXX)."
+    override val adminCodeErrAlreadyUsed = "This System Verification Code has already been used."
+    override val adminCodeErrExpired = "This System Verification Code has expired. Request a new code."
     override val adminCodeErrNoPending = "No pending Recharge or Withdrawal found to approve."
     override val adminCodeErrMismatch = "Code does not match any pending Recharge or Withdrawal (check Phone, Amount & FT/Transaction No.)."
 

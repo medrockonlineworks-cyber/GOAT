@@ -596,7 +596,7 @@ fun InlineVerificationCodeBar(
         onError: (String) -> Unit,
     ) -> Unit,
     modifier: Modifier = Modifier,
-    title: String = "Admin Verification Code",
+    title: String = "System Verification Code",
 ) {
     val extended = LocalBirrTapColors.current
     var codeInput by remember(txId) { mutableStateOf("") }

@@ -369,6 +369,8 @@ class BirrTapRepository(
         return Result.success(Unit)
     }
 
+    private val rechargeMutex = Mutex()
+
     suspend fun rechargeWallet(
         provider: PaymentProvider,
         country: SupportedCountry,
@@ -376,18 +378,22 @@ class BirrTapRepository(
         transactionReference: String,
         senderName: String,
         screenshotBase64: String = "",
-    ): Result<WalletTransactionEntity> {
+    ): Result<WalletTransactionEntity> = rechargeMutex.withLock {
         if (!PaymentCatalog.isRechargeProviderAvailable(provider.id)) {
-            return Result.failure(IllegalArgumentException("COMING_SOON"))
+            return@withLock Result.failure(IllegalArgumentException("COMING_SOON"))
         }
         if (localAmount + 0.001 < country.minRechargeLocal) {
-            return Result.failure(
+            return@withLock Result.failure(
                 IllegalArgumentException("Minimum recharge is ${country.formatAmount(country.minRechargeLocal)}")
             )
         }
         val cleanTxRef = transactionReference.trim().uppercase(Locale.US)
         if (!PaymentCatalog.validateTransactionReference(cleanTxRef)) {
-            return Result.failure(IllegalArgumentException("INVALID_TX_REF"))
+            return@withLock Result.failure(IllegalArgumentException("INVALID_TX_REF"))
+        }
+        val canonicalRefLockKey = VerificationCodeEngine.rechargeReferenceLockKey(cleanTxRef)
+        if (canonicalRefLockKey.isBlank()) {
+            return@withLock Result.failure(IllegalArgumentException("INVALID_TX_REF"))
         }
         val prefs = preferencesRepository.preferencesFlow.first()
         val usdToAdd = country.localToUsd(localAmount)
@@ -408,9 +414,11 @@ class BirrTapRepository(
             description = "Recharge via ${provider.nameEn}",
             screenshotBase64 = screenshotBase64,
         )
-        val saved = dao.submitPendingRechargeTransaction(tx)
-            ?: return Result.failure(IllegalStateException("DUPLICATE_TX_REF"))
-        return Result.success(saved)
+        val saved = dao.submitPendingRechargeTransaction(
+            tx = tx,
+            canonicalRefLockKey = canonicalRefLockKey,
+        ) ?: return@withLock Result.failure(IllegalStateException("DUPLICATE_TX_REF"))
+        Result.success(saved)
     }
 
     suspend fun approveRecharge(txId: Int): Result<WalletTransactionEntity> {

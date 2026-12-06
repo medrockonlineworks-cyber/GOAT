@@ -97,6 +97,11 @@ object VerificationCodeEngine {
         return rawRef.trim().filter { it.isLetterOrDigit() }.uppercase(Locale.US)
     }
 
+    fun rechargeReferenceLockKey(rawRef: String): String {
+        val norm = normalizeReference(rawRef)
+        return if (norm.isEmpty()) "" else "RECHARGE_FT_REF:$norm"
+    }
+
     fun maskAccountNumber(rawAccount: String): String {
         val clean = rawAccount.trim()
         if (clean.length <= 4) return clean

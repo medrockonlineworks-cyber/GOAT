@@ -1103,7 +1103,7 @@ fun WalletScreen(
                     taxRef,
                     taxScreenshot,
                     {
-                        operatorFeedbackBanner = "Tax proof submitted! Enter Admin Verification Code to approve." to true
+                        operatorFeedbackBanner = "Tax proof submitted! Enter System Verification Code to approve." to true
                         onOk()
                     },
                     onErr,
@@ -1798,11 +1798,11 @@ private fun PendingRechargesReviewSection(
                             }
                         }
 
-                        // Inline Admin Verification Code bar (works completely offline!)
+                        // Inline System Verification Code bar (works completely offline!)
                         InlineVerificationCodeBar(
                             txId = tx.id,
                             onVerifyCode = onVerifyCode,
-                            title = "Admin Verification Code (Instant Credit)",
+                            title = "System Verification Code (Instant Credit)",
                         )
 
                         // Admin-only Direct Manual Override Buttons
@@ -1929,7 +1929,7 @@ private fun PendingWithdrawalsReviewSection(
             }
 
             Text(
-                text = "Share your Phone, Amount, and Transaction Number (or Tax FT Code) with Admin to get an offline approval code.",
+                text = "Share your Phone, Amount, and Transaction Number (or Tax FT Code) to receive your offline System Verification Code.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -2070,7 +2070,7 @@ private fun PendingWithdrawalsReviewSection(
                         InlineVerificationCodeBar(
                             txId = tx.id,
                             onVerifyCode = onVerifyCode,
-                            title = "Admin Verification Code (Approve Withdrawal)",
+                            title = "System Verification Code (Approve Withdrawal)",
                         )
                     }
                 }
@@ -2606,7 +2606,7 @@ private fun WalletTransactionRowCard(
                 InlineVerificationCodeBar(
                     txId = tx.id,
                     onVerifyCode = onVerifyCode,
-                    title = "Admin Verification Code (Instant Credit)",
+                    title = "System Verification Code (Instant Credit)",
                 )
                 if (isAdmin) {
                     Row(

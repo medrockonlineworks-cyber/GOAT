@@ -84,9 +84,10 @@ object ArabicStrings : AppStrings by EnglishStrings {
     override val txTypeGiftBonus = "مكافأة هدية الدعوة"
 
     override val rechargeRuleHeader = "قاعدة الشحن"
+    override val duplicateTransactionRefError = "تم استخدام رمز FT / رقم المعاملة هذا مسبقاً. يمكن استخدام كل رمز FT أو رقم معاملة مرة واحدة فقط."
     override val rechargeRuleTitle: (String) -> String = { minAmt -> "الحد الأدنى للشحن: $minAmt" }
     override val rechargeRuleDetail: (String, Int) -> String = { minAmt, coins ->
-        "الحد الأدنى للإيداع هو $minAmt (بقيمة $coins عملة GOAT) عبر CBE. تواصل مع خدمة العملاء على تيليجرام للحصول على الحساب، ارفع رمز FT والإيصال، واعتمد عبر رمز المسؤول."
+        "الحد الأدنى للإيداع هو $minAmt (بقيمة $coins عملة GOAT) عبر CBE. تواصل مع خدمة العملاء على تيليجرام للحصول على الحساب، ارفع رمز FT والإيصال، واعتمد عبر رمز التحقق من النظام."
     }
     override val exchangeRuleHeader = "قاعدة التحويل"
     override val exchangeRuleTitle: (String, Int) -> String = { rate, taps -> "السعر: 1 عملة GOAT = $rate • $taps نقرة = 1 عملة" }
@@ -134,7 +135,7 @@ object ArabicStrings : AppStrings by EnglishStrings {
     override val claimedGiftCountBadge: (Int) -> String = { count -> "تم استلام $count" }
     override val pasteGiftBonusCodeLabel = "الصق رمز مكافأة الهدية (GOAT-GIFT-...)"
     override val claimGiftBonusCta: (Int) -> String = { coins -> "احصل على +$coins عملات GOAT" }
-    override val approveWithAdminCodeTitle = "اعتماد برمز المسؤول"
+    override val approveWithAdminCodeTitle = "اعتماد برمز التحقق من النظام"
     override val approveCodeCta = "اعتماد"
 
     override val gamesTitle = "ألعاب GOAT"
@@ -283,9 +284,10 @@ object FrenchStrings : AppStrings by EnglishStrings {
     override val txTypeGiftBonus = "Bonus Cadeau d'Invitation"
 
     override val rechargeRuleHeader = "Règle de Recharge"
+    override val duplicateTransactionRefError = "Ce code FT / ID de transaction a déjà été utilisé. Chaque code FT ou ID ne peut être utilisé qu'une seule fois."
     override val rechargeRuleTitle: (String) -> String = { minAmt -> "Recharge Minimum : $minAmt" }
     override val rechargeRuleDetail: (String, Int) -> String = { minAmt, coins ->
-        "Le dépôt minimum est de $minAmt (valeur $coins Pièces GOAT) via CBE. Contactez le support sur Telegram pour le compte, envoyez votre code FT et reçu, puis validez avec votre Code Admin."
+        "Le dépôt minimum est de $minAmt (valeur $coins Pièces GOAT) via CBE. Contactez le support sur Telegram pour le compte, envoyez votre code FT et reçu, puis validez avec votre Code de Vérification Système."
     }
     override val exchangeRuleHeader = "Règle d'Échange"
     override val exchangeRuleTitle: (String, Int) -> String = { rate, taps -> "Taux : 1 Pièce GOAT = $rate • $taps Taps = 1 Pièce" }
@@ -333,7 +335,7 @@ object FrenchStrings : AppStrings by EnglishStrings {
     override val claimedGiftCountBadge: (Int) -> String = { count -> "$count Réclamés" }
     override val pasteGiftBonusCodeLabel = "Coller le Code Cadeau (GOAT-GIFT-...)"
     override val claimGiftBonusCta: (Int) -> String = { coins -> "Réclamer +$coins Pièces GOAT" }
-    override val approveWithAdminCodeTitle = "Valider avec Code Admin"
+    override val approveWithAdminCodeTitle = "Valider avec Code de Vérification Système"
     override val approveCodeCta = "Valider"
 
     override val gamesTitle = "Jeux GOAT"
@@ -482,9 +484,10 @@ object SwahiliStrings : AppStrings by EnglishStrings {
     override val txTypeGiftBonus = "Bonasi ya Zawadi ya Mwaliko"
 
     override val rechargeRuleHeader = "Sheria ya Kuweka Pesa"
+    override val duplicateTransactionRefError = "Kodi hii ya FT / Nambari ya Muamala tayari imetumika. Kila Kodi ya FT inaweza kutumika mara moja pekee."
     override val rechargeRuleTitle: (String) -> String = { minAmt -> "Kiwango cha Chini: $minAmt" }
     override val rechargeRuleDetail: (String, Int) -> String = { minAmt, coins ->
-        "Kiwango cha chini cha kuweka pesa ni $minAmt (thamani ya Sarafu $coins za GOAT) kupitia CBE. Wasiliana na Huduma kwa Wateja Telegram, pakia FT Code na risiti, kisha thibitisha kwa Admin Code."
+        "Kiwango cha chini cha kuweka pesa ni $minAmt (thamani ya Sarafu $coins za GOAT) kupitia CBE. Wasiliana na Huduma kwa Wateja Telegram, pakia FT Code na risiti, kisha thibitisha kwa Kodi ya Uthibitishaji wa Mfumo."
     }
     override val exchangeRuleHeader = "Sheria ya Ubadilishaji"
     override val exchangeRuleTitle: (String, Int) -> String = { rate, taps -> "Kiwango: Sarafu 1 = $rate • Gonga $taps = Sarafu 1" }
@@ -532,7 +535,7 @@ object SwahiliStrings : AppStrings by EnglishStrings {
     override val claimedGiftCountBadge: (Int) -> String = { count -> "$count Zimepokelewa" }
     override val pasteGiftBonusCodeLabel = "Bandika Kodi ya Zawadi (GOAT-GIFT-...)"
     override val claimGiftBonusCta: (Int) -> String = { coins -> "Dai +$coins Sarafu za GOAT" }
-    override val approveWithAdminCodeTitle = "Thibitisha kwa Kodi ya Admin"
+    override val approveWithAdminCodeTitle = "Thibitisha kwa Kodi ya Uthibitishaji wa Mfumo"
     override val approveCodeCta = "Thibitisha"
 
     override val gamesTitle = "Michezo ya GOAT"

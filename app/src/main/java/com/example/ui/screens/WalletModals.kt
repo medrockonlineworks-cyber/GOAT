@@ -147,6 +147,7 @@ fun RechargeModalSheet(
     var senderName by remember { mutableStateOf("") }
     var screenshotBase64 by remember { mutableStateOf("") }
     var errorMsg by remember { mutableStateOf<String?>(null) }
+    var isSubmitting by remember { mutableStateOf(false) }
 
     val parsedAmount = amountInput.toDoubleOrNull() ?: 0.0
     val allowDecimals = country.decimalPlaces > 0
@@ -323,7 +324,7 @@ fun RechargeModalSheet(
                         )
                     }
                     Text(
-                        text = "Submit now, then verify immediately with an Admin Verification Code (XXXXX-XXXXX) even offline.",
+                        text = "Each FT Code / Transaction ID can only be used one time. Submit now, then verify with your System Verification Code (XXXXX-XXXXX) offline.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -348,7 +349,9 @@ fun RechargeModalSheet(
                     Text(strings.cancelCta)
                 }
                 Button(
+                    enabled = !isSubmitting,
                     onClick = {
+                        if (isSubmitting) return@Button
                         when {
                             !PaymentCatalog.isRechargeProviderAvailable(selectedProvider.id) -> {
                                 errorMsg = strings.rechargeOnlyCbeNotice
@@ -360,6 +363,8 @@ fun RechargeModalSheet(
                                 errorMsg = strings.invalidTransactionRefError
                             }
                             else -> {
+                                isSubmitting = true
+                                errorMsg = null
                                 onConfirm(
                                     selectedProvider,
                                     parsedAmount,
@@ -367,6 +372,7 @@ fun RechargeModalSheet(
                                     senderName.trim(),
                                     screenshotBase64,
                                 ) { errCode ->
+                                    isSubmitting = false
                                     errorMsg = when (errCode) {
                                         "COMING_SOON" -> strings.rechargeOnlyCbeNotice
                                         "INVALID_TX_REF" -> strings.invalidTransactionRefError
@@ -967,13 +973,13 @@ fun WalletReceiptDialog(
     }
     val subtitle = when (receipt.type) {
         "RECHARGE" -> when (receipt.status) {
-            "PENDING_APPROVAL" -> "Deposit submitted! Enter your Admin Verification Code below to approve and credit your wallet immediately, even offline."
+            "PENDING_APPROVAL" -> "Deposit submitted! Enter your System Verification Code below to approve and credit your wallet immediately, even offline."
             "REJECTED" -> strings.depositRejectedToast
             else -> strings.rechargeSuccessSub
         }
         "WITHDRAWAL" -> when (receipt.status) {
             "PENDING" -> "Your withdrawal has been deducted from your wallet and queued. Payout takes 0–72 hours. If tax verification is required, submit it in Withdrawal History."
-            "TAX_SUBMITTED" -> "Tax proof submitted. Enter your Admin Verification Code to approve payout."
+            "TAX_SUBMITTED" -> "Tax proof submitted. Enter your System Verification Code to approve payout."
             "APPROVED" -> "Your withdrawal has been verified and approved!"
             "REJECTED" -> "Withdrawal rejected and funds refunded to your wallet."
             else -> strings.withdrawalSubmittedSub
@@ -1060,9 +1066,9 @@ fun WalletReceiptDialog(
                         txId = receipt.id,
                         onVerifyCode = onVerifyCode,
                         title = if (isPendingRecharge) {
-                            "Admin Verification Code (Instant Credit)"
+                            "System Verification Code (Instant Credit)"
                         } else {
-                            "Admin Verification Code (Approve Withdrawal)"
+                            "System Verification Code (Approve Withdrawal)"
                         },
                     )
                 }

@@ -77,7 +77,7 @@ object AmharicStrings : AppStrings {
     override val pendingApprovalPreviewNote = "ኦፕሬተሩ ወይም ሲስተሙ የTransaction ID ማስረጃዎን ሲያጸድቅ ገንዘቡ ወደ ቦርሳዎ ይገባል።"
     override val invalidRechargeAmountError: (String) -> String = { minStr -> "ዝቅተኛው የመጨመሪያ መጠን $minStr ነው።" }
     override val invalidTransactionRefError = "ትክክለኛ የባንክ ማጣቀሻ / Transaction ID ያስገቡ (ቢያንስ 6 ፊደላት ወይም ቁጥሮች)።"
-    override val duplicateTransactionRefError = "ይህ የማጣቀሻ / Transaction ID ቁጥር ከዚህ በፊት ገብቷል።"
+    override val duplicateTransactionRefError = "ይህ FT ኮድ / Transaction ID ከዚህ በፊት ጥቅም ላይ ውሏል። እያንዳንዱ FT ኮድ ወይም Transaction ID መጠቀም የሚቻለው አንድ ጊዜ ብቻ ነው።"
     override val rechargeAccountPreviewPrefix = "የGOAT ሂሳብ"
     override val operatorReviewTitle = "ማረጋገጫ የሚጠብቁ ጥያቄዎች"
     override val operatorReviewSub = "የሲስተም / ኦፕሬተር ማረጋገጫ ዝርዝር። ገንዘቡን ወደ ቦርሳ ለማስገባት «አጽድቅ» ወይም «ውድቅ አድርግ» ይምረጡ።"
@@ -325,7 +325,7 @@ object AmharicStrings : AppStrings {
     override val rechargeRuleHeader = "የገንዘብ መጨመሪያ ህግ"
     override val rechargeRuleTitle: (String) -> String = { minAmt -> "ዝቅተኛ መጨመሪያ፡ $minAmt" }
     override val rechargeRuleDetail: (String, Int) -> String = { minAmt, coins ->
-        "ዝቅተኛው የገንዘብ መጨመሪያ መጠን $minAmt ($coins GOAT ሳንቲም ዋጋ) በCBE ነው። የማስገቢያ ሂሳብ ለማግኘት የደንበኞች አገልግሎትን በቴሌግራም ያነጋግሩ፣ የFT ኮድና ደረሰኝ ያስገቡ እና በአድሚን ኮድ ያረጋግጡ።"
+        "ዝቅተኛው የገንዘብ መጨመሪያ መጠን $minAmt ($coins GOAT ሳንቲም ዋጋ) በCBE ነው። የማስገቢያ ሂሳብ ለማግኘት የደንበኞች አገልግሎትን በቴሌግራም ያነጋግሩ፣ የFT ኮድና ደረሰኝ ያስገቡ (እያንዳንዱ FT ኮድ / Transaction ID አንድ ጊዜ ብቻ ይሠራል) እና በሲስተም ማረጋገጫ ኮድ ያረጋግጡ።"
     }
     override val exchangeRuleHeader = "የምንዛሪ ህግ"
     override val exchangeRuleTitle: (String, Int) -> String = { rate, tapsPerCoin ->
@@ -337,7 +337,7 @@ object AmharicStrings : AppStrings {
     override val withdrawalRuleHeader = "የገንዘብ ማውጫ ህግ"
     override val withdrawalRuleTitle: (String) -> String = { minAmt -> "ዝቅተኛ ማውጫ፡ $minAmt" }
     override val withdrawalRuleDetail: (String, String, String, String) -> String = { minAmt, coinsFmt, tapsFmt, currency ->
-        "ዝቅተኛው የማውጫ መጠን $minAmt ($coinsFmt GOAT ሳንቲም / $tapsFmt ንክኪ) ነው። መጀመሪያ ሳንቲምን ወደ $currency ይቀይሩ፣ በቴሌብር፣ CBE፣ ዳሽን ባንክ ወይም ኮኦፕ ያውጡ እና በአድሚን ኮድ ያረጋግጡ።"
+        "ዝቅተኛው የማውጫ መጠን $minAmt ($coinsFmt GOAT ሳንቲም / $tapsFmt ንክኪ) ነው። መጀመሪያ ሳንቲምን ወደ $currency ይቀይሩ፣ በቴሌብር፣ CBE፣ ዳሽን ባንክ ወይም ኮኦፕ ያውጡ እና በሲስተም ማረጋገጫ ኮድ ያረጋግጡ።"
     }
     override val giftRuleHeader = "የግብዣ እና የስጦታ ቦነስ ህግ"
     override val giftRuleTitle: (Int) -> String = { coins -> "የግብዣ ቦነስ፡ +$coins GOAT ሳንቲም (አንድ ጊዜ)" }
@@ -392,14 +392,14 @@ object AmharicStrings : AppStrings {
     override val giftOneTimeOnlyBadge = "አንድ ጊዜ ብቻ"
     override val giftOneTimeLockedNote = "ተቆልፏል፡ እያንዳንዱ ተጋባዥ ለጋባዡ የስጦታ ኮድ መፍጠር የሚችለው 1 ጊዜ ብቻ ነው። ይህንን ኮድ ለጋባዥዎ ይላኩ።"
 
-    override val approveWithAdminCodeTitle = "በአድሚን ኮድ አጽድቅ"
+    override val approveWithAdminCodeTitle = "በሲስተም ማረጋገጫ ኮድ አጽድቅ"
     override val approveWithAdminCodeSub: (String) -> String = { summary ->
         "በመጠባበቅ ላይ ያለ መጨመር ወይም ማውጣትን በራስ-ሰር ያረጋግጣል ($summary)"
     }
     override val approveCodeCta = "አጽድቅ"
-    override val adminCodeErrInvalidFormat = "ትክክለኛ 10-ፊደል አድሚን ኮድ ያስገቡ (XXXXX-XXXXX)።"
-    override val adminCodeErrAlreadyUsed = "ይህ የአድሚን ማረጋገጫ ኮድ ከዚህ በፊት ጥቅም ላይ ውሏል።"
-    override val adminCodeErrExpired = "የዚህ አድሚን ኮድ ጊዜ አልፎበታል። አዲስ ኮድ ይጠይቁ።"
+    override val adminCodeErrInvalidFormat = "ትክክለኛ 10-ፊደል የሲስተም ማረጋገጫ ኮድ ያስገቡ (XXXXX-XXXXX)።"
+    override val adminCodeErrAlreadyUsed = "ይህ የሲስተም ማረጋገጫ ኮድ ከዚህ በፊት ጥቅም ላይ ውሏል።"
+    override val adminCodeErrExpired = "የዚህ የሲስተም ማረጋገጫ ኮድ ጊዜ አልፎበታል። አዲስ ኮድ ይጠይቁ።"
     override val adminCodeErrNoPending = "የሚጸድቅ በመጠባበቅ ላይ ያለ ግብይት አልተገኘም።"
     override val adminCodeErrMismatch = "ኮዱ ከማንኛውም በመጠባበቅ ላይ ካለ ግብይት ጋር አይመሳሰልም (ስልክ፣ መጠን እና FT/Transaction ቁጥር ያረጋግጡ)።"
 

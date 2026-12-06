@@ -2,6 +2,7 @@ package com.example
 
 import com.example.auth.InviteGiftCodeEngine
 import com.example.auth.TransferCodeDecodeResult
+import com.example.auth.VerificationCodeEngine
 import com.example.auth.VipTransferCodeEngine
 import com.example.data.BirrTapDao
 import com.example.data.GeneratedCodeEntity
@@ -505,6 +506,61 @@ class VipTransferSystemTest {
         assertEquals(7, concurrentResults.count { !it })
     }
 
+    // 14. Recharge FT Code / Transaction ID can be used strictly ONE TIME ONLY (blocks reformats, resets, and concurrent duplicates)
+    @Test
+    fun test14_rechargeFtCodeAndTransactionIdStrictlyOneTimeOnly() = runBlocking {
+        fun buildRecharge(rawRef: String): Pair<WalletTransactionEntity, String> {
+            val clean = rawRef.trim().uppercase()
+            val lockKey = VerificationCodeEngine.rechargeReferenceLockKey(clean)
+            val tx = WalletTransactionEntity(
+                referenceCode = "RCH-CBE-TEST",
+                type = "RECHARGE",
+                providerId = "cbe",
+                title = "CBE",
+                accountHolderName = "Test User",
+                accountIdentifier = clean,
+                coinsDelta = 0,
+                localAmountDelta = 1_000.0,
+                currencyCode = "ETB",
+                usdEquivalent = ethiopia.localToUsd(1_000.0),
+                status = "PENDING_APPROVAL",
+            )
+            return tx to lockKey
+        }
+
+        // 1. First submission of FT-2633-189241 succeeds
+        val (tx1, key1) = buildRecharge("FT-2633-189241")
+        val first = dao.runAtomic { dao.submitPendingRechargeTransaction(tx1, key1) }
+        assertNotNull("First recharge FT code submission must succeed", first)
+
+        // 2. Exact duplicate is rejected
+        val second = dao.runAtomic { dao.submitPendingRechargeTransaction(tx1, key1) }
+        assertNull("Duplicate FT code must be rejected", second)
+
+        // 3. Reformatted variants (lowercase, no dashes, spaces/slashes) map to same canonical lock key and are rejected
+        listOf("ft2633189241", "FT 2633 189241", "FT/2633_189241").forEach { variant ->
+            val (txVar, keyVar) = buildRecharge(variant)
+            assertEquals(key1, keyVar)
+            val blocked = dao.runAtomic { dao.submitPendingRechargeTransaction(txVar, keyVar) }
+            assertNull("Reformatted variant '$variant' must be rejected", blocked)
+        }
+
+        // 4. Even after resetting local account wallet_transactions, the FT code remains permanently blocked
+        dao.resetLocalAccountDataTransaction("Re-Registered User", todayKey)
+        val afterReset = dao.runAtomic { dao.submitPendingRechargeTransaction(tx1, key1) }
+        assertNull("FT code must remain blocked even after local account reset", afterReset)
+
+        // 5. Concurrent submissions of a brand-new FT code -> strictly 1 succeeds, 7 rejected
+        val (txConcurrent, keyConcurrent) = buildRecharge("FT9988776655")
+        val concurrent = (1..8).map {
+            async(Dispatchers.Default) {
+                dao.runAtomic { dao.submitPendingRechargeTransaction(txConcurrent, keyConcurrent) }
+            }
+        }.awaitAll()
+        assertEquals(1, concurrent.count { it != null })
+        assertEquals(7, concurrent.count { it == null })
+    }
+
     /**
      * Faithful in-memory Room-compliant BirrTapDao harness enforcing:
      * - Mutex-serialized atomic transactions
@@ -631,7 +687,10 @@ class VipTransferSystemTest {
         override fun observeWalletTransactions(): Flow<List<WalletTransactionEntity>> = walletTxState
         override suspend fun getTransactionById(txId: Int): WalletTransactionEntity? = null
         override suspend fun getPendingApprovableTransactionsOnce(): List<WalletTransactionEntity> = emptyList()
-        override suspend fun countActiveRechargeReference(txRef: String): Int = 0
+        override suspend fun countActiveRechargeReference(txRef: String): Int =
+            walletTxState.value.count { it.type == "RECHARGE" && it.accountIdentifier.equals(txRef, ignoreCase = true) }
+        override suspend fun getAllRechargeReferencesOnce(): List<String> =
+            walletTxState.value.filter { it.type == "RECHARGE" }.map { it.accountIdentifier }
         override suspend fun sumTodayWithdrawalsUsd(startOfDayMillis: Long): Double = 0.0
         override suspend fun updateTransactionStatus(txId: Int, status: String) {}
         override suspend fun updateWithdrawalTaxProof(txId: Int, taxRef: String, taxScreenshotBase64: String) {}

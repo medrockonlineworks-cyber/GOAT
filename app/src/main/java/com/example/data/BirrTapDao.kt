@@ -50,10 +50,12 @@ interface BirrTapDao {
 
     @Query(
         "SELECT COUNT(*) FROM wallet_transactions " +
-            "WHERE type = 'RECHARGE' AND LOWER(accountIdentifier) = LOWER(:txRef) " +
-            "AND status IN ('PENDING_APPROVAL', 'APPROVED', 'COMPLETED')"
+            "WHERE type = 'RECHARGE' AND LOWER(accountIdentifier) = LOWER(:txRef)"
     )
     suspend fun countActiveRechargeReference(txRef: String): Int
+
+    @Query("SELECT accountIdentifier FROM wallet_transactions WHERE type = 'RECHARGE'")
+    suspend fun getAllRechargeReferencesOnce(): List<String>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertWalletTransaction(tx: WalletTransactionEntity): Long
@@ -254,15 +256,33 @@ interface BirrTapDao {
     /**
      * Submits a recharge deposit proof with status = PENDING_APPROVAL.
      * Does NOT credit walletFiatUsd until an operator/system approves the transaction.
-     * Returns null if the same bank transaction/reference ID is already pending or approved.
+     * Permanently locks the normalized FT Code / Transaction ID in `used_verification_codes`
+     * so each FT Code or Transaction ID can be used strictly ONE TIME ONLY (even across
+     * spacing/dash variations, rejections, or local account resets).
      */
     @Transaction
     suspend fun submitPendingRechargeTransaction(
         tx: WalletTransactionEntity,
+        canonicalRefLockKey: String,
     ): WalletTransactionEntity? {
+        if (canonicalRefLockKey.isBlank()) return null
+        if (countUsedCode(canonicalRefLockKey) > 0) return null
         if (countActiveRechargeReference(tx.accountIdentifier) > 0) return null
+        val normalizedIncoming = tx.accountIdentifier.filter { it.isLetterOrDigit() }.uppercase()
+        if (normalizedIncoming.isEmpty()) return null
+        val alreadyExistsNormalized = getAllRechargeReferencesOnce().any { existing ->
+            existing.filter { it.isLetterOrDigit() }.uppercase() == normalizedIncoming
+        }
+        if (alreadyExistsNormalized) return null
+
         val pendingTx = tx.copy(status = "PENDING_APPROVAL")
         val insertedId = insertWalletTransaction(pendingTx)
+        insertUsedCode(
+            UsedVerificationCodeEntity(
+                code = canonicalRefLockKey,
+                txId = insertedId.toInt(),
+            )
+        )
         return pendingTx.copy(id = insertedId.toInt())
     }
 
