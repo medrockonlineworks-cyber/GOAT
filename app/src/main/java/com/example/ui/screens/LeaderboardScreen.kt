@@ -66,8 +66,9 @@ fun LeaderboardScreen(
     val strings = LocalStrings.current
     val extended = LocalBirrTapColors.current
     val country = uiState.activeCountry
-    val topThree = uiState.leaderboard.take(3)
-    val restList = uiState.leaderboard.drop(3)
+    val visibleTopTen = uiState.leaderboard.take(10)
+    val topThree = visibleTopTen.take(3)
+    val restList = visibleTopTen.drop(3)
     val listState = rememberLazyListState()
     val coroutineScope = rememberCoroutineScope()
 
@@ -186,7 +187,7 @@ fun LeaderboardScreen(
                 }
             }
 
-            // Sticky Bottom "Your Live Rank" Bar (tap to jump directly to your rank row after #200)
+            // Sticky Bottom "Your Live Rank" Bar (tap to jump directly to your rank row)
             uiState.userLeaderboardEntry?.let { userEntry ->
                 Surface(
                     color = MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -203,6 +204,10 @@ fun LeaderboardScreen(
                                 coroutineScope.launch {
                                     listState.animateScrollToItem(prefixCount + userIdxInRest)
                                 }
+                            } else if (topThree.any { it.isCurrentUser }) {
+                                coroutineScope.launch {
+                                    listState.animateScrollToItem(0)
+                                }
                             }
                         }
                         .testTag("your_rank_banner"),
@@ -210,7 +215,7 @@ fun LeaderboardScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 20.dp, vertical = 14.dp),
+                            .padding(start = 16.dp, end = 82.dp, top = 14.dp, bottom = 14.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Box(

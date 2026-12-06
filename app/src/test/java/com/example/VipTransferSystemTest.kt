@@ -706,6 +706,7 @@ class VipTransferSystemTest {
         override fun observeLeaderboardPeers(): Flow<List<LeaderboardPeerEntity>> = MutableStateFlow(emptyList())
         override suspend fun countLeaderboardPeers(): Int = 0
         override suspend fun minLeaderboardAllTimeCoins(): Int = 0
+        override suspend fun maxLeaderboardAllTimeCoins(): Int = 0
         override suspend fun insertLeaderboardPeers(peers: List<LeaderboardPeerEntity>) {}
         override suspend fun clearLeaderboardPeers() {}
         override suspend fun clearSavedAccounts() {}

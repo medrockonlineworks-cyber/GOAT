@@ -431,20 +431,33 @@ class ExampleUnitTest {
     }
 
     @Test
-    fun leaderboardTop200Elite_allExceed250000EtbAndRotateExclusivelyInTop200() {
+    fun leaderboardTop200Realistic_spans2000000To1000EtbWithSmoothTransition() {
         val et = CountryRegistry.byIso("ET")
         val peers = LeaderboardLeagueData.defaultElitePeers()
         assertEquals(200, peers.size)
         assertEquals(200, peers.map { it.displayName }.toSet().size)
 
-        // Every one of the 200 elite users earns strictly more than 250,000 ETB (> 25,000 coins)
-        peers.forEach { peer ->
-            assertTrue("All-time ETB must exceed 250,000 for ${peer.displayName}", peer.allTimeCoins * et.currencyPerCoin > 250_000.0)
-            assertTrue("Weekly ETB must exceed 250,000 for ${peer.displayName}", peer.weeklyCoins * et.currencyPerCoin > 250_000.0)
-            assertTrue("Today ETB must exceed 250,000 for ${peer.displayName}", peer.todayCoins * et.currencyPerCoin > 250_000.0)
-        }
+        // #1 earns 2,000,000 ETB (200,000 coins) and #200 earns 1,000 ETB (100 coins)
+        assertEquals(2_000_000.0, peers.first().allTimeCoins * et.currencyPerCoin, 0.001)
+        assertEquals(1_000.0, peers.last().allTimeCoins * et.currencyPerCoin, 0.001)
 
-        // Across two different 15-minute buckets, the 200 elite users stay >250,000 ETB and shift rank order
+        // Smooth monotonic non-increasing transition from #1 down to #200 with no sudden cliff at #200
+        for (i in 0 until peers.size - 1) {
+            assertTrue(
+                "All-time earnings must transition smoothly downward at index $i",
+                peers[i].allTimeCoins >= peers[i + 1].allTimeCoins,
+            )
+        }
+        // Top 56 All-Time still exceed 250,000 ETB (> 25,000 coins)
+        assertTrue(peers[55].allTimeCoins * et.currencyPerCoin > 250_000.0)
+        // Bottom transition (#199 -> #200) is realistic (close to 1,000 ETB, not jumping from 250,000 ETB)
+        assertTrue(peers[198].allTimeCoins * et.currencyPerCoin in 1_010.0..1_200.0)
+        // Weekly and Today also span down to 1,000 ETB (100 coins)
+        assertEquals(100, peers.minOf { it.weeklyCoins })
+        assertEquals(100, peers.minOf { it.todayCoins })
+
+        // Across two 15-minute buckets, peers remain within [1,000 ETB .. 2,000,000 ETB], #200 stays at 1,000 ETB,
+        // and nearby ranks shift naturally
         val t1 = 1_800_000_000_000L
         val t2 = t1 + 15L * 60L * 1000L
         val orderAtT1 = peers.mapIndexed { idx, p ->
@@ -454,9 +467,11 @@ class ExampleUnitTest {
             p.displayName to LeaderboardLeagueData.liveAdjustedEliteCoins(p.allTimeCoins, idx + 1, 1, t2)
         }.sortedByDescending { it.second }
 
-        assertTrue(orderAtT1.all { (_, coins) -> coins * et.currencyPerCoin > 250_000.0 })
-        assertTrue(orderAtT2.all { (_, coins) -> coins * et.currencyPerCoin > 250_000.0 })
-        assertFalse("Top 200 rankings should rotate among the 200 elite users over time", orderAtT1.map { it.first } == orderAtT2.map { it.first })
+        assertEquals(100, orderAtT1.last().second)
+        assertEquals(100, orderAtT2.last().second)
+        assertTrue(orderAtT1.all { (_, coins) -> coins in 100..200_000 })
+        assertTrue(orderAtT2.all { (_, coins) -> coins in 100..200_000 })
+        assertFalse("Top 200 rankings should shift naturally over time", orderAtT1.map { it.first } == orderAtT2.map { it.first })
     }
 
     @Test

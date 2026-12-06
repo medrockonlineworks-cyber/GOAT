@@ -134,6 +134,9 @@ interface BirrTapDao {
     @Query("SELECT COALESCE(MIN(allTimeCoins), 0) FROM leaderboard_peers")
     suspend fun minLeaderboardAllTimeCoins(): Int
 
+    @Query("SELECT COALESCE(MAX(allTimeCoins), 0) FROM leaderboard_peers")
+    suspend fun maxLeaderboardAllTimeCoins(): Int
+
     @Query("DELETE FROM leaderboard_peers")
     suspend fun clearLeaderboardPeers()
 

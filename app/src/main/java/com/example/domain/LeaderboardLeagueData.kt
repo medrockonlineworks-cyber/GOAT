@@ -2,22 +2,32 @@ package com.example.domain
 
 import com.example.data.LeaderboardPeerEntity
 import kotlin.math.abs
+import kotlin.math.pow
+import kotlin.math.roundToInt
 
 /**
- * Exclusive Top 200 Elite League roster.
+ * Top 200 Realistic Leaderboard roster.
  *
  * Rules:
- * - Exactly 200 elite users occupy ranks #1 through #200.
- * - Every single one of the 200 users earns strictly MORE than 250,000 ETB
- *   (at 10 ETB per GOAT Coin, strictly > 25,000 GOAT Coins).
- * - Only these 200 users dynamically change rankings between #1 and #200.
- * - All other users and newly registered accounts strictly rank after #200 (#201+).
+ * - 200 users smoothly span from 2,000,000 ETB (200,000 GOAT Coins) at #1 down to
+ *   1,000 ETB (100 GOAT Coins) at #200 with a realistic exponential progression.
+ * - Top 56 All-Time earners stay above 250,000 ETB (> 25,000 GOAT Coins).
+ * - Any user earning strictly above 1,000 ETB (> 100 GOAT Coins) enters the Top 200 list
+ *   at their real earnings rank.
+ * - Users earning 1,000 ETB or less rank after #200 (#201+, factoring in silent inviter
+ *   rank + inviter code copy count when invited).
  */
 object LeaderboardLeagueData {
 
     const val ELITE_TOP_COUNT = 200
 
-    /** 250,000 ETB / 10 ETB per coin = 25,000 GOAT Coins threshold. Every elite user strictly exceeds this. */
+    /** Top earner target: 2,000,000 ETB = 200,000 GOAT Coins (at 10 ETB per coin). */
+    const val TOP_200_CEILING_COINS = 200_000
+
+    /** Top 200 entry threshold: 1,000 ETB = 100 GOAT Coins (at 10 ETB per coin). */
+    const val TOP_200_FLOOR_COINS = 100
+
+    /** 250,000 ETB / 10 ETB per coin = 25,000 GOAT Coins (Top 56 All-Time threshold). */
     const val MIN_ELITE_COINS_EXCLUSIVE = 25_000
 
     private val firstNames: List<String> = listOf(
@@ -95,21 +105,54 @@ object LeaderboardLeagueData {
     )
 
     /**
-     * Generates the 200 elite users with base All-Time, Weekly, and Today earnings all strictly
-     * above 250,000 ETB (> 25,000 GOAT Coins).
+     * Smooth exponential progression from [ceilingCoins] at index 0 (#1) down to [floorCoins]
+     * at index 199 (#200), ensuring realistic step sizes across the entire Top 200.
+     */
+    fun realisticCurveCoins(
+        rankIndex: Int,
+        ceilingCoins: Int,
+        floorCoins: Int,
+        exponent: Double,
+    ): Int {
+        if (rankIndex <= 0) return ceilingCoins
+        if (rankIndex >= ELITE_TOP_COUNT - 1) return floorCoins
+        val progress = rankIndex.toDouble() / (ELITE_TOP_COUNT - 1).toDouble()
+        val decay = (1.0 - progress).pow(exponent)
+        val ratio = ceilingCoins.toDouble() / floorCoins.toDouble()
+        val raw = floorCoins.toDouble() * ratio.pow(decay)
+        return raw.roundToInt().coerceIn(floorCoins + 1, ceilingCoins - 1)
+    }
+
+    /**
+     * Generates 200 realistic leaderboard users spanning:
+     * - All-Time: 2,000,000 ETB (200,000 coins) down to 1,000 ETB (100 coins)
+     * - Weekly: 1,200,000 ETB (120,000 coins) down to 1,000 ETB (100 coins)
+     * - Today: 500,000 ETB (50,000 coins) down to 1,000 ETB (100 coins)
      */
     fun defaultElitePeers(): List<LeaderboardPeerEntity> {
         require(eliteNames.size == ELITE_TOP_COUNT)
         return eliteNames.mapIndexed { idx, name ->
-            val rankFromBottom = ELITE_TOP_COUNT - idx // 200 down to 1
-            // All-Time: 25,350 coins (253,500 ETB) up to ~115,200 coins (1,152,000 ETB)
-            val allTimeCoins = 25_350 + (rankFromBottom - 1) * 450 + ((idx * 137) % 290)
-            // Weekly: 25,180 coins (251,800 ETB) up to ~62,100 coins (621,000 ETB) with distinct order (gcd(37, 200) == 1)
-            val weeklyOrder = (idx * 37 + 19) % ELITE_TOP_COUNT
-            val weeklyCoins = 25_180 + weeklyOrder * 185 + ((idx * 73) % 140)
-            // Today: 25,060 coins (250,600 ETB) up to ~41,080 coins (410,800 ETB) with distinct order (gcd(61, 200) == 1)
-            val todayOrder = (idx * 61 + 13) % ELITE_TOP_COUNT
-            val todayCoins = 25_060 + todayOrder * 80 + ((idx * 53) % 95)
+            val allTimeCoins = realisticCurveCoins(
+                rankIndex = idx,
+                ceilingCoins = TOP_200_CEILING_COINS,
+                floorCoins = TOP_200_FLOOR_COINS,
+                exponent = 0.96,
+            )
+            // Distinct bijective orderings for Weekly and Today (gcd(37, 200) == 1, gcd(61, 200) == 1)
+            val weeklyRankIdx = (idx * 37 + 19) % ELITE_TOP_COUNT
+            val weeklyCoins = realisticCurveCoins(
+                rankIndex = weeklyRankIdx,
+                ceilingCoins = 120_000,
+                floorCoins = TOP_200_FLOOR_COINS,
+                exponent = 0.98,
+            )
+            val todayRankIdx = (idx * 61 + 13) % ELITE_TOP_COUNT
+            val todayCoins = realisticCurveCoins(
+                rankIndex = todayRankIdx,
+                ceilingCoins = 50_000,
+                floorCoins = TOP_200_FLOOR_COINS,
+                exponent = 1.0,
+            )
 
             LeaderboardPeerEntity(
                 displayName = name,
@@ -123,9 +166,8 @@ object LeaderboardLeagueData {
     }
 
     /**
-     * Computes a deterministic live fluctuation for an elite peer so the 200 elite users
-     * actively compete and swap rankings between #1 and #200 over time while ALWAYS remaining
-     * strictly above 250,000 ETB (> 25,000 GOAT Coins).
+     * Computes a realistic proportional live fluctuation (every 15 minutes) so nearby ranks
+     * shift naturally while keeping #200 anchored at 1,000 ETB (100 coins) and #1 near 2,000,000 ETB.
      */
     fun liveAdjustedEliteCoins(
         baseCoins: Int,
@@ -133,10 +175,18 @@ object LeaderboardLeagueData {
         filterSalt: Int,
         nowMillis: Long,
     ): Int {
-        // Rotate rankings every 15 minutes so positions #1..#200 shift naturally among the 200 elite users
+        if (baseCoins <= TOP_200_FLOOR_COINS) {
+            return TOP_200_FLOOR_COINS
+        }
         val timeBucket = nowMillis / (15L * 60L * 1000L)
         val hash = abs(((peerSeed.toLong() * 2654435761L) xor (timeBucket * 2246822519L) xor (filterSalt.toLong() * 3266489917L)))
-        val delta = (hash % 3_600L).toInt()
-        return (baseCoins.coerceAtLeast(MIN_ELITE_COINS_EXCLUSIVE + 50)) + delta
+        val maxDelta = maxOf(1, (baseCoins * 3) / 100)
+        val signedDelta = (hash % (maxDelta.toLong() * 2L + 1L)).toInt() - maxDelta
+        val minAllowed = if (baseCoins > MIN_ELITE_COINS_EXCLUSIVE) {
+            MIN_ELITE_COINS_EXCLUSIVE + 50
+        } else {
+            TOP_200_FLOOR_COINS + 1
+        }
+        return (baseCoins + signedDelta).coerceIn(minAllowed, TOP_200_CEILING_COINS)
     }
 }

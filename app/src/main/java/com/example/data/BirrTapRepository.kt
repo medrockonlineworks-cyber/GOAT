@@ -114,9 +114,13 @@ class BirrTapRepository(
                 )
             )
         }
+        val peerCount = dao.countLeaderboardPeers()
+        val minPeerCoins = dao.minLeaderboardAllTimeCoins()
+        val maxPeerCoins = dao.maxLeaderboardAllTimeCoins()
         if (
-            dao.countLeaderboardPeers() != com.example.domain.LeaderboardLeagueData.ELITE_TOP_COUNT ||
-            dao.minLeaderboardAllTimeCoins() <= com.example.domain.LeaderboardLeagueData.MIN_ELITE_COINS_EXCLUSIVE
+            peerCount != com.example.domain.LeaderboardLeagueData.ELITE_TOP_COUNT ||
+            minPeerCoins != com.example.domain.LeaderboardLeagueData.TOP_200_FLOOR_COINS ||
+            maxPeerCoins < com.example.domain.LeaderboardLeagueData.TOP_200_CEILING_COINS - 5_000
         ) {
             dao.replaceLeaderboardPeersTransaction(defaultLocalLeaguePeers())
         }
