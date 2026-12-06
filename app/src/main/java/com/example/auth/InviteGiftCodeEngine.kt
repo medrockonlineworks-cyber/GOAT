@@ -295,8 +295,7 @@ object InviteGiftCodeEngine {
     ): String = buildString {
         appendLine("Join me on GOAT and earn GOAT Coins!")
         appendLine()
-        appendLine("1. Download GOAT.apk:")
-        appendLine(APK_DOWNLOAD_URL)
+        appendLine("1. Install the attached GOAT.apk file right here.")
         appendLine()
         appendLine("2. Open Wallet -> Gift & Bonus and enter my Inviter Code (tap code to copy):")
         appendLine("`$inviterCode`")

@@ -1,7 +1,10 @@
 package com.example.ui.screens
 
+import android.content.ClipData
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
+import androidx.core.content.FileProvider
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -35,6 +38,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -47,6 +51,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -70,7 +75,11 @@ import com.example.localization.LocalStrings
 import com.example.ui.components.ReceiptImageUtils
 import com.example.ui.components.formatWholeNumber
 import com.example.ui.theme.LocalBirrTapColors
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
 
 private fun launchTextShareSheet(
     context: Context,
@@ -84,6 +93,69 @@ private fun launchTextShareSheet(
     }
     val chooser = Intent.createChooser(sendIntent, subject).apply {
         addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    }
+    runCatching { context.startActivity(chooser) }
+}
+
+/**
+ * Copies the installed GOAT APK into a cleanly named cached file (`GOAT.apk`) exposed through
+ * FileProvider so Telegram, WhatsApp, Bluetooth, and other apps can send & download the APK
+ * directly inside the chat without exposing any external GitHub link.
+ */
+private suspend fun prepareShareableGoatApkUri(context: Context): Uri? = withContext(Dispatchers.IO) {
+    runCatching {
+        val sourceApkPath = context.applicationInfo.sourceDir
+        if (sourceApkPath.isNullOrBlank()) return@runCatching null
+        val sourceFile = File(sourceApkPath)
+        if (!sourceFile.exists() || !sourceFile.canRead() || sourceFile.length() <= 0L) {
+            return@runCatching null
+        }
+
+        val shareDir = File(context.cacheDir, "apk_share").apply { mkdirs() }
+        val targetApk = File(shareDir, "GOAT.apk")
+        val needsCopy = !targetApk.exists() ||
+            targetApk.length() != sourceFile.length() ||
+            targetApk.lastModified() < sourceFile.lastModified()
+
+        if (needsCopy) {
+            val tempFile = File(shareDir, "GOAT.apk.tmp")
+            sourceFile.inputStream().use { input ->
+                tempFile.outputStream().use { output ->
+                    input.copyTo(output, bufferSize = 64 * 1024)
+                }
+            }
+            if (targetApk.exists()) targetApk.delete()
+            if (!tempFile.renameTo(targetApk)) {
+                tempFile.copyTo(targetApk, overwrite = true)
+                tempFile.delete()
+            }
+            targetApk.setLastModified(sourceFile.lastModified())
+        }
+
+        FileProvider.getUriForFile(
+            context,
+            "${context.packageName}.fileprovider",
+            targetApk,
+        )
+    }.getOrNull()
+}
+
+private fun launchApkWithMessageShareSheet(
+    context: Context,
+    apkUri: Uri,
+    subject: String,
+    message: String,
+) {
+    val sendIntent = Intent(Intent.ACTION_SEND).apply {
+        type = "application/vnd.android.package-archive"
+        putExtra(Intent.EXTRA_STREAM, apkUri)
+        putExtra(Intent.EXTRA_SUBJECT, subject)
+        putExtra(Intent.EXTRA_TEXT, message)
+        clipData = ClipData.newRawUri("GOAT.apk", apkUri)
+        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    }
+    val chooser = Intent.createChooser(sendIntent, subject).apply {
+        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
     }
     runCatching { context.startActivity(chooser) }
 }
@@ -373,6 +445,8 @@ fun WalletGiftBonusPanel(
     val clipboard = LocalClipboardManager.current
     val strings = LocalStrings.current
     val extended = LocalBirrTapColors.current
+    val coroutineScope = rememberCoroutineScope()
+    var isPreparingApkShare by remember { mutableStateOf(false) }
 
     val nextSilentCopySequence = maxOf(preferences.inviterCodeCopyCount, claimedGiftCount) + 1
     val myInviterCode = remember(
@@ -545,17 +619,36 @@ fun WalletGiftBonusPanel(
                         }
                         Button(
                             onClick = {
+                                if (isPreparingApkShare) return@Button
                                 val msg = InviteGiftCodeEngine.buildInviteShareMessage(
                                     inviterName = displayName,
                                     inviterCode = myInviterCode,
                                 )
-                                onRecordInviterCodeCopy()
-                                launchTextShareSheet(
-                                    context = context,
-                                    subject = strings.shareApkAndCodeCta,
-                                    message = msg,
-                                )
+                                isPreparingApkShare = true
+                                coroutineScope.launch {
+                                    try {
+                                        val apkUri = prepareShareableGoatApkUri(context)
+                                        onRecordInviterCodeCopy()
+                                        if (apkUri != null) {
+                                            launchApkWithMessageShareSheet(
+                                                context = context,
+                                                apkUri = apkUri,
+                                                subject = strings.shareApkAndCodeCta,
+                                                message = msg,
+                                            )
+                                        } else {
+                                            launchTextShareSheet(
+                                                context = context,
+                                                subject = strings.shareApkAndCodeCta,
+                                                message = msg,
+                                            )
+                                        }
+                                    } finally {
+                                        isPreparingApkShare = false
+                                    }
+                                }
                             },
+                            enabled = !isPreparingApkShare,
                             shape = RoundedCornerShape(12.dp),
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = extended.gold,
@@ -566,7 +659,15 @@ fun WalletGiftBonusPanel(
                                 .defaultMinSize(minHeight = 48.dp)
                                 .testTag("share_invite_apk_link_button"),
                         ) {
-                            Icon(Icons.Rounded.Share, contentDescription = null, modifier = Modifier.size(16.dp))
+                            if (isPreparingApkShare) {
+                                CircularProgressIndicator(
+                                    strokeWidth = 2.dp,
+                                    color = extended.onGold,
+                                    modifier = Modifier.size(16.dp),
+                                )
+                            } else {
+                                Icon(Icons.Rounded.Share, contentDescription = null, modifier = Modifier.size(16.dp))
+                            }
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(strings.shareApkAndCodeCta, fontWeight = FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
