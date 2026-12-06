@@ -270,22 +270,16 @@ fun TasksLevelsScreen(
                                     )
                                     Spacer(modifier = Modifier.height(3.dp))
                                     Text(
-                                        text = "${strings.availableCashLabel(country.currencyCode)}: ${country.formatAmount(uiState.walletLocalBalance)}",
+                                        text = "${strings.purchaseWalletLabel}: ${country.formatAmount(uiState.purchaseWalletLocalBalance)}",
                                         style = MaterialTheme.typography.titleSmall,
                                         fontWeight = FontWeight.ExtraBold,
                                         color = extended.emeraldText,
                                     )
                                     Text(
-                                        text = strings.coinOnlyPlatformRule,
+                                        text = strings.purchaseWalletRechargeOnlyNote,
                                         style = MaterialTheme.typography.labelSmall,
                                         fontWeight = FontWeight.SemiBold,
                                         color = extended.goldText,
-                                    )
-                                    Text(
-                                        text = strings.needMoreCoinsHint(country.currencyCode),
-                                        style = MaterialTheme.typography.labelSmall,
-                                        fontWeight = FontWeight.Medium,
-                                        color = extended.emeraldText,
                                     )
                                 }
                                 Spacer(modifier = Modifier.width(8.dp))
@@ -315,7 +309,15 @@ fun TasksLevelsScreen(
                             uiState = uiState,
                             onBuyLevel = {
                                 onPurchaseLevel(levelSpec.level) { err ->
-                                    feedbackBanner = err
+                                    feedbackBanner = if (err.startsWith("INSUFFICIENT_PURCHASE_WALLET_LEVEL:")) {
+                                        val needed = err.removePrefix("INSUFFICIENT_PURCHASE_WALLET_LEVEL:")
+                                        strings.insufficientPurchaseWalletForLevelError(
+                                            neededFormatted = needed,
+                                            availableFormatted = country.formatAmount(uiState.purchaseWalletLocalBalance),
+                                        )
+                                    } else {
+                                        err
+                                    }
                                 }
                             },
                         )

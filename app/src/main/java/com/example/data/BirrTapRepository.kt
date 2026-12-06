@@ -558,7 +558,7 @@ class BirrTapRepository(
             )
             Result.success(saved)
         } else {
-            Result.failure(IllegalStateException("INSUFFICIENT_LOCAL_BALANCE:${country.currencyCode}"))
+            Result.failure(IllegalStateException("INSUFFICIENT_PURCHASE_WALLET:${country.currencyCode}"))
         }
     }
 
@@ -1302,7 +1302,7 @@ class BirrTapRepository(
         return if (saved != null) Result.success(saved)
         else Result.failure(
             IllegalStateException(
-                "Insufficient ${country.currencyCode} balance. Need ${country.formatAmount(localPrice)} in Wallet."
+                "INSUFFICIENT_PURCHASE_WALLET_LEVEL:${country.formatAmount(localPrice)}"
             )
         )
     }

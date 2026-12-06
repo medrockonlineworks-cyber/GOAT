@@ -13,6 +13,7 @@ data class UserProfileEntity(
     val currentTapProgress: Int = 0, // 0..49
     val coinBalance: Int = 0,
     val walletFiatUsd: Double = 0.0, // Canonical fiat cash wallet value, displayed in user's tracked country currency
+    @ColumnInfo(defaultValue = "0.0") val purchaseWalletUsd: Double = 0.0, // Recharge-only Purchase Wallet strictly for Tap-Tap & VIP Levels
     val lifetimeCoinsEarned: Int = 0,
     val currentLevel: Int = 0, // 0..5
     val dailyTaps: Int = 0,

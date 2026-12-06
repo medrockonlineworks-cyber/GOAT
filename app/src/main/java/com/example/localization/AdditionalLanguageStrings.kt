@@ -115,6 +115,13 @@ object AfanOromoStrings : AppStrings by EnglishStrings {
     override val shareApkAndCodeCta = "APK & Koodii Qoodi"
     override val copyApkAndCodeCta = "APK & Koodii Koppii Godhi"
     override val apkSavedAndCodeCopiedToast = "GOAT.apk Downloads keessatti kuufame & Koodiin koppii ta'eera!"
+    override val purchaseWalletLabel = "Boorsaa Bittaa"
+    override val purchaseWalletSubtitle = "Guutuu qofa • Tap-Tap & Sadarkaa"
+    override val purchaseWalletRechargeOnlyNote = "Guutiinsi hundinuu Tap-Tap fi Sadarkaa VIP bituuf Boorsaa Bittaa keessatti kuufama."
+    override fun insufficientPurchaseWalletError(availableFormatted: String) =
+        "Hafteen Boorsaa Bittaa gahaa miti ($availableFormatted). Maaloo Boorsaa Bittaa guuti."
+    override fun insufficientPurchaseWalletForLevelError(neededFormatted: String, availableFormatted: String) =
+        "Hafteen Boorsaa Bittaa gahaa miti ($availableFormatted). $neededFormatted barbaachisa — maaloo Boorsaa Bittaa guuti."
     override val inviterCodeCopiedToast = "Koodiin Afeerraa koppii ta'eera!"
     override val invitedBySomeoneTitle = "Namni Si Afeeree? Kennaa Ergiif"
     override val invitedBySomeoneSubtitle = "Yeroo tokko qofa: Maqaa fi Bilbila isaanii arguu fi Koodii Kennaa 1 uumuuf Koodii Afeerraa galchi."
@@ -330,6 +337,13 @@ object TigrinyaStrings : AppStrings by EnglishStrings {
     override val shareApkAndCodeCta = "APK & ኮድ ኣካፍል"
     override val copyApkAndCodeCta = "APK & ኮድ ቅዳሕ"
     override val apkSavedAndCodeCopiedToast = "GOAT.apk ኣብ Downloads ተዓቂቡ ኮድ ዓዳሚ እውን ተቐዲሑ!"
+    override val purchaseWalletLabel = "ቦርሳ ዕድጊ"
+    override val purchaseWalletSubtitle = "ብምምላእ ጥራይ • Tap-Tap & ደረጃታት"
+    override val purchaseWalletRechargeOnlyNote = "ኩሉ ምምላእ ገንዘብ ንTap-Tap ከምኡውን VIP ደረጃታት ኣብ ቦርሳ ዕድጊ ይእከብ።"
+    override fun insufficientPurchaseWalletError(availableFormatted: String) =
+        "እኹል ቀሪ ቦርሳ ዕድጊ የለን ($availableFormatted)። በጃኻ ቦርሳ ዕድጊኻ ምላእ።"
+    override fun insufficientPurchaseWalletForLevelError(neededFormatted: String, availableFormatted: String) =
+        "እኹል ቀሪ ቦርሳ ዕድጊ የለን ($availableFormatted)። $neededFormatted የድሊ — በጃኻ ቦርሳ ዕድጊኻ ምላእ።"
     override val inviterCodeCopiedToast = "ኮድ ዓዳሚ ተቐዲሑ!"
     override val invitedBySomeoneTitle = "ብሰብ ተዓዲምካ? ህያብ ስደደሉ"
     override val invitedBySomeoneSubtitle = "ሓደ ግዜ ጥራይ፡ ስሙን ስልኩን ንምርኣይን 1 ኮድ ህያብ ንምፍጣርን ኮድ ዓዳሚ ኣእቱ።"
@@ -545,6 +559,13 @@ object SomaliStrings : AppStrings by EnglishStrings {
     override val shareApkAndCodeCta = "Wadaag APK & Koodka"
     override val copyApkAndCodeCta = "Koobi APK & Koodka"
     override val apkSavedAndCodeCopiedToast = "GOAT.apk waxaa lagu kaydiyay Downloads & Koodka waa la koobiyay!"
+    override val purchaseWalletLabel = "Boorsada Iibsiga"
+    override val purchaseWalletSubtitle = "Ku-shubid kaliya • Tap-Tap & Heerarka"
+    override val purchaseWalletRechargeOnlyNote = "Ku-shubid kasta waxay ku ururtaa Boorsada Iibsiga ee Tap-Tap & Heerarka VIP."
+    override fun insufficientPurchaseWalletError(availableFormatted: String) =
+        "Haraaga Boorsada Iibsiga kuma filna ($availableFormatted). Fadlan ku shub Boorsada Iibsiga."
+    override fun insufficientPurchaseWalletForLevelError(neededFormatted: String, availableFormatted: String) =
+        "Haraaga Boorsada Iibsiga kuma filna ($availableFormatted). Waxaa loo baahan yahay $neededFormatted — fadlan ku shub Boorsada Iibsiga."
     override val inviterCodeCopiedToast = "Koodka Casuumaadda waa la koobiyay!"
     override val invitedBySomeoneTitle = "Qof Ma Ku Casuumay? U Dir Hadiyad"
     override val invitedBySomeoneSubtitle = "Hal mar kaliya: Geli Koodkooda Casuumaadda si aad u abuurto 1 Kood Hadiyad ah oo aad u dirto."

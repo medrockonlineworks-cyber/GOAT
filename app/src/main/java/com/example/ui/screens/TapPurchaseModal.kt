@@ -64,7 +64,7 @@ import com.example.ui.theme.LocalBirrTapColors
 @Composable
 fun TapPurchaseModalSheet(
     country: SupportedCountry,
-    walletLocalBalance: Double,
+    purchaseWalletLocalBalance: Double,
     currentLevel: Int,
     currentTapProgress: Int,
     onDismiss: () -> Unit,
@@ -93,7 +93,7 @@ fun TapPurchaseModalSheet(
     val parsedAmount = amountInput.toDoubleOrNull() ?: 0.0
     val previewTaps = country.calculatePurchasedTaps(parsedAmount)
     val previewCoins = (((currentTapProgress.toLong() + previewTaps) / BirrTapConfig.TAPS_PER_COIN).toInt()) * levelSpec.coinsPer50Taps
-    val needsMoreCash = walletLocalBalance + 0.001 < minLocal || (parsedAmount > 0.0 && walletLocalBalance + 0.001 < parsedAmount)
+    val needsMoreCash = purchaseWalletLocalBalance + 0.001 < minLocal || (parsedAmount > 0.0 && purchaseWalletLocalBalance + 0.001 < parsedAmount)
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -189,16 +189,21 @@ fun TapPurchaseModalSheet(
                         Spacer(modifier = Modifier.width(8.dp))
                         Column {
                             Text(
-                                text = strings.availableCashLabel(country.currencyCode),
+                                text = strings.purchaseWalletLabel,
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                             Text(
-                                text = country.formatAmount(walletLocalBalance),
+                                text = country.formatAmount(purchaseWalletLocalBalance),
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.ExtraBold,
                                 color = MaterialTheme.colorScheme.onSurface,
                                 modifier = Modifier.testTag("tap_purchase_available_cash"),
+                            )
+                            Text(
+                                text = strings.purchaseWalletSubtitle,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
                     }
@@ -395,8 +400,8 @@ fun TapPurchaseModalSheet(
                             parsedAmount - 0.001 > maxLocal -> {
                                 errorMsg = strings.buyTapTapMaxError(country.formatAmount(maxLocal))
                             }
-                            parsedAmount > walletLocalBalance + 0.001 -> {
-                                errorMsg = strings.buyTapTapInsufficientCashError(country.formatAmount(walletLocalBalance))
+                            parsedAmount > purchaseWalletLocalBalance + 0.001 -> {
+                                errorMsg = strings.insufficientPurchaseWalletError(country.formatAmount(purchaseWalletLocalBalance))
                             }
                             else -> {
                                 onConfirmPurchase(
@@ -406,7 +411,8 @@ fun TapPurchaseModalSheet(
                                     errorMsg = when {
                                         err.startsWith("MIN_TAP_PURCHASE:") -> strings.buyTapTapMinError(err.removePrefix("MIN_TAP_PURCHASE:"))
                                         err.startsWith("MAX_TAP_PURCHASE:") -> strings.buyTapTapMaxError(err.removePrefix("MAX_TAP_PURCHASE:"))
-                                        err.startsWith("INSUFFICIENT_LOCAL_BALANCE:") -> strings.buyTapTapInsufficientCashError(country.formatAmount(walletLocalBalance))
+                                        err.startsWith("INSUFFICIENT_PURCHASE_WALLET:") || err.startsWith("INSUFFICIENT_LOCAL_BALANCE:") ->
+                                            strings.insufficientPurchaseWalletError(country.formatAmount(purchaseWalletLocalBalance))
                                         else -> err
                                     }
                                 }

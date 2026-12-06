@@ -63,6 +63,7 @@ data class BirrTapUiState(
     val preferences: UserPreferences = UserPreferences(),
     val activeCountry: SupportedCountry = CountryRegistry.byIso("ET"),
     val walletLocalBalance: Double = 0.0,
+    val purchaseWalletLocalBalance: Double = 0.0,
     val reservedTransferLocal: Double = 0.0,
     val savedAccounts: List<SavedPayoutAccountEntity> = emptyList(),
     val walletTransactions: List<WalletTransactionEntity> = emptyList(),
@@ -183,6 +184,7 @@ class BirrTapViewModel(
         val effectiveProfile = core.profile ?: UserProfileEntity()
         val country = CountryRegistry.byIso(core.preferences.countryIso)
         val localCash = country.usdToLocal(effectiveProfile.walletFiatUsd)
+        val purchaseWalletLocal = country.usdToLocal(effectiveProfile.purchaseWalletUsd)
         val reservedLocal = country.usdToLocal(transfer.reservedTransferUsd)
         val ranked = buildRankedLeaderboard(
             peers = core.peers,
@@ -199,6 +201,7 @@ class BirrTapViewModel(
             preferences = core.preferences,
             activeCountry = country,
             walletLocalBalance = localCash,
+            purchaseWalletLocalBalance = purchaseWalletLocal,
             reservedTransferLocal = reservedLocal,
             savedAccounts = core.savedAccounts,
             walletTransactions = core.transactions,

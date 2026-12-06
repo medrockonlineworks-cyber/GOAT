@@ -561,6 +561,183 @@ class VipTransferSystemTest {
         assertEquals(7, concurrent.count { it == null })
     }
 
+    @Test
+    fun purchaseWallet_accumulatesRechargesOnlyAndExclusivelyFundsTapTapAndLevels() = runBlocking {
+        val todayKey = "2026-12-06"
+        val level1PriceEtb = com.example.domain.LevelCatalog.forLevel(1).priceLocal(ethiopia)
+
+        // Start with plenty of ETB Wallet (50,000 ETB) and GOAT Coins (500), but 0 Purchase Wallet
+        dao.upsertProfile(
+            UserProfileEntity(
+                id = 1,
+                displayName = "Purchase Wallet Tester",
+                currentLevel = 0,
+                coinBalance = 500,
+                walletFiatUsd = ethiopia.localToUsd(50_000.0),
+                purchaseWalletUsd = 0.0,
+                lastTapDayKey = todayKey,
+            )
+        )
+
+        // 1. Even with 50,000 ETB in ETB Wallet, Tap-Tap and VIP Level purchases MUST fail when Purchase Wallet is 0
+        val blockedTap = dao.runAtomic {
+            dao.purchaseTapsTransaction(
+                localAmountToSpend = 500.0,
+                purchasedTaps = 1_000L,
+                country = ethiopia,
+                referenceCode = "TAP-BLOCKED-1",
+                todayKey = todayKey,
+            )
+        }
+        assertNull("Tap-Tap purchase must fail when Purchase Wallet has insufficient funds", blockedTap)
+
+        val blockedLevel = dao.runAtomic {
+            dao.purchaseLevelWithLocalCurrencyTransaction(
+                targetLevel = 1,
+                country = ethiopia,
+                referenceCode = "LVL-BLOCKED-1",
+                todayKey = todayKey,
+            )
+        }
+        assertNull("VIP Level purchase must fail when Purchase Wallet has insufficient funds", blockedLevel)
+
+        // 2. ETB Wallet <-> GOAT Coins exchange still works as before and never touches Purchase Wallet
+        val sellTx = dao.runAtomic {
+            dao.exchangeCoinsToCurrencyTransaction(
+                coinsToSell = 100,
+                country = ethiopia,
+                referenceCode = "EX-SELL-1",
+                todayKey = todayKey,
+            )
+        }
+        assertNotNull("Coin -> ETB exchange must succeed", sellTx)
+        val afterSell = dao.getProfileOnce()!!
+        assertEquals(400, afterSell.coinBalance)
+        assertEquals(51_000.0, ethiopia.usdToLocal(afterSell.walletFiatUsd), 0.05)
+        assertEquals(0.0, afterSell.purchaseWalletUsd, 0.0001)
+
+        val buyTx = dao.runAtomic {
+            dao.exchangeCurrencyToCoinsTransaction(
+                localAmountToSpend = 500.0,
+                country = ethiopia,
+                referenceCode = "EX-BUY-1",
+                todayKey = todayKey,
+            )
+        }
+        assertNotNull("ETB -> Coin exchange must succeed", buyTx)
+        val afterBuy = dao.getProfileOnce()!!
+        assertEquals(450, afterBuy.coinBalance)
+        assertEquals(50_500.0, ethiopia.usdToLocal(afterBuy.walletFiatUsd), 0.05)
+        assertEquals(0.0, afterBuy.purchaseWalletUsd, 0.0001)
+
+        // 3. Submit two recharges and approve them via both approval paths -> strictly accumulate in Purchase Wallet
+        val recharge1Amount = level1PriceEtb
+        val recharge2Amount = 700.0
+
+        val pending1 = dao.runAtomic {
+            dao.submitPendingRechargeTransaction(
+                tx = WalletTransactionEntity(
+                    referenceCode = "RCH-PW-1",
+                    type = "RECHARGE",
+                    providerId = "cbe",
+                    title = "CBE",
+                    accountHolderName = "Purchase Wallet Tester",
+                    accountIdentifier = "FT-PW-10001",
+                    coinsDelta = 0,
+                    localAmountDelta = recharge1Amount,
+                    currencyCode = "ETB",
+                    usdEquivalent = ethiopia.localToUsd(recharge1Amount),
+                    status = "PENDING_APPROVAL",
+                ),
+                canonicalRefLockKey = "RECHARGE_REF:FTPW10001",
+            )
+        }
+        assertNotNull(pending1)
+        val approved1 = dao.runAtomic {
+            dao.approveRechargeTransaction(txId = pending1!!.id, todayKey = todayKey)
+        }
+        assertNotNull(approved1)
+
+        val pending2 = dao.runAtomic {
+            dao.submitPendingRechargeTransaction(
+                tx = WalletTransactionEntity(
+                    referenceCode = "RCH-PW-2",
+                    type = "RECHARGE",
+                    providerId = "telebirr",
+                    title = "Telebirr",
+                    accountHolderName = "Purchase Wallet Tester",
+                    accountIdentifier = "FT-PW-10002",
+                    coinsDelta = 0,
+                    localAmountDelta = recharge2Amount,
+                    currencyCode = "ETB",
+                    usdEquivalent = ethiopia.localToUsd(recharge2Amount),
+                    status = "PENDING_APPROVAL",
+                ),
+                canonicalRefLockKey = "RECHARGE_REF:FTPW10002",
+            )
+        }
+        assertNotNull(pending2)
+        val approved2 = dao.runAtomic {
+            dao.verifyAndApproveRechargeWithCode(
+                txId = pending2!!.id,
+                canonicalCode = "RECHARGE_CODE:PW-APPROVE-2",
+                todayKey = todayKey,
+            )
+        }
+        assertNotNull(approved2)
+
+        val afterRecharges = dao.getProfileOnce()!!
+        // ETB Wallet remains untouched at 50,500 ETB; Purchase Wallet accumulates both recharges
+        assertEquals(50_500.0, ethiopia.usdToLocal(afterRecharges.walletFiatUsd), 0.05)
+        assertEquals(
+            recharge1Amount + recharge2Amount,
+            ethiopia.usdToLocal(afterRecharges.purchaseWalletUsd),
+            0.05,
+        )
+
+        // 4. Purchase VIP Level 1 -> succeeds and deducts strictly from Purchase Wallet
+        val boughtLevel = dao.runAtomic {
+            dao.purchaseLevelWithLocalCurrencyTransaction(
+                targetLevel = 1,
+                country = ethiopia,
+                referenceCode = "LVL-OK-1",
+                todayKey = todayKey,
+            )
+        }
+        assertNotNull("VIP Level 1 purchase must succeed using Purchase Wallet", boughtLevel)
+        val afterLevel = dao.getProfileOnce()!!
+        assertEquals(1, afterLevel.currentLevel)
+        assertEquals(50_500.0, ethiopia.usdToLocal(afterLevel.walletFiatUsd), 0.05)
+        assertEquals(recharge2Amount, ethiopia.usdToLocal(afterLevel.purchaseWalletUsd), 0.05)
+
+        // 5. Purchase Tap-Tap for 500 ETB -> succeeds and deducts strictly from Purchase Wallet (200 ETB left)
+        val boughtTaps = dao.runAtomic {
+            dao.purchaseTapsTransaction(
+                localAmountToSpend = 500.0,
+                purchasedTaps = 1_000L,
+                country = ethiopia,
+                referenceCode = "TAP-OK-1",
+                todayKey = todayKey,
+            )
+        }
+        assertNotNull("Tap-Tap purchase must succeed using Purchase Wallet", boughtTaps)
+        val afterTaps = dao.getProfileOnce()!!
+        assertEquals(50_500.0, ethiopia.usdToLocal(afterTaps.walletFiatUsd), 0.05)
+        assertEquals(200.0, ethiopia.usdToLocal(afterTaps.purchaseWalletUsd), 0.05)
+
+        // 6. Attempting another 500 ETB Tap-Tap purchase with only 200 ETB left in Purchase Wallet MUST fail
+        val blockedTap2 = dao.runAtomic {
+            dao.purchaseTapsTransaction(
+                localAmountToSpend = 500.0,
+                purchasedTaps = 1_000L,
+                country = ethiopia,
+                referenceCode = "TAP-BLOCKED-2",
+                todayKey = todayKey,
+            )
+        }
+        assertNull("Subsequent Tap-Tap purchase exceeding remaining Purchase Wallet must fail", blockedTap2)
+    }
+
     /**
      * Faithful in-memory Room-compliant BirrTapDao harness enforcing:
      * - Mutex-serialized atomic transactions
@@ -685,14 +862,19 @@ class VipTransferSystemTest {
         override suspend fun insertSavedAccount(account: SavedPayoutAccountEntity) {}
         override suspend fun deleteSavedAccount(id: Int) {}
         override fun observeWalletTransactions(): Flow<List<WalletTransactionEntity>> = walletTxState
-        override suspend fun getTransactionById(txId: Int): WalletTransactionEntity? = null
+        override suspend fun getTransactionById(txId: Int): WalletTransactionEntity? =
+            walletTxState.value.firstOrNull { it.id == txId }
         override suspend fun getPendingApprovableTransactionsOnce(): List<WalletTransactionEntity> = emptyList()
         override suspend fun countActiveRechargeReference(txRef: String): Int =
             walletTxState.value.count { it.type == "RECHARGE" && it.accountIdentifier.equals(txRef, ignoreCase = true) }
         override suspend fun getAllRechargeReferencesOnce(): List<String> =
             walletTxState.value.filter { it.type == "RECHARGE" }.map { it.accountIdentifier }
         override suspend fun sumTodayWithdrawalsUsd(startOfDayMillis: Long): Double = 0.0
-        override suspend fun updateTransactionStatus(txId: Int, status: String) {}
+        override suspend fun updateTransactionStatus(txId: Int, status: String) {
+            walletTxState.value = walletTxState.value.map { tx ->
+                if (tx.id == txId) tx.copy(status = status) else tx
+            }
+        }
         override suspend fun updateWithdrawalTaxProof(txId: Int, taxRef: String, taxScreenshotBase64: String) {}
         override suspend fun updateGameBetSettlement(txId: Int, type: String, accountIdentifier: String, coinsDelta: Int, usdEquivalent: Double, status: String) {}
         override fun observeGeneratedCodes(): Flow<List<GeneratedCodeEntity>> = MutableStateFlow(emptyList())

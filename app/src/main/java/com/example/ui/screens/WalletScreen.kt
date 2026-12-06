@@ -330,6 +330,7 @@ fun WalletScreen(
 
     val coinBalance = uiState.profile.coinBalance
     val walletLocalCash = uiState.walletLocalBalance
+    val purchaseWalletLocalCash = uiState.purchaseWalletLocalBalance
 
     Box(
         modifier = modifier
@@ -545,6 +546,89 @@ fun WalletScreen(
                                         style = MaterialTheme.typography.labelSmall,
                                         color = Color(0xFFCFD8DC),
                                     )
+                                }
+                            }
+                        }
+
+                        // Purchase Wallet (Recharge-only balance for Tap-Tap & VIP Levels)
+                        Surface(
+                            shape = RoundedCornerShape(16.dp),
+                            color = Color(0x45000000),
+                            border = BorderStroke(1.dp, Color(0xFF64B5F6).copy(alpha = 0.55f)),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("wallet_purchase_card"),
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = strings.purchaseWalletLabel,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = Color(0xFFBBDEFB),
+                                    )
+                                    Spacer(modifier = Modifier.height(2.dp))
+                                    Text(
+                                        text = country.formatAmount(purchaseWalletLocalCash),
+                                        style = MaterialTheme.typography.titleLarge,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = Color(0xFF90CAF9),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.testTag("wallet_purchase_balance_text"),
+                                    )
+                                    Text(
+                                        text = if (country.currencyCode == "USD") {
+                                            strings.purchaseWalletSubtitle
+                                        } else {
+                                            "${formatUsd(uiState.profile.purchaseWalletUsd)} • ${strings.purchaseWalletSubtitle}"
+                                        },
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = Color(0xFFCFD8DC),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Surface(
+                                    shape = RoundedCornerShape(50),
+                                    color = Color(0xFF64B5F6).copy(alpha = 0.2f),
+                                    border = BorderStroke(1.dp, Color(0xFF90CAF9).copy(alpha = 0.7f)),
+                                    modifier = Modifier
+                                        .defaultMinSize(minHeight = 40.dp)
+                                        .clip(RoundedCornerShape(50))
+                                        .clickable {
+                                            showHistoryView = false
+                                            walletMode = WalletMode.RECHARGE
+                                            rechargeSubTab = RechargeWithdrawSubTab.NOW
+                                        }
+                                        .testTag("wallet_purchase_recharge_pill"),
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.AddCard,
+                                            contentDescription = null,
+                                            tint = Color(0xFF90CAF9),
+                                            modifier = Modifier.size(15.dp),
+                                        )
+                                        Spacer(modifier = Modifier.width(5.dp))
+                                        Text(
+                                            text = strings.walletTabRecharge,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.Bold,
+                                            color = Color.White,
+                                            maxLines = 1,
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -1128,7 +1212,7 @@ fun WalletScreen(
     if (showTapPurchaseModal) {
         TapPurchaseModalSheet(
             country = country,
-            walletLocalBalance = walletLocalCash,
+            purchaseWalletLocalBalance = purchaseWalletLocalCash,
             currentLevel = uiState.profile.currentLevel,
             currentTapProgress = uiState.profile.currentTapProgress,
             onDismiss = { showTapPurchaseModal = false },

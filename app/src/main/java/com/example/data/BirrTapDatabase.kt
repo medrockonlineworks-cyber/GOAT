@@ -19,7 +19,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         VipMoneyTransferEntity::class,
         TransferAuditLogEntity::class,
     ],
-    version = 6,
+    version = 7,
     exportSchema = false,
 )
 abstract class BirrTapDatabase : RoomDatabase() {
@@ -173,6 +173,23 @@ abstract class BirrTapDatabase : RoomDatabase() {
             )
         }
 
+        private fun upgradeToV7(db: SupportSQLiteDatabase) {
+            val existingColumns = mutableSetOf<String>()
+            db.query("PRAGMA table_info(`user_profile`)").use { cursor ->
+                val nameIdx = cursor.getColumnIndex("name")
+                while (cursor.moveToNext()) {
+                    if (nameIdx >= 0) {
+                        existingColumns.add(cursor.getString(nameIdx))
+                    }
+                }
+            }
+            if ("purchaseWalletUsd" !in existingColumns) {
+                db.execSQL(
+                    "ALTER TABLE `user_profile` ADD COLUMN `purchaseWalletUsd` REAL NOT NULL DEFAULT 0.0"
+                )
+            }
+        }
+
         internal val MIGRATION_3_5 = object : Migration(3, 5) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 upgradeToV5(db)
@@ -205,6 +222,35 @@ abstract class BirrTapDatabase : RoomDatabase() {
             }
         }
 
+        internal val MIGRATION_6_7 = object : Migration(6, 7) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                upgradeToV7(db)
+            }
+        }
+
+        internal val MIGRATION_5_7 = object : Migration(5, 7) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                upgradeToV6(db)
+                upgradeToV7(db)
+            }
+        }
+
+        internal val MIGRATION_4_7 = object : Migration(4, 7) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                upgradeToV5(db)
+                upgradeToV6(db)
+                upgradeToV7(db)
+            }
+        }
+
+        internal val MIGRATION_3_7 = object : Migration(3, 7) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                upgradeToV5(db)
+                upgradeToV6(db)
+                upgradeToV7(db)
+            }
+        }
+
         fun getInstance(context: Context): BirrTapDatabase {
             return INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
@@ -218,6 +264,10 @@ abstract class BirrTapDatabase : RoomDatabase() {
                         MIGRATION_5_6,
                         MIGRATION_4_6,
                         MIGRATION_3_6,
+                        MIGRATION_6_7,
+                        MIGRATION_5_7,
+                        MIGRATION_4_7,
+                        MIGRATION_3_7,
                     )
                     .fallbackToDestructiveMigration(dropAllTables = true)
                     .fallbackToDestructiveMigrationOnDowngrade(dropAllTables = true)

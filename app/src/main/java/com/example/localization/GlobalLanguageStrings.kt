@@ -115,6 +115,13 @@ object ArabicStrings : AppStrings by EnglishStrings {
     override val shareApkAndCodeCta = "مشاركة APK والرمز"
     override val copyApkAndCodeCta = "نسخ APK والرمز"
     override val apkSavedAndCodeCopiedToast = "تم حفظ GOAT.apk في التنزيلات ونسخ رمز الدعوة!"
+    override val purchaseWalletLabel = "محفظة الشراء"
+    override val purchaseWalletSubtitle = "بالشحن فقط • Tap-Tap والمستويات"
+    override val purchaseWalletRechargeOnlyNote = "تتراكم جميع عمليات الشحن في محفظة الشراء لشراء Tap-Tap ومستويات VIP."
+    override fun insufficientPurchaseWalletError(availableFormatted: String) =
+        "رصيد محفظة الشراء غير كافٍ ($availableFormatted). يرجى شحن محفظة الشراء."
+    override fun insufficientPurchaseWalletForLevelError(neededFormatted: String, availableFormatted: String) =
+        "رصيد محفظة الشراء غير كافٍ ($availableFormatted). المطلوب $neededFormatted — يرجى شحن محفظة الشراء."
     override val inviterCodeCopiedToast = "تم نسخ رمز الدعوة!"
     override val invitedBySomeoneTitle = "دعاك صديق؟ أرسل له هدية"
     override val invitedBySomeoneSubtitle = "مرة واحدة فقط: أدخل رمز الدعوة لرؤية اسمه وهاتفه وإنشاء رمز هدية واحد لإرساله إليه."
@@ -330,6 +337,13 @@ object FrenchStrings : AppStrings by EnglishStrings {
     override val shareApkAndCodeCta = "Partager APK & Code"
     override val copyApkAndCodeCta = "Copier APK & Code"
     override val apkSavedAndCodeCopiedToast = "GOAT.apk enregistré dans Téléchargements & Code copié !"
+    override val purchaseWalletLabel = "Portefeuille d'Achat"
+    override val purchaseWalletSubtitle = "Recharge uniquement • Tap-Tap & Niveaux"
+    override val purchaseWalletRechargeOnlyNote = "Toutes les recharges s'accumulent dans votre Portefeuille d'Achat pour Tap-Tap et les Niveaux VIP."
+    override fun insufficientPurchaseWalletError(availableFormatted: String) =
+        "Solde du Portefeuille d'Achat insuffisant ($availableFormatted). Veuillez recharger votre Portefeuille d'Achat."
+    override fun insufficientPurchaseWalletForLevelError(neededFormatted: String, availableFormatted: String) =
+        "Solde du Portefeuille d'Achat insuffisant ($availableFormatted). $neededFormatted requis — veuillez recharger votre Portefeuille d'Achat."
     override val inviterCodeCopiedToast = "Code Parrain copié !"
     override val invitedBySomeoneTitle = "Invité par un Ami ? Envoyez un Cadeau"
     override val invitedBySomeoneSubtitle = "Une seule fois : saisissez son Code Parrain pour générer 1 Code Cadeau à lui envoyer."
@@ -545,6 +559,13 @@ object SwahiliStrings : AppStrings by EnglishStrings {
     override val shareApkAndCodeCta = "Shiriki APK & Kodi"
     override val copyApkAndCodeCta = "Nakili APK & Kodi"
     override val apkSavedAndCodeCopiedToast = "GOAT.apk imehifadhiwa kwenye Downloads na Kodi imenakiliwa!"
+    override val purchaseWalletLabel = "Pochi ya Ununuzi"
+    override val purchaseWalletSubtitle = "Kwa kuweka tu • Tap-Tap & Viwango"
+    override val purchaseWalletRechargeOnlyNote = "Kila uwekaji pesa unakusanywa kwenye Pochi ya Ununuzi kwa Tap-Tap na Viwango vya VIP."
+    override fun insufficientPurchaseWalletError(availableFormatted: String) =
+        "Salio la Pochi ya Ununuzi halitoshi ($availableFormatted). Tafadhali jaza Pochi ya Ununuzi."
+    override fun insufficientPurchaseWalletForLevelError(neededFormatted: String, availableFormatted: String) =
+        "Salio la Pochi ya Ununuzi halitoshi ($availableFormatted). Unahitaji $neededFormatted — tafadhali jaza Pochi ya Ununuzi."
     override val inviterCodeCopiedToast = "Kodi ya Mwaliko imenakiliwa!"
     override val invitedBySomeoneTitle = "Umealikwa? Mtumie Zawadi"
     override val invitedBySomeoneSubtitle = "Mara moja pekee: ingiza Kodi ya Mwaliko kutengeneza Kodi 1 ya Zawadi ya kumtumia."

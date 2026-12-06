@@ -820,7 +820,7 @@ fun TapArenaScreen(
     if (showTapPurchaseModal) {
         TapPurchaseModalSheet(
             country = country,
-            walletLocalBalance = uiState.walletLocalBalance,
+            purchaseWalletLocalBalance = uiState.purchaseWalletLocalBalance,
             currentLevel = profile.currentLevel,
             currentTapProgress = currentProgress,
             onDismiss = { showTapPurchaseModal = false },

@@ -401,6 +401,11 @@ interface AppStrings {
     val shareApkAndCodeCta: String
     val copyApkAndCodeCta: String
     val apkSavedAndCodeCopiedToast: String
+    val purchaseWalletLabel: String
+    val purchaseWalletSubtitle: String
+    val purchaseWalletRechargeOnlyNote: String
+    fun insufficientPurchaseWalletError(availableFormatted: String): String
+    fun insufficientPurchaseWalletForLevelError(neededFormatted: String, availableFormatted: String): String
     val inviterCodeCopiedToast: String
     val signInToGenerateInviterCodeNote: String
     val invitedBySomeoneTitle: String

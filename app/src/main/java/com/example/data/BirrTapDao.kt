@@ -214,7 +214,7 @@ interface BirrTapDao {
     }
 
     /**
-     * Atomically purchases Tap-Taps using strictly the user's Local Currency Cash Wallet (walletFiatUsd).
+     * Atomically purchases Tap-Taps using strictly the user's Purchase Wallet (purchaseWalletUsd).
      * Adds purchasedTaps to totalTaps & dailyTaps and mints GOAT Coins at 50 taps = 1 coin (scaled by VIP level).
      */
     @Transaction
@@ -228,7 +228,7 @@ interface BirrTapDao {
         if (localAmountToSpend <= 0.0 || purchasedTaps <= 0L) return null
         val base = resetDailyIfNeeded(getProfileOnce() ?: UserProfileEntity(lastTapDayKey = todayKey), todayKey)
         val usdCost = country.localToUsd(localAmountToSpend)
-        if (base.walletFiatUsd + 0.0005 < usdCost) return null
+        if (base.purchaseWalletUsd + 0.0005 < usdCost) return null
 
         val levelSpec = LevelCatalog.forLevel(base.currentLevel)
         val totalProgress = base.currentTapProgress.toLong() + purchasedTaps
@@ -244,7 +244,7 @@ interface BirrTapDao {
                 lifetimeCoinsEarned = base.lifetimeCoinsEarned + coinsEarned,
                 dailyTaps = (base.dailyTaps.toLong() + purchasedTaps).coerceAtMost(Int.MAX_VALUE.toLong()).toInt(),
                 dailyCoinsEarned = base.dailyCoinsEarned + coinsEarned,
-                walletFiatUsd = (base.walletFiatUsd - usdCost).coerceAtLeast(0.0),
+                purchaseWalletUsd = (base.purchaseWalletUsd - usdCost).coerceAtLeast(0.0),
                 lastTapDayKey = todayKey,
             )
         )
@@ -262,7 +262,7 @@ interface BirrTapDao {
             currencyCode = country.currencyCode,
             usdEquivalent = usdCost,
             status = "COMPLETED",
-            description = "Purchased $formattedTaps Tap-Taps using ${country.formatAmount(localAmountToSpend)}",
+            description = "Purchased $formattedTaps Tap-Taps using ${country.formatAmount(localAmountToSpend)} from Purchase Wallet",
         )
         val insertedId = insertWalletTransaction(tx)
         return tx.copy(id = insertedId.toInt())
@@ -303,7 +303,7 @@ interface BirrTapDao {
 
     /**
      * Operator/System approval: atomically verifies the recharge is still PENDING_APPROVAL,
-     * marks it APPROVED, and credits walletFiatUsd once.
+     * marks it APPROVED, and accumulates the recharge strictly in purchaseWalletUsd once.
      */
     @Transaction
     suspend fun approveRechargeTransaction(
@@ -315,7 +315,7 @@ interface BirrTapDao {
         val base = resetDailyIfNeeded(getProfileOnce() ?: UserProfileEntity(lastTapDayKey = todayKey), todayKey)
         upsertProfile(
             base.copy(
-                walletFiatUsd = base.walletFiatUsd + existing.usdEquivalent,
+                purchaseWalletUsd = base.purchaseWalletUsd + existing.usdEquivalent,
             )
         )
         updateTransactionStatus(txId = txId, status = "APPROVED")
@@ -339,7 +339,7 @@ interface BirrTapDao {
     /**
      * Offline cryptographic recharge approval:
      * Atomically verifies code is unused and recharge is PENDING_APPROVAL,
-     * marks code used, sets status APPROVED, and credits walletFiatUsd once.
+     * marks code used, sets status APPROVED, and accumulates the recharge strictly in purchaseWalletUsd once.
      */
     @Transaction
     suspend fun verifyAndApproveRechargeWithCode(
@@ -354,7 +354,7 @@ interface BirrTapDao {
         val base = resetDailyIfNeeded(getProfileOnce() ?: UserProfileEntity(lastTapDayKey = todayKey), todayKey)
         upsertProfile(
             base.copy(
-                walletFiatUsd = base.walletFiatUsd + existing.usdEquivalent,
+                purchaseWalletUsd = base.purchaseWalletUsd + existing.usdEquivalent,
             )
         )
         updateTransactionStatus(txId = txId, status = "APPROVED")
@@ -555,8 +555,8 @@ interface BirrTapDao {
     }
 
     /**
-     * Starter Level (0) is free by default; Levels 1..10 are purchased using Local Currency
-     * from the user's fiat cash wallet (`walletFiatUsd`).
+     * Starter Level (0) is free by default; Levels 1..10 are purchased strictly using
+     * the user's Purchase Wallet (`purchaseWalletUsd`, funded exclusively by Recharges).
      */
     @Transaction
     suspend fun purchaseLevelWithLocalCurrencyTransaction(
@@ -572,11 +572,11 @@ interface BirrTapDao {
 
         val localPrice = spec.priceLocal(country)
         val usdCost = country.localToUsd(localPrice)
-        if (base.walletFiatUsd + 0.0005 < usdCost) return null
+        if (base.purchaseWalletUsd + 0.0005 < usdCost) return null
 
         upsertProfile(
             base.copy(
-                walletFiatUsd = (base.walletFiatUsd - usdCost).coerceAtLeast(0.0),
+                purchaseWalletUsd = (base.purchaseWalletUsd - usdCost).coerceAtLeast(0.0),
                 currentLevel = targetLevel,
             )
         )
@@ -592,7 +592,7 @@ interface BirrTapDao {
             currencyCode = country.currencyCode,
             usdEquivalent = usdCost,
             status = "COMPLETED",
-            description = "Upgraded account to ${spec.accountTitle} (${spec.tapMultiplierLabel}: 50 Taps = ${spec.coinsPer50Taps} Coins)",
+            description = "Upgraded account to ${spec.accountTitle} (${spec.tapMultiplierLabel}: 50 Taps = ${spec.coinsPer50Taps} Coins) via Purchase Wallet",
         )
         val insertedId = insertWalletTransaction(tx)
         return tx.copy(id = insertedId.toInt())

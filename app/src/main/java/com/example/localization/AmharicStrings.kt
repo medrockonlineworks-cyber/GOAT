@@ -355,6 +355,13 @@ object AmharicStrings : AppStrings {
     override val shareApkAndCodeCta = "APK እና ኮድ አጋራ"
     override val copyApkAndCodeCta = "APK እና ኮድ ቅዳ"
     override val apkSavedAndCodeCopiedToast = "GOAT.apk በDownloads ተቀምጧል እና የጋባዥ ኮድ ተቀድቷል!"
+    override val purchaseWalletLabel = "የግዢ ቦርሳ"
+    override val purchaseWalletSubtitle = "በመሙላት ብቻ • Tap-Tap እና ደረጃዎች"
+    override val purchaseWalletRechargeOnlyNote = "ማንኛውም ገንዘብ መሙላት ለTap-Tap እና VIP ደረጃዎች በግዢ ቦርሳዎ ውስጥ ይጠራቀማል።"
+    override fun insufficientPurchaseWalletError(availableFormatted: String) =
+        "በቂ የግዢ ቦርሳ ቀሪ ሂሳብ የለም ($availableFormatted)። እባክዎ የግዢ ቦርሳዎን ይሙሉ።"
+    override fun insufficientPurchaseWalletForLevelError(neededFormatted: String, availableFormatted: String) =
+        "በቂ የግዢ ቦርሳ ቀሪ ሂሳብ የለም ($availableFormatted)። $neededFormatted ያስፈልጋል — እባክዎ የግዢ ቦርሳዎን ይሙሉ።"
     override val inviterCodeCopiedToast = "የጋባዥ ኮዱ ተቀድቷል!"
     override val signInToGenerateInviterCodeNote = "የግል ጋባዥ ኮድዎን እና የAPK ማጋሪያ ሊንክ ለማግኘት በስልክ ቁጥርዎ ይመዝገቡና ይግቡ።"
     override val invitedBySomeoneTitle = "በሰው ተጋብዘዋል? ስጦታ ይላኩላቸው"

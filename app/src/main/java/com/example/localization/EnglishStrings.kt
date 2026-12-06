@@ -355,6 +355,13 @@ object EnglishStrings : AppStrings {
     override val shareApkAndCodeCta = "Share APK & Code"
     override val copyApkAndCodeCta = "Copy APK & Code"
     override val apkSavedAndCodeCopiedToast = "GOAT.apk saved to Downloads & Invite Code copied!"
+    override val purchaseWalletLabel = "Purchase Wallet"
+    override val purchaseWalletSubtitle = "Recharge only • Tap-Tap & Levels"
+    override val purchaseWalletRechargeOnlyNote = "All recharges accumulate in your Purchase Wallet for Tap-Tap & VIP Levels."
+    override fun insufficientPurchaseWalletError(availableFormatted: String) =
+        "Insufficient Purchase Wallet balance ($availableFormatted). Please recharge your Purchase Wallet."
+    override fun insufficientPurchaseWalletForLevelError(neededFormatted: String, availableFormatted: String) =
+        "Insufficient Purchase Wallet balance ($availableFormatted). Need $neededFormatted — please recharge your Purchase Wallet."
     override val inviterCodeCopiedToast = "Inviter Code copied!"
     override val signInToGenerateInviterCodeNote = "Register and sign in with your phone number to generate your personal Inviter Code and APK share link."
     override val invitedBySomeoneTitle = "Invited by Someone? Send Them a Gift"
