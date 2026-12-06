@@ -276,6 +276,42 @@ object GoatNotificationHelper {
                         "Your withdrawal of $amountSummary via $methodLabel was verified and approved. Ref: $referenceCode"
                 }
             }
+            "TRANSFER_SENT" -> {
+                if (isAmharic) {
+                    "GOAT • የVIP ዝውውር ኮድ ተፈጥሯል" to
+                        "$amountSummary ለ $methodLabel ተይዟል። ኮዱ ለ24 ሰዓታት ያገለግላል። ማጣቀሻ፡ $referenceCode"
+                } else {
+                    "GOAT • Transfer Code Generated" to
+                        "$amountSummary reserved for $methodLabel (valid 24 hours). Ref: $referenceCode"
+                }
+            }
+            "TRANSFER_RECEIVED" -> {
+                if (isAmharic) {
+                    "GOAT • የVIP ዝውውር ገንዘብ ደርሶዎታል!" to
+                        "$amountSummary ከ $methodLabel ወደ ቦርሳዎ በተሳካ ሁኔታ ገብቷል። ማጣቀሻ፡ $referenceCode"
+                } else {
+                    "GOAT • Money Received!" to
+                        "$amountSummary from $methodLabel has been credited to your wallet. Ref: $referenceCode"
+                }
+            }
+            "TRANSFER_EXPIRED" -> {
+                if (isAmharic) {
+                    "GOAT • የዝውውር ኮድ ጊዜው አልፏል" to
+                        "ለ $methodLabel የተላከው $amountSummary በ24 ሰዓት ስላልተወሰደ ተመላሽ ማድረግ ይችላሉ። ማጣቀሻ፡ $referenceCode"
+                } else {
+                    "GOAT • Transfer Expired (Refund Eligible)" to
+                        "Your $amountSummary transfer to $methodLabel expired unclaimed after 24h. Recover it in Wallet -> Transfer -> Receive Money. Ref: $referenceCode"
+                }
+            }
+            "TRANSFER_REFUNDED" -> {
+                if (isAmharic) {
+                    "GOAT • የዝውውር ገንዘብዎ ተመልሷል!" to
+                        "ጊዜው ያለፈበት $amountSummary ወደ ቦርሳዎ ቀሪ ሂሳብ በተሳካ ሁኔታ ተመልሷል። ማጣቀሻ፡ $referenceCode"
+                } else {
+                    "GOAT • Transfer Refunded!" to
+                        "$amountSummary from expired transfer $referenceCode has been returned to your available wallet balance."
+                }
+            }
             else -> {
                 // WITHDRAWAL (Bank / Universal transfer processed)
                 if (isAmharic) {

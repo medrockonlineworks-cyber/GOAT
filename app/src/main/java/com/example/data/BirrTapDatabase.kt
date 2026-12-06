@@ -16,8 +16,10 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         GeneratedCodeEntity::class,
         TaskClaimEntity::class,
         LeaderboardPeerEntity::class,
+        VipMoneyTransferEntity::class,
+        TransferAuditLogEntity::class,
     ],
-    version = 5,
+    version = 6,
     exportSchema = false,
 )
 abstract class BirrTapDatabase : RoomDatabase() {
@@ -115,6 +117,62 @@ abstract class BirrTapDatabase : RoomDatabase() {
             )
         }
 
+        private fun upgradeToV6(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `vip_money_transfers` (" +
+                    "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                    "`transactionId` TEXT NOT NULL, " +
+                    "`codeHash` TEXT NOT NULL, " +
+                    "`transferCode` TEXT NOT NULL, " +
+                    "`direction` TEXT NOT NULL, " +
+                    "`senderPhone` TEXT NOT NULL, " +
+                    "`senderPhoneKey` TEXT NOT NULL, " +
+                    "`recipientPhone` TEXT NOT NULL, " +
+                    "`recipientPhoneKey` TEXT NOT NULL, " +
+                    "`amountLocal` REAL NOT NULL, " +
+                    "`currencyCode` TEXT NOT NULL, " +
+                    "`amountUsd` REAL NOT NULL, " +
+                    "`status` TEXT NOT NULL, " +
+                    "`createdAtMs` INTEGER NOT NULL, " +
+                    "`expiresAtMs` INTEGER NOT NULL, " +
+                    "`settledAtMs` INTEGER NOT NULL)"
+            )
+            db.execSQL(
+                "CREATE UNIQUE INDEX IF NOT EXISTS `index_vip_money_transfers_codeHash_direction` " +
+                    "ON `vip_money_transfers` (`codeHash`, `direction`)"
+            )
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_vip_money_transfers_transactionId` " +
+                    "ON `vip_money_transfers` (`transactionId`)"
+            )
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_vip_money_transfers_status` " +
+                    "ON `vip_money_transfers` (`status`)"
+            )
+
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `transfer_audit_logs` (" +
+                    "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                    "`transactionId` TEXT NOT NULL, " +
+                    "`codeHashPrefix` TEXT NOT NULL, " +
+                    "`actorPhoneKey` TEXT NOT NULL, " +
+                    "`action` TEXT NOT NULL, " +
+                    "`outcome` TEXT NOT NULL, " +
+                    "`amountUsd` REAL NOT NULL, " +
+                    "`currencyCode` TEXT NOT NULL, " +
+                    "`details` TEXT NOT NULL, " +
+                    "`createdAtMs` INTEGER NOT NULL)"
+            )
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_transfer_audit_logs_transactionId` " +
+                    "ON `transfer_audit_logs` (`transactionId`)"
+            )
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_transfer_audit_logs_createdAtMs` " +
+                    "ON `transfer_audit_logs` (`createdAtMs`)"
+            )
+        }
+
         internal val MIGRATION_3_5 = object : Migration(3, 5) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 upgradeToV5(db)
@@ -127,6 +185,26 @@ abstract class BirrTapDatabase : RoomDatabase() {
             }
         }
 
+        internal val MIGRATION_5_6 = object : Migration(5, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                upgradeToV6(db)
+            }
+        }
+
+        internal val MIGRATION_4_6 = object : Migration(4, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                upgradeToV5(db)
+                upgradeToV6(db)
+            }
+        }
+
+        internal val MIGRATION_3_6 = object : Migration(3, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                upgradeToV5(db)
+                upgradeToV6(db)
+            }
+        }
+
         fun getInstance(context: Context): BirrTapDatabase {
             return INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
@@ -134,7 +212,13 @@ abstract class BirrTapDatabase : RoomDatabase() {
                     BirrTapDatabase::class.java,
                     DB_NAME,
                 )
-                    .addMigrations(MIGRATION_3_5, MIGRATION_4_5)
+                    .addMigrations(
+                        MIGRATION_3_5,
+                        MIGRATION_4_5,
+                        MIGRATION_5_6,
+                        MIGRATION_4_6,
+                        MIGRATION_3_6,
+                    )
                     .fallbackToDestructiveMigration(dropAllTables = true)
                     .fallbackToDestructiveMigrationOnDowngrade(dropAllTables = true)
                     .build()

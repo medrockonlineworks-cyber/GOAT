@@ -13,6 +13,8 @@ import com.example.data.RecoveryPasswordIssued
 import com.example.data.SavedPayoutAccountEntity
 import com.example.data.UserPreferences
 import com.example.data.UserProfileEntity
+import com.example.data.VipMoneyTransferEntity
+import com.example.data.VipTransferSettleOutcome
 import com.example.data.WalletTransactionEntity
 import com.example.domain.CountryRegistry
 import com.example.domain.PaymentProvider
@@ -48,13 +50,24 @@ data class LeaderboardEntry(
     val isCurrentUser: Boolean,
 )
 
+data class VipTransferNotificationEvent(
+    val eventId: Long = System.currentTimeMillis(),
+    val type: String, // "TRANSFER_SENT" | "TRANSFER_RECEIVED" | "TRANSFER_EXPIRED" | "TRANSFER_REFUNDED"
+    val amountFormatted: String,
+    val transactionId: String,
+    val counterpartyPhone: String,
+)
+
 data class BirrTapUiState(
     val profile: UserProfileEntity = UserProfileEntity(),
     val preferences: UserPreferences = UserPreferences(),
     val activeCountry: SupportedCountry = CountryRegistry.byIso("ET"),
     val walletLocalBalance: Double = 0.0,
+    val reservedTransferLocal: Double = 0.0,
     val savedAccounts: List<SavedPayoutAccountEntity> = emptyList(),
     val walletTransactions: List<WalletTransactionEntity> = emptyList(),
+    val vipTransfers: List<VipMoneyTransferEntity> = emptyList(),
+    val transferNotification: VipTransferNotificationEvent? = null,
     val generatedCodes: List<GeneratedCodeEntity> = emptyList(),
     val usedVerificationCodes: Set<String> = emptySet(),
     val claimedTaskKeysToday: Set<String> = emptySet(),
@@ -90,6 +103,7 @@ class BirrTapViewModel(
     private val rememberedPasswordFlow = MutableStateFlow("")
     private val loggedInWithTempPasswordFlow = MutableStateFlow(false)
     private val initCompletedFlow = MutableStateFlow(false)
+    private val transferNotificationFlow = MutableStateFlow<VipTransferNotificationEvent?>(null)
     private val tapChannel = Channel<Int>(Channel.UNLIMITED)
     private var updateDownloadJob: Job? = null
 
@@ -101,6 +115,18 @@ class BirrTapViewModel(
         repository.leaderboardPeersFlow,
     ) { profile, prefs, savedAccounts, transactions, peers ->
         CoreDataBundle(profile, prefs, savedAccounts, transactions, peers)
+    }
+
+    private val transferDataFlow = combine(
+        repository.vipTransfersFlow,
+        repository.reservedTransferUsdFlow,
+        transferNotificationFlow,
+    ) { transfers, reservedUsd, notification ->
+        TransferBundle(
+            vipTransfers = transfers,
+            reservedTransferUsd = reservedUsd,
+            transferNotification = notification,
+        )
     }
 
     private val verificationDataFlow = combine(
@@ -152,10 +178,12 @@ class BirrTapViewModel(
         coreDataFlow,
         extrasFlow,
         verificationDataFlow,
-    ) { core, extras, verification ->
+        transferDataFlow,
+    ) { core, extras, verification, transfer ->
         val effectiveProfile = core.profile ?: UserProfileEntity()
         val country = CountryRegistry.byIso(core.preferences.countryIso)
         val localCash = country.usdToLocal(effectiveProfile.walletFiatUsd)
+        val reservedLocal = country.usdToLocal(transfer.reservedTransferUsd)
         val ranked = buildRankedLeaderboard(
             peers = core.peers,
             user = effectiveProfile,
@@ -171,8 +199,11 @@ class BirrTapViewModel(
             preferences = core.preferences,
             activeCountry = country,
             walletLocalBalance = localCash,
+            reservedTransferLocal = reservedLocal,
             savedAccounts = core.savedAccounts,
             walletTransactions = core.transactions,
+            vipTransfers = transfer.vipTransfers,
+            transferNotification = transfer.transferNotification,
             generatedCodes = verification.generatedCodes,
             usedVerificationCodes = verification.usedCodes,
             claimedTaskKeysToday = extras.claimedKeys,
@@ -205,6 +236,16 @@ class BirrTapViewModel(
             try {
                 repository.ensureInitialized()
                 rememberedPasswordFlow.value = repository.getRememberedPassword()
+                val expired = repository.syncExpiredVipTransfers()
+                expired.firstOrNull()?.let { firstExpired ->
+                    emitTransferNotification(
+                        type = "TRANSFER_EXPIRED",
+                        amountLocal = firstExpired.amountLocal,
+                        currencyCode = firstExpired.currencyCode,
+                        transactionId = firstExpired.transactionId,
+                        counterpartyPhone = firstExpired.recipientPhone,
+                    )
+                }
             } catch (_: Throwable) {
                 // Keep UI responsive even if local storage recovery occurs
             }
@@ -675,6 +716,93 @@ class BirrTapViewModel(
         }
     }
 
+    fun generateVipTransfer(
+        recipientPhone: String,
+        localAmount: Double,
+        onSuccess: (VipMoneyTransferEntity) -> Unit,
+        onError: (String) -> Unit,
+    ) {
+        val country = uiState.value.activeCountry
+        viewModelScope.launch {
+            repository.generateVipTransfer(
+                recipientPhone = recipientPhone,
+                localAmount = localAmount,
+                country = country,
+            ).onSuccess { created ->
+                emitTransferNotification(
+                    type = "TRANSFER_SENT",
+                    amountLocal = created.amountLocal,
+                    currencyCode = created.currencyCode,
+                    transactionId = created.transactionId,
+                    counterpartyPhone = created.recipientPhone,
+                )
+                onSuccess(created)
+            }.onFailure { err ->
+                onError(err.message ?: "TRANSFER_FAILED")
+            }
+        }
+    }
+
+    fun redeemOrRefundVipTransfer(
+        rawCode: String,
+        onSuccess: (VipTransferSettleOutcome) -> Unit,
+        onError: (String) -> Unit,
+    ) {
+        viewModelScope.launch {
+            repository.redeemOrRefundVipTransfer(rawCode)
+                .onSuccess { outcome ->
+                    emitTransferNotification(
+                        type = if (outcome.isRefund) "TRANSFER_REFUNDED" else "TRANSFER_RECEIVED",
+                        amountLocal = outcome.transfer.amountLocal,
+                        currencyCode = outcome.transfer.currencyCode,
+                        transactionId = outcome.transfer.transactionId,
+                        counterpartyPhone = if (outcome.isRefund) outcome.transfer.recipientPhone else outcome.transfer.senderPhone,
+                    )
+                    onSuccess(outcome)
+                }.onFailure { err ->
+                    onError(err.message ?: "TRANSFER_CODE_INVALID")
+                }
+        }
+    }
+
+    fun syncExpiredVipTransfers() {
+        viewModelScope.launch {
+            val expired = runCatching { repository.syncExpiredVipTransfers() }.getOrDefault(emptyList())
+            expired.firstOrNull()?.let { firstExpired ->
+                emitTransferNotification(
+                    type = "TRANSFER_EXPIRED",
+                    amountLocal = firstExpired.amountLocal,
+                    currencyCode = firstExpired.currencyCode,
+                    transactionId = firstExpired.transactionId,
+                    counterpartyPhone = firstExpired.recipientPhone,
+                )
+            }
+        }
+    }
+
+    fun dismissTransferNotification() {
+        transferNotificationFlow.value = null
+    }
+
+    private fun emitTransferNotification(
+        type: String,
+        amountLocal: Double,
+        currencyCode: String,
+        transactionId: String,
+        counterpartyPhone: String,
+    ) {
+        val countryMatch = CountryRegistry.countries.firstOrNull { it.currencyCode == currencyCode }
+        val formatted = countryMatch?.formatAmount(amountLocal)
+            ?: String.format(java.util.Locale.US, "%,.2f %s", amountLocal, currencyCode)
+        transferNotificationFlow.value = VipTransferNotificationEvent(
+            eventId = System.currentTimeMillis(),
+            type = type,
+            amountFormatted = formatted,
+            transactionId = transactionId,
+            counterpartyPhone = counterpartyPhone,
+        )
+    }
+
     fun submitWithdrawalTaxProof(
         txId: Int,
         taxRef: String,
@@ -981,6 +1109,12 @@ class BirrTapViewModel(
         val isAdmin: Boolean,
         val rememberedPassword: String,
         val loggedInWithTempPassword: Boolean,
+    )
+
+    private data class TransferBundle(
+        val vipTransfers: List<VipMoneyTransferEntity>,
+        val reservedTransferUsd: Double,
+        val transferNotification: VipTransferNotificationEvent?,
     )
 
     companion object {

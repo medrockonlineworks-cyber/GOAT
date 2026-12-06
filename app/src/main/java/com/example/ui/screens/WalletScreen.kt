@@ -25,6 +25,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowForwardIos
+import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material.icons.rounded.AccountBalance
 import androidx.compose.material.icons.rounded.AccountBalanceWallet
 import androidx.compose.material.icons.rounded.AddCard
@@ -83,6 +84,8 @@ import kotlinx.coroutines.delay
 import com.example.R
 import com.example.data.InviterAppliedOutcome
 import com.example.data.SavedPayoutAccountEntity
+import com.example.data.VipMoneyTransferEntity
+import com.example.data.VipTransferSettleOutcome
 import com.example.data.WalletTransactionEntity
 import com.example.domain.BirrTapConfig
 import com.example.domain.PaymentCatalog
@@ -106,6 +109,7 @@ import kotlin.math.abs
 
 private enum class WalletMode {
     RECHARGE,
+    TRANSFER,
     EXCHANGE,
     WITHDRAW,
     GIFT_BONUS,
@@ -175,6 +179,19 @@ fun WalletScreen(
         onSuccess: () -> Unit,
         onError: (String) -> Unit,
     ) -> Unit,
+    onGenerateVipTransfer: (
+        recipientPhone: String,
+        localAmount: Double,
+        onSuccess: (VipMoneyTransferEntity) -> Unit,
+        onError: (String) -> Unit,
+    ) -> Unit = { _, _, _, _ -> },
+    onRedeemOrRefundVipTransfer: (
+        rawCode: String,
+        onSuccess: (VipTransferSettleOutcome) -> Unit,
+        onError: (String) -> Unit,
+    ) -> Unit = { _, _, _ -> },
+    onSyncExpiredVipTransfers: () -> Unit = {},
+    onNavigateToLevels: () -> Unit = {},
     onDismissReceipt: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -457,13 +474,17 @@ fun WalletScreen(
                                         modifier = Modifier.testTag("wallet_local_balance_text"),
                                     )
                                     Text(
-                                        text = if (country.currencyCode == "USD") {
+                                        text = if (uiState.reservedTransferLocal > 0.009) {
+                                            "${strings.transferReservedShortLabel}: ${country.formatAmount(uiState.reservedTransferLocal)}"
+                                        } else if (country.currencyCode == "USD") {
                                             "1 Coin = ${country.formatRatePerCoin()}"
                                         } else {
                                             formatUsd(uiState.profile.walletFiatUsd)
                                         },
                                         style = MaterialTheme.typography.labelSmall,
-                                        color = Color(0xFFCFD8DC),
+                                        color = if (uiState.reservedTransferLocal > 0.009) extended.gold else Color(0xFFCFD8DC),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
                                     )
                                 }
                             }
@@ -578,7 +599,7 @@ fun WalletScreen(
                     }
                 }
             } else {
-                // 4-Mode Primary Wallet Bar: Recharge | Exchange | Withdraw | Gift
+                // 5-Mode Primary Wallet Bar: Recharge | Transfer | Exchange | Withdraw | Gift
                 item(key = "wallet_mode_tabs") {
                     Surface(
                         shape = RoundedCornerShape(18.dp),
@@ -590,7 +611,7 @@ fun WalletScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(4.dp),
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            horizontalArrangement = Arrangement.spacedBy(3.dp),
                         ) {
                             WalletModeTab(
                                 label = strings.walletTabRecharge,
@@ -600,6 +621,15 @@ fun WalletScreen(
                                 modifier = Modifier
                                     .weight(1f)
                                     .testTag("wallet_mode_recharge"),
+                            )
+                            WalletModeTab(
+                                label = strings.walletTabTransfer,
+                                icon = Icons.AutoMirrored.Rounded.Send,
+                                selected = walletMode == WalletMode.TRANSFER,
+                                onClick = { walletMode = WalletMode.TRANSFER },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("wallet_mode_transfer"),
                             )
                             WalletModeTab(
                                 label = strings.walletTabExchange,
@@ -633,6 +663,25 @@ fun WalletScreen(
                 }
 
                 when (walletMode) {
+                    WalletMode.TRANSFER -> {
+                        if (operatorFeedbackBanner != null) {
+                            val (msg, isApproved) = operatorFeedbackBanner!!
+                            item(key = "transfer_operator_feedback") {
+                                OperatorFeedbackBanner(message = msg, isApproved = isApproved)
+                            }
+                        }
+                        item(key = "vip_transfer_panel_item") {
+                            WalletVipTransferPanel(
+                                uiState = uiState,
+                                onGenerateTransfer = onGenerateVipTransfer,
+                                onRedeemOrRefundTransfer = onRedeemOrRefundVipTransfer,
+                                onSyncExpiredTransfers = onSyncExpiredVipTransfers,
+                                onNavigateToLevels = onNavigateToLevels,
+                                onShowToast = { msg, ok -> operatorFeedbackBanner = msg to ok },
+                            )
+                        }
+                    }
+
                     WalletMode.GIFT_BONUS -> {
                         if (operatorFeedbackBanner != null) {
                             val (msg, isApproved) = operatorFeedbackBanner!!
@@ -2369,13 +2418,16 @@ private fun WalletTransactionRowCard(
         "GAME_BET" -> strings.txTypeGameBet
         "TASK_REWARD" -> strings.txTypeTaskReward
         "GIFT_BONUS" -> strings.txTypeGiftBonus
+        "TRANSFER_SENT" -> strings.txTypeTransferSent
+        "TRANSFER_RECEIVED" -> strings.txTypeTransferReceived
+        "TRANSFER_REFUNDED" -> strings.txTypeTransferRefunded
         else -> tx.type
     }
     val badgeColor = when {
         isPendingRecharge || isPendingWithdrawal -> extended.gold
         isRejected -> extended.crimson
-        tx.type in listOf("RECHARGE", "GAME_REWARD", "TASK_REWARD", "GIFT_BONUS") -> extended.emerald
-        tx.type in listOf("EXCHANGE_SELL", "EXCHANGE_BUY", "GAME_BET", "PURCHASE_TAPS") -> extended.gold
+        tx.type in listOf("RECHARGE", "GAME_REWARD", "TASK_REWARD", "GIFT_BONUS", "TRANSFER_RECEIVED", "TRANSFER_REFUNDED") -> extended.emerald
+        tx.type in listOf("EXCHANGE_SELL", "EXCHANGE_BUY", "GAME_BET", "PURCHASE_TAPS", "TRANSFER_SENT") -> extended.gold
         tx.type == "LEVEL_PURCHASE" -> Color(0xFF9C27B0)
         tx.type == "GAME_LOSS" -> extended.crimson
         else -> provider?.brandColor ?: extended.crimson
@@ -2389,6 +2441,9 @@ private fun WalletTransactionRowCard(
         "GAME_BET" -> "BET"
         "TASK_REWARD" -> "TSK"
         "GIFT_BONUS" -> "GFT"
+        "TRANSFER_SENT" -> "SND"
+        "TRANSFER_RECEIVED" -> "RCV"
+        "TRANSFER_REFUNDED" -> "REF"
         else -> "PAY"
     }
     val formattedDate = remember(tx.createdAt) {
@@ -2402,6 +2457,8 @@ private fun WalletTransactionRowCard(
         "REJECTED" -> strings.statusRejected to extended.crimsonText
         "PROCESSING" -> strings.statusProcessing to extended.goldText
         "PENDING" -> strings.statusPending to extended.goldText
+        "EXPIRED" -> strings.transferStatusExpired to Color(0xFFFFB74D)
+        "REFUNDED" -> strings.transferStatusRefunded to Color(0xFF4FC3F7)
         else -> if (tx.type == "RECHARGE") strings.statusCompleted to extended.emeraldText else null
     }
 

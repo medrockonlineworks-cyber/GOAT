@@ -427,6 +427,8 @@ interface AppStrings {
     val giftErrSelfReferral: String
     val giftErrAlreadyClaimed: String
     val giftErrInvalidGiftCode: String
+    val giftOneTimeOnlyBadge: String
+    val giftOneTimeLockedNote: String
 
     // Offline Admin Code Verification Card
     val approveWithAdminCodeTitle: String
@@ -454,6 +456,96 @@ interface AppStrings {
     val statusOffLabel: String
     val changePasswordCta: String
     val tempPasswordBannerNote: String
+
+    // VIP Wallet Money Transfer System
+    val walletTabTransfer: String
+    val transferMoneyTitle: String
+    val transferMoneySubtitle: String
+    val transferNonVipBadge: String
+    val transferSendMoneyTab: String
+    val transferReceiveMoneyTab: String
+    val transferHistoryTab: String
+    val transferAvailableBalanceLabel: String
+    val transferReservedBalanceLabel: String
+    val transferReservedShortLabel: String
+    val transferVipRequiredTitle: String
+    val transferVipRequiredDesc: String
+    val transferUpgradeVipCta: String
+    val transferRecipientPhoneLabel: String
+    val transferAmountLabel: String
+    val transferReservedPreviewLabel: String
+    val transferRemainingAfterSendLabel: String
+    val transferGenerateCodeCta: String
+    val transferActiveCodeTitle: String
+    val transferCodeLabel: String
+    val transferTxIdLabel: String
+    val transferSenderLabel: String
+    val transferRecipientLabel: String
+    val transferAmountShortLabel: String
+    val transferCreatedDateLabel: String
+    val transferExpiryDateLabel: String
+    val transferCountdownLabel: String
+    val transferStatusLabel: String
+    val transferCopyCodeCta: String
+    val transferShareCodeCta: String
+    val transferPasteCodeCta: String
+    val transferRecoverFundsCta: String
+    val transferReceiveMoneyTitle: String
+    val transferReceiveMoneySubtitle: String
+    val transferYourPhoneLabel: String
+    val transferSenderRecoveryHint: String
+    val transferEnterCodeLabel: String
+    val transferReceiveMoneyCta: String
+    val transferReceiveConfirmedTitle: String
+    val transferRefundConfirmedTitle: String
+    val transferFilterAll: String
+    val transferFilterSent: String
+    val transferFilterReceived: String
+    val transferNoHistoryTitle: String
+    val transferNoHistorySub: String
+    val transferStatusPending: String
+    val transferStatusReceived: String
+    val transferStatusExpired: String
+    val transferStatusRefunded: String
+    val txTypeTransferSent: String
+    val txTypeTransferReceived: String
+    val txTypeTransferRefunded: String
+    val transferCodeCopiedToast: String
+    val transferCodeGeneratedToast: String
+    val transferReceiveSuccessToast: (String) -> String
+    val transferRefundSuccessToast: (String) -> String
+    val transferNotifGeneratedTitle: String
+    val transferNotifGeneratedBody: (String, String) -> String
+    val transferNotifReceivedTitle: String
+    val transferNotifReceivedBody: (String, String) -> String
+    val transferNotifExpiredTitle: String
+    val transferNotifExpiredBody: (String, String) -> String
+    val transferNotifRefundedTitle: String
+    val transferNotifRefundedBody: (String, String) -> String
+    val transferErrVipRequired: String
+    val transferErrInvalidRecipient: String
+    val transferErrSelfTransfer: String
+    val transferErrInvalidAmount: String
+    val transferErrInsufficientBalance: String
+    val transferErrInvalidCode: String
+    val transferErrWrongPhone: String
+    val transferErrCodeExpired: String
+    val transferErrAlreadyRedeemed: String
+    val transferErrAlreadyRefunded: String
+    val transferErrUnauthorizedRefund: String
+    val transferErrNoAccountPhone: String
+    val transferErrRefundTooEarly: (String) -> String
+    val transferImportantWarningTitle: String
+    val transferImportantWarningBody: String
+    val transferFieldPhoneWarning: String
+    val transferFieldSelfPhoneWarning: String
+    val transferFieldAmountExceedsWarning: String
+    val transferConfirmDialogTitle: String
+    val transferConfirmDialogBody: (String, String) -> String
+    val transferConfirmGenerateCta: String
+    val transferActiveExpiryWarning: String
+    val transferReceiveWarningTitle: String
+    val transferReceiveWarningBody: String
 }
 
 fun stringsFor(language: AppLanguage): AppStrings =

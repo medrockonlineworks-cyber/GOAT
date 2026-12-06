@@ -696,6 +696,28 @@ interface BirrTapDao {
     }
 
     /**
+     * Atomically locks one-time Gift Code generation for an invited user in `used_verification_codes`
+     * (both device-level and phone-level keys). Because `used_verification_codes` uses PRIMARY KEY
+     * ABORT and is never cleared on account reset, an invited person can generate a Gift Code
+     * strictly ONE TIME ONLY to send back to their inviter.
+     */
+    @Transaction
+    suspend fun recordOneTimeInviterGiftCodeGeneratedTransaction(
+        deviceLockKey: String,
+        phoneLockKey: String,
+    ): Boolean {
+        if (deviceLockKey.isBlank() || phoneLockKey.isBlank()) return false
+        if (countUsedCode(deviceLockKey) > 0 || countUsedCode(phoneLockKey) > 0) {
+            return false
+        }
+        insertUsedCode(UsedVerificationCodeEntity(code = deviceLockKey, txId = 0))
+        if (phoneLockKey != deviceLockKey) {
+            insertUsedCode(UsedVerificationCodeEntity(code = phoneLockKey, txId = 0))
+        }
+        return true
+    }
+
+    /**
      * Atomically redeems an invite gift bonus code once per invited user's phone key.
      * Credits [bonusCoins] (5 GOAT Coins) and records the dedupe key in `used_verification_codes`
      * so the same invited friend can never grant a second bonus.
@@ -736,5 +758,490 @@ interface BirrTapDao {
         val insertedId = insertWalletTransaction(tx).toInt()
         insertUsedCode(UsedVerificationCodeEntity(code = canonicalDedupeKey, txId = insertedId))
         return tx.copy(id = insertedId)
+    }
+
+    // --- VIP Wallet Money Transfer System ---
+
+    @Query("SELECT * FROM vip_money_transfers ORDER BY createdAtMs DESC")
+    fun observeVipTransfers(): Flow<List<VipMoneyTransferEntity>>
+
+    @Query("SELECT * FROM vip_money_transfers ORDER BY createdAtMs DESC")
+    suspend fun getVipTransfersOnce(): List<VipMoneyTransferEntity>
+
+    @Query("SELECT * FROM vip_money_transfers WHERE codeHash = :codeHash AND direction = :direction LIMIT 1")
+    suspend fun getVipTransferByHashAndDirection(codeHash: String, direction: String): VipMoneyTransferEntity?
+
+    @Query("SELECT * FROM vip_money_transfers WHERE codeHash = :codeHash")
+    suspend fun getVipTransfersByHash(codeHash: String): List<VipMoneyTransferEntity>
+
+    @Query("SELECT * FROM vip_money_transfers WHERE direction = 'SENT' AND status = 'PENDING' AND expiresAtMs <= :nowMs")
+    suspend fun getExpiredPendingSentTransfers(nowMs: Long): List<VipMoneyTransferEntity>
+
+    @Query(
+        "SELECT COALESCE(SUM(amountUsd), 0.0) FROM vip_money_transfers " +
+            "WHERE direction = 'SENT' AND status IN ('PENDING', 'EXPIRED')"
+    )
+    fun observeReservedTransferUsd(): Flow<Double>
+
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    suspend fun insertVipTransfer(entity: VipMoneyTransferEntity): Long
+
+    @Query(
+        "UPDATE vip_money_transfers SET status = :newStatus, settledAtMs = :settledAtMs " +
+            "WHERE id = :transferId AND status = :expectedStatus"
+    )
+    suspend fun updateVipTransferStatusIfMatches(
+        transferId: Int,
+        expectedStatus: String,
+        newStatus: String,
+        settledAtMs: Long,
+    ): Int
+
+    @Query(
+        "UPDATE vip_money_transfers SET status = :newStatus, settledAtMs = :settledAtMs " +
+            "WHERE id = :transferId AND status IN ('PENDING', 'EXPIRED')"
+    )
+    suspend fun settlePendingOrExpiredTransfer(
+        transferId: Int,
+        newStatus: String,
+        settledAtMs: Long,
+    ): Int
+
+    @Query("UPDATE wallet_transactions SET status = :status WHERE referenceCode = :referenceCode")
+    suspend fun updateWalletTransactionStatusByRef(referenceCode: String, status: String)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertTransferAuditLog(log: TransferAuditLogEntity): Long
+
+    @Query("SELECT * FROM transfer_audit_logs ORDER BY createdAtMs DESC")
+    fun observeTransferAuditLogs(): Flow<List<TransferAuditLogEntity>>
+
+    @Query("SELECT * FROM transfer_audit_logs ORDER BY createdAtMs DESC")
+    suspend fun getTransferAuditLogsOnce(): List<TransferAuditLogEntity>
+
+    /**
+     * Atomically verifies VIP membership (currentLevel >= 1) and available wallet balance,
+     * reserves the transfer amount from walletFiatUsd, persists the PENDING transfer record,
+     * appends a permanent wallet ledger entry, and records an audit log.
+     *
+     * Returns pair of (created VipMoneyTransferEntity?, errorCode?).
+     */
+    @Transaction
+    suspend fun createVipTransferTransaction(
+        transfer: VipMoneyTransferEntity,
+        todayKey: String,
+    ): Pair<VipMoneyTransferEntity?, String?> {
+        val base = resetDailyIfNeeded(getProfileOnce() ?: UserProfileEntity(lastTapDayKey = todayKey), todayKey)
+        if (base.currentLevel < 1) {
+            insertTransferAuditLog(
+                TransferAuditLogEntity(
+                    transactionId = transfer.transactionId,
+                    codeHashPrefix = transfer.codeHash.take(12),
+                    actorPhoneKey = transfer.senderPhoneKey,
+                    action = "CODE_GENERATED",
+                    outcome = "DENIED",
+                    amountUsd = transfer.amountUsd,
+                    currencyCode = transfer.currencyCode,
+                    details = "Non-VIP account (level=${base.currentLevel}) blocked from generating transfer code",
+                    createdAtMs = transfer.createdAtMs,
+                )
+            )
+            return null to "VIP_REQUIRED"
+        }
+        if (transfer.amountUsd <= 0.0 || transfer.amountLocal <= 0.0) {
+            return null to "INVALID_AMOUNT"
+        }
+        if (transfer.senderPhoneKey.isBlank() || transfer.recipientPhoneKey.isBlank() ||
+            transfer.senderPhoneKey == transfer.recipientPhoneKey
+        ) {
+            return null to "INVALID_RECIPIENT"
+        }
+        if (base.walletFiatUsd + 0.0005 < transfer.amountUsd) {
+            insertTransferAuditLog(
+                TransferAuditLogEntity(
+                    transactionId = transfer.transactionId,
+                    codeHashPrefix = transfer.codeHash.take(12),
+                    actorPhoneKey = transfer.senderPhoneKey,
+                    action = "CODE_GENERATED",
+                    outcome = "DENIED",
+                    amountUsd = transfer.amountUsd,
+                    currencyCode = transfer.currencyCode,
+                    details = "Insufficient available wallet balance",
+                    createdAtMs = transfer.createdAtMs,
+                )
+            )
+            return null to "INSUFFICIENT_BALANCE"
+        }
+
+        // Deduct & reserve atomically from sender's available balance
+        upsertProfile(
+            base.copy(
+                walletFiatUsd = (base.walletFiatUsd - transfer.amountUsd).coerceAtLeast(0.0),
+            )
+        )
+        val insertedId = insertVipTransfer(transfer.copy(status = "PENDING", direction = "SENT")).toInt()
+        insertWalletTransaction(
+            WalletTransactionEntity(
+                referenceCode = transfer.transactionId,
+                type = "TRANSFER_SENT",
+                providerId = "vip_transfer",
+                title = "VIP Transfer Sent",
+                accountHolderName = transfer.recipientPhone,
+                accountIdentifier = "To ${transfer.recipientPhone} • Reserved 24h",
+                coinsDelta = 0,
+                localAmountDelta = -transfer.amountLocal,
+                currencyCode = transfer.currencyCode,
+                usdEquivalent = transfer.amountUsd,
+                status = "PENDING",
+                createdAt = transfer.createdAtMs,
+                userPhone = transfer.senderPhone,
+                description = "Reserved transfer ${transfer.transactionId} for recipient ${transfer.recipientPhone}",
+            )
+        )
+        insertTransferAuditLog(
+            TransferAuditLogEntity(
+                transactionId = transfer.transactionId,
+                codeHashPrefix = transfer.codeHash.take(12),
+                actorPhoneKey = transfer.senderPhoneKey,
+                action = "CODE_GENERATED",
+                outcome = "SUCCESS",
+                amountUsd = transfer.amountUsd,
+                currencyCode = transfer.currencyCode,
+                details = "Reserved ${transfer.amountLocal} ${transfer.currencyCode} for ${transfer.recipientPhoneKey}",
+                createdAtMs = transfer.createdAtMs,
+            )
+        )
+        return transfer.copy(id = insertedId, status = "PENDING", direction = "SENT") to null
+    }
+
+    /**
+     * Atomically redeems a valid, unexpired VIP transfer code for the assigned recipient.
+     * Uses DB-level single-use enforcement (`used_verification_codes` PK ABORT) and conditional
+     * status transitions so double-redemption and race conditions are impossible.
+     */
+    @Transaction
+    suspend fun redeemVipTransferByRecipientTransaction(
+        transactionId: String,
+        codeHash: String,
+        senderPhoneDisplay: String,
+        senderPhoneKey: String,
+        recipientPhoneDisplay: String,
+        recipientPhoneKey: String,
+        amountLocal: Double,
+        currencyCode: String,
+        amountUsd: Double,
+        createdAtMs: Long,
+        expiresAtMs: Long,
+        nowMs: Long,
+        todayKey: String,
+    ): Pair<VipMoneyTransferEntity?, String?> {
+        val dedupeKey = "VIP_TX:$codeHash"
+        val existingRows = getVipTransfersByHash(codeHash)
+        val existingSent = existingRows.firstOrNull { it.direction == "SENT" }
+        val existingReceived = existingRows.firstOrNull { it.direction == "RECEIVED" }
+
+        if (existingReceived != null || existingSent?.status == "RECEIVED") {
+            insertTransferAuditLog(
+                TransferAuditLogEntity(
+                    transactionId = transactionId,
+                    codeHashPrefix = codeHash.take(12),
+                    actorPhoneKey = recipientPhoneKey,
+                    action = "REDEEM_DENIED",
+                    outcome = "DENIED",
+                    amountUsd = amountUsd,
+                    currencyCode = currencyCode,
+                    details = "Duplicate redemption blocked (already received)",
+                    createdAtMs = nowMs,
+                )
+            )
+            return null to "ALREADY_REDEEMED"
+        }
+        if (existingSent?.status == "REFUNDED") {
+            insertTransferAuditLog(
+                TransferAuditLogEntity(
+                    transactionId = transactionId,
+                    codeHashPrefix = codeHash.take(12),
+                    actorPhoneKey = recipientPhoneKey,
+                    action = "REDEEM_DENIED",
+                    outcome = "DENIED",
+                    amountUsd = amountUsd,
+                    currencyCode = currencyCode,
+                    details = "Redemption blocked (code already refunded to sender)",
+                    createdAtMs = nowMs,
+                )
+            )
+            return null to "ALREADY_REFUNDED"
+        }
+        if (countUsedCode(dedupeKey) > 0) {
+            insertTransferAuditLog(
+                TransferAuditLogEntity(
+                    transactionId = transactionId,
+                    codeHashPrefix = codeHash.take(12),
+                    actorPhoneKey = recipientPhoneKey,
+                    action = "REDEEM_DENIED",
+                    outcome = "DENIED",
+                    amountUsd = amountUsd,
+                    currencyCode = currencyCode,
+                    details = "Duplicate redemption blocked by single-use code ledger",
+                    createdAtMs = nowMs,
+                )
+            )
+            return null to "ALREADY_REDEEMED"
+        }
+        if (nowMs >= expiresAtMs || existingSent?.status == "EXPIRED") {
+            if (existingSent != null && existingSent.status == "PENDING") {
+                updateVipTransferStatusIfMatches(existingSent.id, "PENDING", "EXPIRED", 0L)
+                updateWalletTransactionStatusByRef(existingSent.transactionId, "EXPIRED")
+            }
+            insertTransferAuditLog(
+                TransferAuditLogEntity(
+                    transactionId = transactionId,
+                    codeHashPrefix = codeHash.take(12),
+                    actorPhoneKey = recipientPhoneKey,
+                    action = "REDEEM_DENIED",
+                    outcome = "DENIED",
+                    amountUsd = amountUsd,
+                    currencyCode = currencyCode,
+                    details = "Recipient attempted to claim expired transfer code",
+                    createdAtMs = nowMs,
+                )
+            )
+            return null to "CODE_EXPIRED"
+        }
+
+        // If sender's row exists locally, atomically transition it PENDING -> RECEIVED
+        if (existingSent != null) {
+            val updated = updateVipTransferStatusIfMatches(existingSent.id, "PENDING", "RECEIVED", nowMs)
+            if (updated != 1) {
+                return null to "ALREADY_REDEEMED"
+            }
+            updateWalletTransactionStatusByRef(existingSent.transactionId, "COMPLETED")
+        }
+
+        val base = resetDailyIfNeeded(getProfileOnce() ?: UserProfileEntity(lastTapDayKey = todayKey), todayKey)
+        upsertProfile(
+            base.copy(
+                walletFiatUsd = base.walletFiatUsd + amountUsd,
+            )
+        )
+
+        val walletTx = WalletTransactionEntity(
+            referenceCode = "$transactionId-RCV",
+            type = "TRANSFER_RECEIVED",
+            providerId = "vip_transfer",
+            title = "VIP Transfer Received",
+            accountHolderName = senderPhoneDisplay,
+            accountIdentifier = "From $senderPhoneDisplay • Ref $transactionId",
+            coinsDelta = 0,
+            localAmountDelta = amountLocal,
+            currencyCode = currencyCode,
+            usdEquivalent = amountUsd,
+            status = "COMPLETED",
+            createdAt = nowMs,
+            userPhone = recipientPhoneDisplay,
+            description = "Claimed VIP wallet transfer $transactionId from $senderPhoneDisplay",
+        )
+        val walletTxId = insertWalletTransaction(walletTx).toInt()
+        insertUsedCode(UsedVerificationCodeEntity(code = dedupeKey, txId = walletTxId, usedAt = nowMs))
+
+        val receivedRow = VipMoneyTransferEntity(
+            transactionId = transactionId,
+            codeHash = codeHash,
+            transferCode = "",
+            direction = "RECEIVED",
+            senderPhone = existingSent?.senderPhone ?: senderPhoneDisplay,
+            senderPhoneKey = senderPhoneKey,
+            recipientPhone = recipientPhoneDisplay,
+            recipientPhoneKey = recipientPhoneKey,
+            amountLocal = amountLocal,
+            currencyCode = currencyCode,
+            amountUsd = amountUsd,
+            status = "RECEIVED",
+            createdAtMs = createdAtMs,
+            expiresAtMs = expiresAtMs,
+            settledAtMs = nowMs,
+        )
+        val insertedTransferId = insertVipTransfer(receivedRow).toInt()
+
+        insertTransferAuditLog(
+            TransferAuditLogEntity(
+                transactionId = transactionId,
+                codeHashPrefix = codeHash.take(12),
+                actorPhoneKey = recipientPhoneKey,
+                action = "TRANSFER_RECEIVED",
+                outcome = "SUCCESS",
+                amountUsd = amountUsd,
+                currencyCode = currencyCode,
+                details = "Recipient $recipientPhoneKey claimed $amountLocal $currencyCode from $senderPhoneKey",
+                createdAtMs = nowMs,
+            )
+        )
+        return receivedRow.copy(id = insertedTransferId) to null
+    }
+
+    /**
+     * Atomically refunds an expired unclaimed VIP transfer back to the original sender
+     * after the 24-hour window has elapsed.
+     */
+    @Transaction
+    suspend fun refundExpiredVipTransferBySenderTransaction(
+        transactionId: String,
+        codeHash: String,
+        actorPhoneDisplay: String,
+        actorPhoneKey: String,
+        expiresAtMs: Long,
+        nowMs: Long,
+        todayKey: String,
+    ): Pair<VipMoneyTransferEntity?, String?> {
+        val dedupeKey = "VIP_TX:$codeHash"
+        val sentRow = getVipTransferByHashAndDirection(codeHash, "SENT")
+
+        if (sentRow == null || sentRow.senderPhoneKey != actorPhoneKey) {
+            insertTransferAuditLog(
+                TransferAuditLogEntity(
+                    transactionId = transactionId,
+                    codeHashPrefix = codeHash.take(12),
+                    actorPhoneKey = actorPhoneKey,
+                    action = "REFUND_DENIED",
+                    outcome = "DENIED",
+                    amountUsd = 0.0,
+                    currencyCode = "",
+                    details = "Unauthorized or unknown transfer refund attempt",
+                    createdAtMs = nowMs,
+                )
+            )
+            return null to "UNAUTHORIZED_REFUND"
+        }
+
+        if (sentRow.status == "RECEIVED") {
+            insertTransferAuditLog(
+                TransferAuditLogEntity(
+                    transactionId = transactionId,
+                    codeHashPrefix = codeHash.take(12),
+                    actorPhoneKey = actorPhoneKey,
+                    action = "REFUND_DENIED",
+                    outcome = "DENIED",
+                    amountUsd = sentRow.amountUsd,
+                    currencyCode = sentRow.currencyCode,
+                    details = "Refund blocked because transfer was already claimed by recipient",
+                    createdAtMs = nowMs,
+                )
+            )
+            return null to "ALREADY_REDEEMED"
+        }
+
+        if (sentRow.status == "REFUNDED" || countUsedCode(dedupeKey) > 0) {
+            insertTransferAuditLog(
+                TransferAuditLogEntity(
+                    transactionId = transactionId,
+                    codeHashPrefix = codeHash.take(12),
+                    actorPhoneKey = actorPhoneKey,
+                    action = "REFUND_DENIED",
+                    outcome = "DENIED",
+                    amountUsd = sentRow.amountUsd,
+                    currencyCode = sentRow.currencyCode,
+                    details = "Duplicate refund blocked",
+                    createdAtMs = nowMs,
+                )
+            )
+            return null to "ALREADY_REFUNDED"
+        }
+
+        val effectiveExpiryMs = max(sentRow.expiresAtMs, expiresAtMs)
+        if (nowMs < effectiveExpiryMs) {
+            insertTransferAuditLog(
+                TransferAuditLogEntity(
+                    transactionId = transactionId,
+                    codeHashPrefix = codeHash.take(12),
+                    actorPhoneKey = actorPhoneKey,
+                    action = "REFUND_DENIED",
+                    outcome = "DENIED",
+                    amountUsd = sentRow.amountUsd,
+                    currencyCode = sentRow.currencyCode,
+                    details = "Early refund rejected before 24-hour expiration",
+                    createdAtMs = nowMs,
+                )
+            )
+            return null to "REFUND_TOO_EARLY"
+        }
+
+        val updated = settlePendingOrExpiredTransfer(sentRow.id, "REFUNDED", nowMs)
+        if (updated != 1) {
+            return null to "ALREADY_REFUNDED"
+        }
+
+        val base = resetDailyIfNeeded(getProfileOnce() ?: UserProfileEntity(lastTapDayKey = todayKey), todayKey)
+        upsertProfile(
+            base.copy(
+                walletFiatUsd = base.walletFiatUsd + sentRow.amountUsd,
+            )
+        )
+
+        updateWalletTransactionStatusByRef(sentRow.transactionId, "REFUNDED")
+        val refundTx = WalletTransactionEntity(
+            referenceCode = "${sentRow.transactionId}-REF",
+            type = "TRANSFER_REFUNDED",
+            providerId = "vip_transfer",
+            title = "VIP Transfer Refunded",
+            accountHolderName = sentRow.recipientPhone,
+            accountIdentifier = "Expired transfer recovered • Ref ${sentRow.transactionId}",
+            coinsDelta = 0,
+            localAmountDelta = sentRow.amountLocal,
+            currencyCode = sentRow.currencyCode,
+            usdEquivalent = sentRow.amountUsd,
+            status = "COMPLETED",
+            createdAt = nowMs,
+            userPhone = actorPhoneDisplay,
+            description = "Recovered unclaimed expired transfer ${sentRow.transactionId} (${sentRow.amountLocal} ${sentRow.currencyCode})",
+        )
+        val refundTxId = insertWalletTransaction(refundTx).toInt()
+        insertUsedCode(UsedVerificationCodeEntity(code = dedupeKey, txId = refundTxId, usedAt = nowMs))
+
+        insertTransferAuditLog(
+            TransferAuditLogEntity(
+                transactionId = sentRow.transactionId,
+                codeHashPrefix = codeHash.take(12),
+                actorPhoneKey = actorPhoneKey,
+                action = "TRANSFER_REFUNDED",
+                outcome = "SUCCESS",
+                amountUsd = sentRow.amountUsd,
+                currencyCode = sentRow.currencyCode,
+                details = "Sender $actorPhoneKey recovered ${sentRow.amountLocal} ${sentRow.currencyCode} after 24h expiration",
+                createdAtMs = nowMs,
+            )
+        )
+        return sentRow.copy(status = "REFUNDED", settledAtMs = nowMs) to null
+    }
+
+    /**
+     * Atomically marks any PENDING sent transfers whose 24-hour deadline has passed as EXPIRED
+     * and writes audit logs for each newly expired transfer.
+     */
+    @Transaction
+    suspend fun syncExpiredVipTransfersTransaction(nowMs: Long): List<VipMoneyTransferEntity> {
+        val expiredList = getExpiredPendingSentTransfers(nowMs)
+        if (expiredList.isEmpty()) return emptyList()
+        val transitioned = mutableListOf<VipMoneyTransferEntity>()
+        for (item in expiredList) {
+            val updated = updateVipTransferStatusIfMatches(item.id, "PENDING", "EXPIRED", 0L)
+            if (updated == 1) {
+                updateWalletTransactionStatusByRef(item.transactionId, "EXPIRED")
+                insertTransferAuditLog(
+                    TransferAuditLogEntity(
+                        transactionId = item.transactionId,
+                        codeHashPrefix = item.codeHash.take(12),
+                        actorPhoneKey = item.senderPhoneKey,
+                        action = "TRANSFER_EXPIRED",
+                        outcome = "SUCCESS",
+                        amountUsd = item.amountUsd,
+                        currencyCode = item.currencyCode,
+                        details = "Transfer expired after 24h unclaimed; eligible for sender refund",
+                        createdAtMs = nowMs,
+                    )
+                )
+                transitioned.add(item.copy(status = "EXPIRED"))
+            }
+        }
+        return transitioned
     }
 }

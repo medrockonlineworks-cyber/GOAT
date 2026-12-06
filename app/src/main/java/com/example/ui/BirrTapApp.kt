@@ -31,7 +31,9 @@ import androidx.compose.material.icons.outlined.TaskAlt
 import androidx.compose.material.icons.outlined.TouchApp
 import androidx.compose.material.icons.rounded.AccountBalanceWallet
 import androidx.compose.material.icons.rounded.AdminPanelSettings
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.EmojiEvents
+import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.SportsEsports
 import androidx.compose.material.icons.rounded.SystemUpdate
@@ -681,6 +683,90 @@ private fun AuthenticatedBirrTapShell(
                         }
                     }
 
+                    val activeTransferNotif = uiState.transferNotification
+                    if (activeTransferNotif != null && !isAdminRoute) {
+                        val notifAccent = when (activeTransferNotif.type) {
+                            "TRANSFER_RECEIVED", "TRANSFER_REFUNDED" -> extended.emerald
+                            "TRANSFER_EXPIRED" -> Color(0xFFFFB74D)
+                            else -> extended.gold
+                        }
+                        val notifTitle = when (activeTransferNotif.type) {
+                            "TRANSFER_SENT" -> strings.transferNotifGeneratedTitle
+                            "TRANSFER_RECEIVED" -> strings.transferNotifReceivedTitle
+                            "TRANSFER_EXPIRED" -> strings.transferNotifExpiredTitle
+                            "TRANSFER_REFUNDED" -> strings.transferNotifRefundedTitle
+                            else -> strings.transferMoneyTitle
+                        }
+                        val notifBody = when (activeTransferNotif.type) {
+                            "TRANSFER_SENT" -> strings.transferNotifGeneratedBody(
+                                activeTransferNotif.amountFormatted,
+                                activeTransferNotif.counterpartyPhone,
+                            )
+                            "TRANSFER_RECEIVED" -> strings.transferNotifReceivedBody(
+                                activeTransferNotif.amountFormatted,
+                                activeTransferNotif.transactionId,
+                            )
+                            "TRANSFER_EXPIRED" -> strings.transferNotifExpiredBody(
+                                activeTransferNotif.amountFormatted,
+                                activeTransferNotif.transactionId,
+                            )
+                            "TRANSFER_REFUNDED" -> strings.transferNotifRefundedBody(
+                                activeTransferNotif.amountFormatted,
+                                activeTransferNotif.transactionId,
+                            )
+                            else -> activeTransferNotif.amountFormatted
+                        }
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = notifAccent.copy(alpha = 0.14f),
+                            border = BorderStroke(1.dp, notifAccent.copy(alpha = 0.65f)),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 6.dp)
+                                .testTag("vip_transfer_in_app_notification"),
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.NotificationsActive,
+                                    contentDescription = notifTitle,
+                                    tint = notifAccent,
+                                    modifier = Modifier.size(20.dp),
+                                )
+                                Spacer(modifier = Modifier.width(10.dp))
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = notifTitle,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = notifAccent,
+                                    )
+                                    Text(
+                                        text = notifBody,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                    )
+                                }
+                                IconButton(
+                                    onClick = viewModel::dismissTransferNotification,
+                                    modifier = Modifier
+                                        .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                                        .testTag("dismiss_transfer_notification_button"),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Close,
+                                        contentDescription = strings.cancelCta,
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                            }
+                        }
+                    }
+
                     BirrTapNavHost(
                         navController = navController,
                         uiState = uiState,
@@ -774,6 +860,10 @@ private fun BirrTapNavHost(
                 onExchangeCurrencyToCoins = viewModel::exchangeCurrencyToCoins,
                 onPurchaseTaps = viewModel::purchaseTaps,
                 onSubmitCurrencyWithdrawal = viewModel::submitCurrencyWithdrawal,
+                onGenerateVipTransfer = viewModel::generateVipTransfer,
+                onRedeemOrRefundVipTransfer = viewModel::redeemOrRefundVipTransfer,
+                onSyncExpiredVipTransfers = viewModel::syncExpiredVipTransfers,
+                onNavigateToLevels = { onNavigateToTab(BirrTapRoutes.TASKS) },
                 onDismissReceipt = viewModel::dismissTransactionReceipt,
             )
         }

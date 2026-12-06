@@ -48,6 +48,7 @@ data class UserPreferences(
     val boundInviterName: String = "",
     val boundInviterPhone: String = "",
     val generatedGiftCodeForInviter: String = "",
+    val inviterGiftCodeGeneratedOnce: Boolean = false,
 ) {
     val hasRegisteredAccount: Boolean
         get() = registeredPhone.isNotBlank() && registeredPasswordHash.isNotBlank()
@@ -57,6 +58,9 @@ data class UserPreferences(
 
     val hasBoundInviter: Boolean
         get() = boundInviterName.isNotBlank() && boundInviterPhone.isNotBlank() && generatedGiftCodeForInviter.isNotBlank()
+
+    val hasUsedOneTimeGiftGeneration: Boolean
+        get() = inviterGiftCodeGeneratedOnce || hasBoundInviter
 }
 
 class UserPreferencesRepository(private val context: Context) {
@@ -87,6 +91,7 @@ class UserPreferencesRepository(private val context: Context) {
         val BOUND_INVITER_NAME = stringPreferencesKey("bound_inviter_name")
         val BOUND_INVITER_PHONE = stringPreferencesKey("bound_inviter_phone")
         val GENERATED_GIFT_CODE_FOR_INVITER = stringPreferencesKey("generated_gift_code_for_inviter")
+        val INVITER_GIFT_CODE_GENERATED_ONCE = booleanPreferencesKey("inviter_gift_code_generated_once")
     }
 
     private val detectedIso: String by lazy {
@@ -130,6 +135,8 @@ class UserPreferencesRepository(private val context: Context) {
             boundInviterName = prefs[Keys.BOUND_INVITER_NAME].orEmpty(),
             boundInviterPhone = prefs[Keys.BOUND_INVITER_PHONE].orEmpty(),
             generatedGiftCodeForInviter = prefs[Keys.GENERATED_GIFT_CODE_FOR_INVITER].orEmpty(),
+            inviterGiftCodeGeneratedOnce = (prefs[Keys.INVITER_GIFT_CODE_GENERATED_ONCE] ?: false) ||
+                !prefs[Keys.GENERATED_GIFT_CODE_FOR_INVITER].isNullOrBlank(),
         )
     }.catch {
         emit(UserPreferences())
@@ -216,9 +223,8 @@ class UserPreferencesRepository(private val context: Context) {
             prefs.remove(Keys.WITHDRAWAL_ACC_NO)
             prefs.remove(Keys.WITHDRAWAL_ACC_NAME)
             prefs.remove(Keys.REMEMBERED_PASSWORD_CIPHER)
-            prefs.remove(Keys.BOUND_INVITER_NAME)
-            prefs.remove(Keys.BOUND_INVITER_PHONE)
-            prefs.remove(Keys.GENERATED_GIFT_CODE_FOR_INVITER)
+            // Preserve BOUND_INVITER_* and INVITER_GIFT_CODE_GENERATED_ONCE permanently so an invited
+            // user/device can generate a Gift Code for their inviter strictly ONE TIME ONLY.
         }
     }
 
@@ -228,9 +234,14 @@ class UserPreferencesRepository(private val context: Context) {
         generatedGiftCode: String,
     ) {
         context.goatDataStore.edit { prefs ->
-            prefs[Keys.BOUND_INVITER_NAME] = inviterName.trim()
-            prefs[Keys.BOUND_INVITER_PHONE] = inviterPhone.trim()
-            prefs[Keys.GENERATED_GIFT_CODE_FOR_INVITER] = generatedGiftCode.trim()
+            val alreadyLocked = (prefs[Keys.INVITER_GIFT_CODE_GENERATED_ONCE] ?: false) ||
+                !prefs[Keys.GENERATED_GIFT_CODE_FOR_INVITER].isNullOrBlank()
+            if (!alreadyLocked) {
+                prefs[Keys.BOUND_INVITER_NAME] = inviterName.trim()
+                prefs[Keys.BOUND_INVITER_PHONE] = inviterPhone.trim()
+                prefs[Keys.GENERATED_GIFT_CODE_FOR_INVITER] = generatedGiftCode.trim()
+                prefs[Keys.INVITER_GIFT_CODE_GENERATED_ONCE] = true
+            }
         }
     }
 

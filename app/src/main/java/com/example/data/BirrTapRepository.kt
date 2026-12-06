@@ -6,8 +6,10 @@ import com.example.auth.InviteGiftCodeEngine
 import com.example.auth.InviterCodeDecodeResult
 import com.example.auth.PasswordSecurity
 import com.example.auth.SecureCredentialVault
+import com.example.auth.TransferCodeDecodeResult
 import com.example.auth.VerificationCodeEngine
 import com.example.auth.VerificationResult
+import com.example.auth.VipTransferCodeEngine
 import com.example.domain.CountryRegistry
 import com.example.domain.PaymentCatalog
 import com.example.domain.PaymentProvider
@@ -22,6 +24,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.text.SimpleDateFormat
@@ -62,16 +66,29 @@ data class InviterAppliedOutcome(
     val generatedGiftCode: String,
 )
 
+data class VipTransferSettleOutcome(
+    val transfer: VipMoneyTransferEntity,
+    val isRefund: Boolean,
+)
+
 class BirrTapRepository(
     private val appContext: Context,
     private val dao: BirrTapDao,
     private val preferencesRepository: UserPreferencesRepository,
 ) {
+    private val transferMutex = Mutex()
+
     val profileFlow: Flow<UserProfileEntity?> = dao.observeProfile()
         .catch { emit(null) }
     val savedAccountsFlow: Flow<List<SavedPayoutAccountEntity>> = dao.observeSavedAccounts()
         .catch { emit(emptyList()) }
     val walletTransactionsFlow: Flow<List<WalletTransactionEntity>> = dao.observeWalletTransactions()
+        .catch { emit(emptyList()) }
+    val vipTransfersFlow: Flow<List<VipMoneyTransferEntity>> = dao.observeVipTransfers()
+        .catch { emit(emptyList()) }
+    val reservedTransferUsdFlow: Flow<Double> = dao.observeReservedTransferUsd()
+        .catch { emit(0.0) }
+    val transferAuditLogsFlow: Flow<List<TransferAuditLogEntity>> = dao.observeTransferAuditLogs()
         .catch { emit(emptyList()) }
     val leaderboardPeersFlow: Flow<List<LeaderboardPeerEntity>> = dao.observeLeaderboardPeers()
         .catch { emit(emptyList()) }
@@ -851,14 +868,22 @@ class BirrTapRepository(
     suspend fun setRequireTaskForWithdraw(required: Boolean) =
         preferencesRepository.setRequireTaskForWithdraw(required)
 
-    suspend fun applyInviterCode(rawInviterCode: String): Result<InviterAppliedOutcome> {
+    private val inviteGiftMutex = Mutex()
+
+    suspend fun applyInviterCode(rawInviterCode: String): Result<InviterAppliedOutcome> = inviteGiftMutex.withLock {
         val prefs = preferencesRepository.preferencesFlow.first()
         val myPhone = prefs.registeredPhone.trim()
         if (myPhone.isEmpty()) {
-            return Result.failure(IllegalStateException("NO_ACCOUNT_PHONE"))
+            return@withLock Result.failure(IllegalStateException("NO_ACCOUNT_PHONE"))
         }
-        if (prefs.hasBoundInviter) {
-            return Result.failure(IllegalStateException("ALREADY_BOUND_INVITER"))
+        val deviceLockKey = InviteGiftCodeEngine.DEVICE_INVITE_GENERATION_LOCK_KEY
+        val phoneLockKey = InviteGiftCodeEngine.phoneInviteGenerationLockKey(myPhone)
+        if (
+            prefs.hasUsedOneTimeGiftGeneration ||
+            dao.countUsedCode(deviceLockKey) > 0 ||
+            dao.countUsedCode(phoneLockKey) > 0
+        ) {
+            return@withLock Result.failure(IllegalStateException("ALREADY_BOUND_INVITER"))
         }
 
         val decodeResult = withContext(Dispatchers.Default) {
@@ -867,7 +892,7 @@ class BirrTapRepository(
                 currentUserPhone = myPhone,
             )
         }
-        return when (decodeResult) {
+        when (decodeResult) {
             InviterCodeDecodeResult.InvalidFormat -> {
                 Result.failure(IllegalArgumentException("INVITER_CODE_INVALID"))
             }
@@ -884,7 +909,14 @@ class BirrTapRepository(
                     )
                 }
                 if (giftCode.isBlank()) {
-                    return Result.failure(IllegalStateException("INVITER_CODE_INVALID"))
+                    return@withLock Result.failure(IllegalStateException("INVITER_CODE_INVALID"))
+                }
+                val lockedOnce = dao.recordOneTimeInviterGiftCodeGeneratedTransaction(
+                    deviceLockKey = deviceLockKey,
+                    phoneLockKey = phoneLockKey,
+                )
+                if (!lockedOnce) {
+                    return@withLock Result.failure(IllegalStateException("ALREADY_BOUND_INVITER"))
                 }
                 preferencesRepository.saveBoundInviter(
                     inviterName = decodeResult.info.inviterName,
@@ -940,6 +972,280 @@ class BirrTapRepository(
                 Result.success(tx)
             }
         }
+    }
+
+    // --- VIP Wallet Money Transfer System ---
+
+    /**
+     * Generates a cryptographically signed, recipient-bound, 24-hour VIP transfer code
+     * and atomically reserves the transfer amount from the sender's available wallet balance.
+     */
+    suspend fun generateVipTransfer(
+        recipientPhone: String,
+        localAmount: Double,
+        country: SupportedCountry,
+        nowMs: Long = System.currentTimeMillis(),
+    ): Result<VipMoneyTransferEntity> = transferMutex.withLock {
+        val prefs = preferencesRepository.preferencesFlow.first()
+        val senderPhone = prefs.registeredPhone.trim()
+        val senderKey = VipTransferCodeEngine.normalizePhoneKey(senderPhone)
+        if (senderKey.isEmpty()) {
+            return@withLock Result.failure(IllegalStateException("NO_ACCOUNT_PHONE"))
+        }
+
+        // Backend VIP eligibility check (also strictly enforced atomically inside DAO transaction)
+        val profile = dao.getProfileOnce() ?: UserProfileEntity(lastTapDayKey = currentDayKey())
+        if (profile.currentLevel < 1) {
+            dao.insertTransferAuditLog(
+                TransferAuditLogEntity(
+                    transactionId = "BLOCKED",
+                    codeHashPrefix = "",
+                    actorPhoneKey = senderKey,
+                    action = "CODE_GENERATED",
+                    outcome = "DENIED",
+                    amountUsd = 0.0,
+                    currencyCode = country.currencyCode,
+                    details = "Non-VIP user (level=${profile.currentLevel}) cannot generate transfer codes",
+                    createdAtMs = nowMs,
+                )
+            )
+            return@withLock Result.failure(IllegalStateException("VIP_REQUIRED"))
+        }
+
+        if (!VipTransferCodeEngine.isValidRecipientPhone(recipientPhone)) {
+            return@withLock Result.failure(IllegalArgumentException("INVALID_RECIPIENT_PHONE"))
+        }
+        val recipientKey = VipTransferCodeEngine.normalizePhoneKey(recipientPhone)
+        if (recipientKey == senderKey) {
+            return@withLock Result.failure(IllegalArgumentException("SELF_TRANSFER_NOT_ALLOWED"))
+        }
+        if (!localAmount.isFinite() || localAmount <= 0.0) {
+            return@withLock Result.failure(IllegalArgumentException("INVALID_AMOUNT"))
+        }
+        val usdAmount = country.localToUsd(localAmount)
+        if (!usdAmount.isFinite() || usdAmount < VipTransferCodeEngine.MIN_TRANSFER_USD) {
+            return@withLock Result.failure(IllegalArgumentException("INVALID_AMOUNT"))
+        }
+
+        val generated = withContext(Dispatchers.Default) {
+            VipTransferCodeEngine.generateTransferCode(
+                senderPhone = senderPhone,
+                recipientPhone = recipientPhone.trim(),
+                amountLocal = localAmount,
+                currencyCode = country.currencyCode,
+                amountUsd = usdAmount,
+                nowMs = nowMs,
+            )
+        } ?: return@withLock Result.failure(IllegalArgumentException("INVALID_AMOUNT"))
+
+        val entity = VipMoneyTransferEntity(
+            transactionId = generated.transactionId,
+            codeHash = generated.codeHash,
+            transferCode = generated.transferCode,
+            direction = "SENT",
+            senderPhone = generated.senderPhone,
+            senderPhoneKey = generated.senderPhoneKey,
+            recipientPhone = generated.recipientPhone,
+            recipientPhoneKey = generated.recipientPhoneKey,
+            amountLocal = generated.amountLocal,
+            currencyCode = generated.currencyCode,
+            amountUsd = generated.amountUsd,
+            status = "PENDING",
+            createdAtMs = generated.createdAtMs,
+            expiresAtMs = generated.expiresAtMs,
+            settledAtMs = 0L,
+        )
+
+        val (created, errorCode) = dao.createVipTransferTransaction(
+            transfer = entity,
+            todayKey = currentDayKey(),
+        )
+        if (created == null) {
+            return@withLock Result.failure(IllegalStateException(errorCode ?: "TRANSFER_FAILED"))
+        }
+
+        if (prefs.transactionAlertsEnabled) {
+            runCatching {
+                GoatNotificationHelper.showTransactionProcessed(
+                    context = appContext,
+                    language = prefs.language,
+                    txId = created.id + 5000,
+                    txType = "TRANSFER_SENT",
+                    referenceCode = created.transactionId,
+                    methodLabel = created.recipientPhone,
+                    amountSummary = formatTxLocalAmount(created.amountLocal, created.currencyCode),
+                )
+            }
+        }
+        Result.success(created)
+    }
+
+    /**
+     * Validates and settles a VIP transfer code based on the authenticated user's phone relationship:
+     * - If the user is the assigned recipient: claims the transfer before the 24-hour expiry.
+     * - If the user is the original sender: refunds the unclaimed transfer strictly after the 24-hour expiry.
+     * - Any other phone number is rejected and logged in the immutable audit trail.
+     */
+    suspend fun redeemOrRefundVipTransfer(
+        rawCode: String,
+        nowMs: Long = System.currentTimeMillis(),
+    ): Result<VipTransferSettleOutcome> = transferMutex.withLock {
+        syncExpiredVipTransfersLocked(nowMs)
+
+        val prefs = preferencesRepository.preferencesFlow.first()
+        val actorPhone = prefs.registeredPhone.trim()
+        val actorKey = VipTransferCodeEngine.normalizePhoneKey(actorPhone)
+        if (actorKey.isEmpty()) {
+            return@withLock Result.failure(IllegalStateException("NO_ACCOUNT_PHONE"))
+        }
+
+        val decodeResult = withContext(Dispatchers.Default) {
+            VipTransferCodeEngine.decodeTransferCode(rawCode)
+        }
+        val decoded = when (decodeResult) {
+            TransferCodeDecodeResult.InvalidFormat -> {
+                return@withLock Result.failure(IllegalArgumentException("TRANSFER_CODE_INVALID"))
+            }
+            TransferCodeDecodeResult.TamperedSignature -> {
+                dao.insertTransferAuditLog(
+                    TransferAuditLogEntity(
+                        transactionId = "TAMPERED",
+                        codeHashPrefix = VipTransferCodeEngine.sha256Hex(rawCode.trim()).take(12),
+                        actorPhoneKey = actorKey,
+                        action = "REDEEM_DENIED",
+                        outcome = "DENIED",
+                        amountUsd = 0.0,
+                        currencyCode = "",
+                        details = "Invalid cryptographic signature on submitted transfer code",
+                        createdAtMs = nowMs,
+                    )
+                )
+                return@withLock Result.failure(IllegalArgumentException("TRANSFER_CODE_INVALID"))
+            }
+            is TransferCodeDecodeResult.Valid -> decodeResult.data
+        }
+
+        when {
+            actorKey == decoded.recipientPhoneKey -> {
+                val (received, errorCode) = dao.redeemVipTransferByRecipientTransaction(
+                    transactionId = decoded.transactionId,
+                    codeHash = decoded.codeHash,
+                    senderPhoneDisplay = decoded.senderPhoneKey,
+                    senderPhoneKey = decoded.senderPhoneKey,
+                    recipientPhoneDisplay = actorPhone,
+                    recipientPhoneKey = actorKey,
+                    amountLocal = decoded.amountLocal,
+                    currencyCode = decoded.currencyCode,
+                    amountUsd = decoded.amountUsd,
+                    createdAtMs = decoded.createdAtMs,
+                    expiresAtMs = decoded.expiresAtMs,
+                    nowMs = nowMs,
+                    todayKey = currentDayKey(),
+                )
+                if (received == null) {
+                    return@withLock Result.failure(IllegalStateException(errorCode ?: "REDEEM_FAILED"))
+                }
+                if (prefs.transactionAlertsEnabled) {
+                    runCatching {
+                        GoatNotificationHelper.showTransactionProcessed(
+                            context = appContext,
+                            language = prefs.language,
+                            txId = received.id + 6000,
+                            txType = "TRANSFER_RECEIVED",
+                            referenceCode = received.transactionId,
+                            methodLabel = received.senderPhone,
+                            amountSummary = formatTxLocalAmount(received.amountLocal, received.currencyCode),
+                        )
+                    }
+                }
+                Result.success(VipTransferSettleOutcome(transfer = received, isRefund = false))
+            }
+
+            actorKey == decoded.senderPhoneKey -> {
+                val (refunded, errorCode) = dao.refundExpiredVipTransferBySenderTransaction(
+                    transactionId = decoded.transactionId,
+                    codeHash = decoded.codeHash,
+                    actorPhoneDisplay = actorPhone,
+                    actorPhoneKey = actorKey,
+                    expiresAtMs = decoded.expiresAtMs,
+                    nowMs = nowMs,
+                    todayKey = currentDayKey(),
+                )
+                if (refunded == null) {
+                    val codeWithCountdown = if (errorCode == "REFUND_TOO_EARLY") {
+                        val remainingMs = (decoded.expiresAtMs - nowMs).coerceAtLeast(1_000L)
+                        "REFUND_TOO_EARLY:$remainingMs"
+                    } else {
+                        errorCode ?: "REFUND_FAILED"
+                    }
+                    return@withLock Result.failure(IllegalStateException(codeWithCountdown))
+                }
+                if (prefs.transactionAlertsEnabled) {
+                    runCatching {
+                        GoatNotificationHelper.showTransactionProcessed(
+                            context = appContext,
+                            language = prefs.language,
+                            txId = refunded.id + 7000,
+                            txType = "TRANSFER_REFUNDED",
+                            referenceCode = refunded.transactionId,
+                            methodLabel = refunded.recipientPhone,
+                            amountSummary = formatTxLocalAmount(refunded.amountLocal, refunded.currencyCode),
+                        )
+                    }
+                }
+                Result.success(VipTransferSettleOutcome(transfer = refunded, isRefund = true))
+            }
+
+            else -> {
+                dao.insertTransferAuditLog(
+                    TransferAuditLogEntity(
+                        transactionId = decoded.transactionId,
+                        codeHashPrefix = decoded.codeHash.take(12),
+                        actorPhoneKey = actorKey,
+                        action = "REDEEM_DENIED",
+                        outcome = "DENIED",
+                        amountUsd = decoded.amountUsd,
+                        currencyCode = decoded.currencyCode,
+                        details = "Authenticated phone ($actorKey) does not match assigned recipient or original sender",
+                        createdAtMs = nowMs,
+                    )
+                )
+                Result.failure(IllegalArgumentException("WRONG_PHONE_NUMBER"))
+            }
+        }
+    }
+
+    /**
+     * Transitions any PENDING sent transfers past their 24-hour deadline to EXPIRED
+     * and dispatches expiration notifications so senders know they can recover their funds.
+     */
+    suspend fun syncExpiredVipTransfers(
+        nowMs: Long = System.currentTimeMillis(),
+    ): List<VipMoneyTransferEntity> = transferMutex.withLock {
+        syncExpiredVipTransfersLocked(nowMs)
+    }
+
+    private suspend fun syncExpiredVipTransfersLocked(nowMs: Long): List<VipMoneyTransferEntity> {
+        val newlyExpired = dao.syncExpiredVipTransfersTransaction(nowMs)
+        if (newlyExpired.isNotEmpty()) {
+            val prefs = preferencesRepository.preferencesFlow.first()
+            if (prefs.transactionAlertsEnabled) {
+                newlyExpired.forEach { expired ->
+                    runCatching {
+                        GoatNotificationHelper.showTransactionProcessed(
+                            context = appContext,
+                            language = prefs.language,
+                            txId = expired.id + 8000,
+                            txType = "TRANSFER_EXPIRED",
+                            referenceCode = expired.transactionId,
+                            methodLabel = expired.recipientPhone,
+                            amountSummary = formatTxLocalAmount(expired.amountLocal, expired.currencyCode),
+                        )
+                    }
+                }
+            }
+        }
+        return newlyExpired
     }
 
     private fun startOfTodayMillis(): Long {

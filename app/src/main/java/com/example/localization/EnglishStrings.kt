@@ -342,7 +342,7 @@ object EnglishStrings : AppStrings {
     override val giftRuleHeader = "Invitation & Gift Bonus Rule"
     override val giftRuleTitle: (Int) -> String = { coins -> "Invitation Bonus: +$coins GOAT Coins (One Time)" }
     override val giftRuleDetail: (Int) -> String = { coins ->
-        "Share your APK download link & Inviter Code. When your invited friend enters your code in Gift & Bonus, GOAT shows your Name & Phone and creates a unique Gift Code for you. Your friend sends that Gift Code back via Telegram or social media — redeem it below to earn +$coins GOAT Coins once per invited friend."
+        "Share your APK download link & Inviter Code. When your invited friend enters your code in Gift & Bonus, GOAT shows your Name & Phone and generates a unique Gift Code strictly ONE TIME ONLY for them to send back to you via Telegram or social media — redeem it below to earn +$coins GOAT Coins once per invited friend."
     }
 
     override val inviteShareCardTitle = "Invite Friends & Share APK Link"
@@ -356,7 +356,7 @@ object EnglishStrings : AppStrings {
     override val inviterCodeCopiedToast = "Inviter Code copied!"
     override val signInToGenerateInviterCodeNote = "Register and sign in with your phone number to generate your personal Inviter Code and APK share link."
     override val invitedBySomeoneTitle = "Invited by Someone? Send Them a Gift"
-    override val invitedBySomeoneSubtitle = "Enter their Inviter Code to see their Name & Phone and generate their Gift Code."
+    override val invitedBySomeoneSubtitle = "One time only: enter their Inviter Code to see their Name & Phone and generate 1 Gift Code to send back."
     override val inviterVerifiedBadge = "INVITER VERIFIED"
     override val inviterNameLabel: (String) -> String = { name -> "Inviter Name: $name" }
     override val inviterPhoneLabel: (String) -> String = { phone -> "Inviter Phone: $phone" }
@@ -382,13 +382,15 @@ object EnglishStrings : AppStrings {
         "+$coins GOAT Coins claimed! Invite bonus from $name."
     }
     override val giftErrNoAccountPhone = "Please sign in with a registered phone number first."
-    override val giftErrAlreadyBoundInviter = "You already linked an inviter on this account."
+    override val giftErrAlreadyBoundInviter = "One-time limit reached: you already generated your Gift Code for your inviter. Each invited user can generate only 1 Gift Code."
     override val giftErrSelfInvite = "You cannot enter your own Inviter Code."
     override val giftErrInvalidInviterCode = "Invalid Inviter Code. Paste the full GOAT-INV-... code from your friend."
     override val giftErrNotForYou = "This Gift Code was generated for a different inviter's phone number."
     override val giftErrSelfReferral = "Self-referral gift codes cannot be redeemed."
     override val giftErrAlreadyClaimed = "You already claimed the one-time +5 GOAT Coins bonus for this invited user."
     override val giftErrInvalidGiftCode = "Invalid Gift Bonus Code. Paste the full GOAT-GIFT-... code sent by your invited friend."
+    override val giftOneTimeOnlyBadge = "1 Time Only"
+    override val giftOneTimeLockedNote = "Locked: Each invited person can generate a Gift Code strictly 1 time only. Copy or send this code to your inviter."
 
     override val approveWithAdminCodeTitle = "Approve with Admin Code"
     override val approveWithAdminCodeSub: (String) -> String = { summary ->
@@ -418,4 +420,106 @@ object EnglishStrings : AppStrings {
     override val statusOffLabel = "Off"
     override val changePasswordCta = "Change Password"
     override val tempPasswordBannerNote = "You signed in with a temporary recovery password. Tap Change Password below to set a new permanent password now."
+
+    // VIP Wallet Money Transfer System
+    override val walletTabTransfer = "Transfer"
+    override val transferMoneyTitle = "VIP Money Transfer"
+    override val transferMoneySubtitle = "Send & receive cash securely using 24-hour transfer codes"
+    override val transferNonVipBadge = "Non-VIP"
+    override val transferSendMoneyTab = "Send Money"
+    override val transferReceiveMoneyTab = "Receive Money"
+    override val transferHistoryTab = "History"
+    override val transferAvailableBalanceLabel = "Available Balance"
+    override val transferReservedBalanceLabel = "Reserved (24h)"
+    override val transferReservedShortLabel = "Reserved"
+    override val transferVipRequiredTitle = "VIP Membership Required"
+    override val transferVipRequiredDesc = "Only active VIP members (GOAT 1–10) can send money and generate transfer codes. Non-VIP users can still receive transfers."
+    override val transferUpgradeVipCta = "Upgrade to VIP"
+    override val transferRecipientPhoneLabel = "Recipient Registered Phone Number"
+    override val transferAmountLabel = "Transfer Amount"
+    override val transferReservedPreviewLabel = "Will Be Reserved (24h)"
+    override val transferRemainingAfterSendLabel = "Available After Send"
+    override val transferGenerateCodeCta = "Generate Transfer Code"
+    override val transferActiveCodeTitle = "Active Transfer Code"
+    override val transferCodeLabel = "TRANSFER CODE (VALID 24 HOURS)"
+    override val transferTxIdLabel = "Transaction ID"
+    override val transferSenderLabel = "Sender Phone"
+    override val transferRecipientLabel = "Recipient Phone"
+    override val transferAmountShortLabel = "Amount"
+    override val transferCreatedDateLabel = "Created"
+    override val transferExpiryDateLabel = "Expires"
+    override val transferCountdownLabel = "Expiration Countdown"
+    override val transferStatusLabel = "Status"
+    override val transferCopyCodeCta = "Copy Code"
+    override val transferShareCodeCta = "Share Code"
+    override val transferPasteCodeCta = "Paste Code"
+    override val transferRecoverFundsCta = "Recover Expired Funds"
+    override val transferReceiveMoneyTitle = "Receive Money"
+    override val transferReceiveMoneySubtitle = "Claim funds sent to your phone or recover your own expired transfer after 24 hours."
+    override val transferYourPhoneLabel = "Your Registered Phone"
+    override val transferSenderRecoveryHint = "Recipients must claim within 24 hours. If unclaimed after 24 hours, the original sender can enter the same code here to recover a full refund."
+    override val transferEnterCodeLabel = "Enter Transfer Code (GOAT-TX-...)"
+    override val transferReceiveMoneyCta = "Receive Money"
+    override val transferReceiveConfirmedTitle = "Money Received Successfully!"
+    override val transferRefundConfirmedTitle = "Expired Transfer Refunded!"
+    override val transferFilterAll = "All"
+    override val transferFilterSent = "Sent"
+    override val transferFilterReceived = "Received"
+    override val transferNoHistoryTitle = "No Transfers Yet"
+    override val transferNoHistorySub = "Your sent and received VIP money transfers will appear here with live status tracking."
+    override val transferStatusPending = "Pending"
+    override val transferStatusReceived = "Received"
+    override val transferStatusExpired = "Expired"
+    override val transferStatusRefunded = "Refunded"
+    override val txTypeTransferSent = "VIP Transfer Sent"
+    override val txTypeTransferReceived = "VIP Transfer Received"
+    override val txTypeTransferRefunded = "VIP Transfer Refunded"
+    override val transferCodeCopiedToast = "Transfer code copied!"
+    override val transferCodeGeneratedToast = "Transfer code generated! Funds reserved for 24 hours."
+    override val transferReceiveSuccessToast: (String) -> String = { amt -> "Received $amt into your wallet!" }
+    override val transferRefundSuccessToast: (String) -> String = { amt -> "Refunded $amt back to your available balance!" }
+    override val transferNotifGeneratedTitle = "Transfer Code Generated"
+    override val transferNotifGeneratedBody: (String, String) -> String = { amt, phone ->
+        "$amt reserved for $phone. Valid for 24 hours."
+    }
+    override val transferNotifReceivedTitle = "Money Received!"
+    override val transferNotifReceivedBody: (String, String) -> String = { amt, txId ->
+        "$amt credited to your wallet (Ref: $txId)."
+    }
+    override val transferNotifExpiredTitle = "Transfer Expired — Refund Eligible"
+    override val transferNotifExpiredBody: (String, String) -> String = { amt, txId ->
+        "Unclaimed $amt ($txId) expired after 24h. Recover it in Receive Money."
+    }
+    override val transferNotifRefundedTitle = "Transfer Refunded!"
+    override val transferNotifRefundedBody: (String, String) -> String = { amt, txId ->
+        "$amt ($txId) returned to your available wallet balance."
+    }
+    override val transferErrVipRequired = "Active VIP membership (GOAT 1–10) is required to send money."
+    override val transferErrInvalidRecipient = "Enter a valid recipient phone number (9–15 digits)."
+    override val transferErrSelfTransfer = "You cannot transfer money to your own registered phone number."
+    override val transferErrInvalidAmount = "Enter a valid transfer amount greater than zero."
+    override val transferErrInsufficientBalance = "Insufficient available wallet balance for this transfer."
+    override val transferErrInvalidCode = "Invalid or tampered transfer code. Check the full GOAT-TX-... code."
+    override val transferErrWrongPhone = "This transfer code is bound to a different phone number."
+    override val transferErrCodeExpired = "This transfer code has expired after 24 hours and can no longer be claimed by the recipient."
+    override val transferErrAlreadyRedeemed = "This transfer code has already been redeemed."
+    override val transferErrAlreadyRefunded = "This transfer has already been refunded and can never be redeemed again."
+    override val transferErrUnauthorizedRefund = "Only the original sender account can recover an expired transfer."
+    override val transferErrNoAccountPhone = "Please sign in with a registered phone number first."
+    override val transferErrRefundTooEarly: (String) -> String = { rem ->
+        "Sender refund is locked until the 24-hour expiration completes ($rem remaining)."
+    }
+    override val transferImportantWarningTitle = "Important Transfer Warning"
+    override val transferImportantWarningBody = "Double-check the recipient's exact registered phone number and transfer amount before sending. If you enter the wrong phone number or amount, or if the recipient does not claim within 24 hours, the code will expire and the money will be wasted."
+    override val transferFieldPhoneWarning = "Warning: Enter the recipient's exact registered phone number (9–15 digits) or the money will be wasted."
+    override val transferFieldSelfPhoneWarning = "Warning: You entered your own phone number. Enter the recipient's registered phone number instead."
+    override val transferFieldAmountExceedsWarning = "Warning: Amount exceeds your available balance. Enter a valid amount within your balance."
+    override val transferConfirmDialogTitle = "Verify Phone Number & Amount"
+    override val transferConfirmDialogBody: (String, String) -> String = { phone, amount ->
+        "Recipient Phone: $phone\nTransfer Amount: $amount\n\nWarning: Check that both the phone number and amount are 100% correct. If you use the wrong phone number or amount, or if the recipient does not claim within 24 hours, the code will expire and the money will be wasted."
+    }
+    override val transferConfirmGenerateCta = "Confirm & Generate"
+    override val transferActiveExpiryWarning = "Warning: Share this code immediately. If the recipient does not claim it within 24 hours, the code expires and the money will be wasted for the recipient (save the code if you need to recover after 24h)."
+    override val transferReceiveWarningTitle = "Phone & 24-Hour Claim Warning"
+    override val transferReceiveWarningBody = "You must use the exact registered phone number assigned to the code and claim within 24 hours, otherwise the code expires and the money will be wasted for the recipient. After 24 hours, only the original sender can enter the same code here to recover it."
 }

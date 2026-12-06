@@ -1,0 +1,654 @@
+package com.example
+
+import com.example.auth.InviteGiftCodeEngine
+import com.example.auth.TransferCodeDecodeResult
+import com.example.auth.VipTransferCodeEngine
+import com.example.data.BirrTapDao
+import com.example.data.GeneratedCodeEntity
+import com.example.data.LeaderboardPeerEntity
+import com.example.data.SavedPayoutAccountEntity
+import com.example.data.TaskClaimEntity
+import com.example.data.TransferAuditLogEntity
+import com.example.data.UsedVerificationCodeEntity
+import com.example.data.UserProfileEntity
+import com.example.data.VipMoneyTransferEntity
+import com.example.data.WalletTransactionEntity
+import com.example.domain.CountryRegistry
+import com.example.localization.AppLanguage
+import com.example.localization.stringsFor
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+
+/**
+ * Comprehensive verification suite for all 12 GOAT VIP Wallet Money Transfer System requirements:
+ * 1. VIP user generates transfer code & reserves balance (5,000 -> 4,000 available, 1,000 reserved)
+ * 2. Non-VIP user blocked from sending money (backend DAO enforcement + audit log)
+ * 3. Recipient successfully receives money within 24 hours
+ * 4. Incorrect phone number rejected from redeeming
+ * 5. Expired code (>= 24 hours) rejected for recipient
+ * 6. Original sender recovers unclaimed money after 24 hours (4,000 -> 5,000, status = REFUNDED)
+ * 7. Original sender blocked from refunding before 24-hour expiration
+ * 8. Single-use transfer code enforcement
+ * 9. Double redemption strictly prevented
+ * 10. Double refund strictly prevented & refunded code never redeemable again
+ * 11. Exact wallet balance & ledger accounting + immutable audit logs
+ * 12. Simultaneous concurrent redemption attempts (10 parallel coroutines) -> strictly 1 success, 9 blocked
+ */
+class VipTransferSystemTest {
+
+    private lateinit var dao: InMemoryAtomicBirrTapDao
+    private val ethiopia = CountryRegistry.byIso("ET")
+    private val senderPhone = "+251911111111"
+    private val recipientPhone = "+251922222222"
+    private val strangerPhone = "+251933333333"
+    private val baseTimeMs = 1_750_000_000_000L
+    private val todayKey = "2026-12-06"
+
+    @Before
+    fun setUp() {
+        dao = InMemoryAtomicBirrTapDao()
+    }
+
+    private suspend fun seedUser(vipLevel: Int, balanceEtb: Double) {
+        dao.upsertProfile(
+            UserProfileEntity(
+                id = 1,
+                displayName = "GOAT Member",
+                currentLevel = vipLevel,
+                walletFiatUsd = ethiopia.localToUsd(balanceEtb),
+                lastTapDayKey = todayKey,
+            )
+        )
+    }
+
+    private suspend fun availableEtb(): Double =
+        ethiopia.usdToLocal(dao.getProfileOnce()!!.walletFiatUsd)
+
+    private suspend fun reservedEtb(): Double =
+        ethiopia.usdToLocal(dao.observeReservedTransferUsd().first())
+
+    private suspend fun sendMoney(
+        sender: String,
+        recipient: String,
+        amountEtb: Double,
+        nowMs: Long = baseTimeMs,
+    ): Pair<VipMoneyTransferEntity?, String?> {
+        val usd = ethiopia.localToUsd(amountEtb)
+        val gen = VipTransferCodeEngine.generateTransferCode(
+            senderPhone = sender,
+            recipientPhone = recipient,
+            amountLocal = amountEtb,
+            currencyCode = ethiopia.currencyCode,
+            amountUsd = usd,
+            nowMs = nowMs,
+        ) ?: return null to "INVALID_INPUT"
+
+        val entity = VipMoneyTransferEntity(
+            transactionId = gen.transactionId,
+            codeHash = gen.codeHash,
+            transferCode = gen.transferCode,
+            direction = "SENT",
+            senderPhone = gen.senderPhone,
+            senderPhoneKey = gen.senderPhoneKey,
+            recipientPhone = gen.recipientPhone,
+            recipientPhoneKey = gen.recipientPhoneKey,
+            amountLocal = gen.amountLocal,
+            currencyCode = gen.currencyCode,
+            amountUsd = gen.amountUsd,
+            status = "PENDING",
+            createdAtMs = gen.createdAtMs,
+            expiresAtMs = gen.expiresAtMs,
+        )
+        return dao.runAtomic { dao.createVipTransferTransaction(entity, todayKey) }
+    }
+
+    private suspend fun receiveOrRefund(
+        targetDao: InMemoryAtomicBirrTapDao,
+        actorPhone: String,
+        rawCode: String,
+        nowMs: Long,
+    ): Pair<VipMoneyTransferEntity?, String?> = targetDao.runAtomic {
+        targetDao.syncExpiredVipTransfersTransaction(nowMs)
+        val actorKey = VipTransferCodeEngine.normalizePhoneKey(actorPhone)
+        val decode = VipTransferCodeEngine.decodeTransferCode(rawCode)
+        if (decode !is TransferCodeDecodeResult.Valid) {
+            return@runAtomic null to "TRANSFER_CODE_INVALID"
+        }
+        val d = decode.data
+        when {
+            actorKey == d.recipientPhoneKey -> {
+                targetDao.redeemVipTransferByRecipientTransaction(
+                    transactionId = d.transactionId,
+                    codeHash = d.codeHash,
+                    senderPhoneDisplay = d.senderPhoneKey,
+                    senderPhoneKey = d.senderPhoneKey,
+                    recipientPhoneDisplay = actorPhone,
+                    recipientPhoneKey = actorKey,
+                    amountLocal = d.amountLocal,
+                    currencyCode = d.currencyCode,
+                    amountUsd = d.amountUsd,
+                    createdAtMs = d.createdAtMs,
+                    expiresAtMs = d.expiresAtMs,
+                    nowMs = nowMs,
+                    todayKey = todayKey,
+                )
+            }
+            actorKey == d.senderPhoneKey -> {
+                targetDao.refundExpiredVipTransferBySenderTransaction(
+                    transactionId = d.transactionId,
+                    codeHash = d.codeHash,
+                    actorPhoneDisplay = actorPhone,
+                    actorPhoneKey = actorKey,
+                    expiresAtMs = d.expiresAtMs,
+                    nowMs = nowMs,
+                    todayKey = todayKey,
+                )
+            }
+            else -> {
+                targetDao.insertTransferAuditLog(
+                    TransferAuditLogEntity(
+                        transactionId = d.transactionId,
+                        codeHashPrefix = d.codeHash.take(12),
+                        actorPhoneKey = actorKey,
+                        action = "REDEEM_DENIED",
+                        outcome = "DENIED",
+                        amountUsd = d.amountUsd,
+                        currencyCode = d.currencyCode,
+                        details = "Phone mismatch rejected",
+                        createdAtMs = nowMs,
+                    )
+                )
+                null to "WRONG_PHONE_NUMBER"
+            }
+        }
+    }
+
+    // 1. VIP user successfully generates a transfer code & reserves balance (5,000 -> 4,000 + 1,000 reserved)
+    @Test
+    fun test01_vipUserSuccessfullyGeneratesTransferCode() = runBlocking {
+        seedUser(vipLevel = 1, balanceEtb = 5_000.0)
+
+        val (created, err) = sendMoney(senderPhone, recipientPhone, 1_000.0, baseTimeMs)
+        assertNull(err)
+        assertNotNull(created)
+        assertTrue(created!!.transferCode.startsWith("GOAT-TX-"))
+        assertEquals("PENDING", created.status)
+        assertEquals("SENT", created.direction)
+        assertEquals(VipTransferCodeEngine.TRANSFER_EXPIRY_MS, created.expiresAtMs - created.createdAtMs)
+        assertEquals(4_000.0, availableEtb(), 0.05)
+        assertEquals(1_000.0, reservedEtb(), 0.05)
+
+        val logs = dao.getTransferAuditLogsOnce()
+        assertTrue(logs.any { it.action == "CODE_GENERATED" && it.outcome == "SUCCESS" })
+    }
+
+    // 2. Non-VIP user cannot send money
+    @Test
+    fun test02_nonVipUserCannotSendMoney() = runBlocking {
+        seedUser(vipLevel = 0, balanceEtb = 5_000.0)
+
+        val (created, err) = sendMoney(senderPhone, recipientPhone, 1_000.0, baseTimeMs)
+        assertNull(created)
+        assertEquals("VIP_REQUIRED", err)
+        assertEquals(5_000.0, availableEtb(), 0.05)
+        assertEquals(0.0, reservedEtb(), 0.01)
+        assertTrue(dao.getVipTransfersOnce().isEmpty())
+
+        val logs = dao.getTransferAuditLogsOnce()
+        assertTrue(logs.any { it.action == "CODE_GENERATED" && it.outcome == "DENIED" })
+    }
+
+    // 3. Recipient successfully receives money & balances stay accurate across sender & recipient
+    @Test
+    fun test03_recipientSuccessfullyReceivesMoney() = runBlocking {
+        seedUser(vipLevel = 3, balanceEtb = 5_000.0)
+        val (sent, err) = sendMoney(senderPhone, recipientPhone, 1_000.0, baseTimeMs)
+        assertNull(err)
+        assertEquals(4_000.0, availableEtb(), 0.05)
+        assertEquals(1_000.0, reservedEtb(), 0.05)
+
+        // Separate recipient wallet DB
+        val recipientDao = InMemoryAtomicBirrTapDao()
+        recipientDao.upsertProfile(
+            UserProfileEntity(id = 1, displayName = "Recipient", currentLevel = 0, walletFiatUsd = 0.0, lastTapDayKey = todayKey)
+        )
+
+        val (received, claimErr) = receiveOrRefund(
+            targetDao = recipientDao,
+            actorPhone = "0922222222", // local format normalized to same key as +251922222222
+            rawCode = sent!!.transferCode,
+            nowMs = baseTimeMs + 3_600_000L,
+        )
+        assertNull(claimErr)
+        assertNotNull(received)
+        assertEquals("RECEIVED", received!!.status)
+        assertEquals("RECEIVED", received.direction)
+        assertEquals(1_000.0, ethiopia.usdToLocal(recipientDao.getProfileOnce()!!.walletFiatUsd), 0.05)
+        assertEquals(4_000.0, availableEtb(), 0.05)
+    }
+
+    // 4. Incorrect phone number cannot redeem a code
+    @Test
+    fun test04_incorrectPhoneNumberCannotRedeemCode() = runBlocking {
+        seedUser(vipLevel = 1, balanceEtb = 5_000.0)
+        val (sent, _) = sendMoney(senderPhone, recipientPhone, 1_000.0, baseTimeMs)
+
+        val strangerDao = InMemoryAtomicBirrTapDao()
+        strangerDao.upsertProfile(UserProfileEntity(id = 1, walletFiatUsd = 0.0, lastTapDayKey = todayKey))
+
+        val (res, err) = receiveOrRefund(
+            targetDao = strangerDao,
+            actorPhone = strangerPhone,
+            rawCode = sent!!.transferCode,
+            nowMs = baseTimeMs + 60_000L,
+        )
+        assertNull(res)
+        assertEquals("WRONG_PHONE_NUMBER", err)
+        assertEquals(0.0, ethiopia.usdToLocal(strangerDao.getProfileOnce()!!.walletFiatUsd), 0.01)
+        assertTrue(strangerDao.getTransferAuditLogsOnce().any { it.action == "REDEEM_DENIED" })
+    }
+
+    // 5. Expired codes cannot be redeemed by recipients
+    @Test
+    fun test05_expiredCodesCannotBeRedeemedByRecipients() = runBlocking {
+        seedUser(vipLevel = 1, balanceEtb = 5_000.0)
+        val (sent, _) = sendMoney(senderPhone, recipientPhone, 1_000.0, baseTimeMs)
+
+        val recipientDao = InMemoryAtomicBirrTapDao()
+        recipientDao.upsertProfile(UserProfileEntity(id = 1, walletFiatUsd = 0.0, lastTapDayKey = todayKey))
+
+        val after24h = baseTimeMs + VipTransferCodeEngine.TRANSFER_EXPIRY_MS + 1_000L
+        val (res, err) = receiveOrRefund(
+            targetDao = recipientDao,
+            actorPhone = recipientPhone,
+            rawCode = sent!!.transferCode,
+            nowMs = after24h,
+        )
+        assertNull(res)
+        assertEquals("CODE_EXPIRED", err)
+        assertEquals(0.0, ethiopia.usdToLocal(recipientDao.getProfileOnce()!!.walletFiatUsd), 0.01)
+    }
+
+    // 6. Sender can recover unclaimed money after 24 hours (4,000 -> 5,000 ETB, status = REFUNDED)
+    @Test
+    fun test06_senderRecoversUnclaimedMoneyAfter24Hours() = runBlocking {
+        seedUser(vipLevel = 1, balanceEtb = 5_000.0)
+        val (sent, _) = sendMoney(senderPhone, recipientPhone, 1_000.0, baseTimeMs)
+        assertEquals(4_000.0, availableEtb(), 0.05)
+        assertEquals(1_000.0, reservedEtb(), 0.05)
+
+        val after24h = baseTimeMs + VipTransferCodeEngine.TRANSFER_EXPIRY_MS + 5_000L
+        val expired = dao.syncExpiredVipTransfersTransaction(after24h)
+        assertEquals(1, expired.size)
+        assertEquals("EXPIRED", expired.first().status)
+
+        val (refunded, err) = receiveOrRefund(
+            targetDao = dao,
+            actorPhone = senderPhone,
+            rawCode = sent!!.transferCode,
+            nowMs = after24h + 1_000L,
+        )
+        assertNull(err)
+        assertNotNull(refunded)
+        assertEquals("REFUNDED", refunded!!.status)
+        assertEquals(5_000.0, availableEtb(), 0.05)
+        assertEquals(0.0, reservedEtb(), 0.01)
+
+        val logs = dao.getTransferAuditLogsOnce()
+        assertTrue(logs.any { it.action == "TRANSFER_EXPIRED" && it.outcome == "SUCCESS" })
+        assertTrue(logs.any { it.action == "TRANSFER_REFUNDED" && it.outcome == "SUCCESS" })
+    }
+
+    // 7. Sender cannot recover money before 24-hour expiration
+    @Test
+    fun test07_senderCannotRecoverMoneyBeforeExpiration() = runBlocking {
+        seedUser(vipLevel = 1, balanceEtb = 5_000.0)
+        val (sent, _) = sendMoney(senderPhone, recipientPhone, 1_000.0, baseTimeMs)
+
+        val after12h = baseTimeMs + 12L * 60L * 60L * 1000L
+        val (res, err) = receiveOrRefund(
+            targetDao = dao,
+            actorPhone = senderPhone,
+            rawCode = sent!!.transferCode,
+            nowMs = after12h,
+        )
+        assertNull(res)
+        assertEquals("REFUND_TOO_EARLY", err)
+        assertEquals(4_000.0, availableEtb(), 0.05)
+        assertEquals(1_000.0, reservedEtb(), 0.05)
+        assertTrue(dao.getTransferAuditLogsOnce().any { it.action == "REFUND_DENIED" })
+    }
+
+    // 8 & 9. Each code works only once; double redemption strictly prevented
+    @Test
+    fun test08_09_singleUseAndDoubleRedemptionPrevented() = runBlocking {
+        seedUser(vipLevel = 2, balanceEtb = 5_000.0)
+        val (sent, _) = sendMoney(senderPhone, recipientPhone, 1_000.0, baseTimeMs)
+
+        val recipientDao = InMemoryAtomicBirrTapDao()
+        recipientDao.upsertProfile(UserProfileEntity(id = 1, walletFiatUsd = 0.0, lastTapDayKey = todayKey))
+
+        val (first, firstErr) = receiveOrRefund(recipientDao, recipientPhone, sent!!.transferCode, baseTimeMs + 10_000L)
+        assertNull(firstErr)
+        assertNotNull(first)
+        assertEquals(1_000.0, ethiopia.usdToLocal(recipientDao.getProfileOnce()!!.walletFiatUsd), 0.05)
+
+        val (second, secondErr) = receiveOrRefund(recipientDao, recipientPhone, sent.transferCode, baseTimeMs + 20_000L)
+        assertNull(second)
+        assertEquals("ALREADY_REDEEMED", secondErr)
+        assertEquals(1_000.0, ethiopia.usdToLocal(recipientDao.getProfileOnce()!!.walletFiatUsd), 0.05)
+    }
+
+    // 10. Double refunds prevented & refunded code never redeemable again
+    @Test
+    fun test10_doubleRefundPreventedAndRefundedCodeNeverRedeemable() = runBlocking {
+        seedUser(vipLevel = 1, balanceEtb = 5_000.0)
+        val (sent, _) = sendMoney(senderPhone, recipientPhone, 1_000.0, baseTimeMs)
+
+        val after24h = baseTimeMs + VipTransferCodeEngine.TRANSFER_EXPIRY_MS + 10_000L
+        val (firstRefund, err1) = receiveOrRefund(dao, senderPhone, sent!!.transferCode, after24h)
+        assertNull(err1)
+        assertNotNull(firstRefund)
+        assertEquals(5_000.0, availableEtb(), 0.05)
+
+        val (secondRefund, err2) = receiveOrRefund(dao, senderPhone, sent.transferCode, after24h + 5_000L)
+        assertNull(secondRefund)
+        assertEquals("ALREADY_REFUNDED", err2)
+        assertEquals(5_000.0, availableEtb(), 0.05)
+
+        // Recipient trying to redeem an already refunded code is blocked
+        val (recipientRetry, err3) = receiveOrRefund(dao, recipientPhone, sent.transferCode, baseTimeMs + 5_000L)
+        assertNull(recipientRetry)
+        assertEquals("ALREADY_REFUNDED", err3)
+        assertEquals(5_000.0, availableEtb(), 0.05)
+    }
+
+    // 11. Simultaneous concurrent redemption attempts are handled safely (10 parallel coroutines -> strictly 1 succeeds)
+    @Test
+    fun test11_simultaneousConcurrentRedemptionHandledSafely() = runBlocking {
+        seedUser(vipLevel = 4, balanceEtb = 5_000.0)
+        val (sent, _) = sendMoney(senderPhone, recipientPhone, 1_000.0, baseTimeMs)
+
+        val recipientDao = InMemoryAtomicBirrTapDao()
+        recipientDao.upsertProfile(UserProfileEntity(id = 1, walletFiatUsd = 0.0, lastTapDayKey = todayKey))
+
+        val results = (1..10).map {
+            async(Dispatchers.Default) {
+                receiveOrRefund(
+                    targetDao = recipientDao,
+                    actorPhone = recipientPhone,
+                    rawCode = sent!!.transferCode,
+                    nowMs = baseTimeMs + 60_000L,
+                )
+            }
+        }.awaitAll()
+
+        val successes = results.count { it.first != null && it.second == null }
+        val failures = results.count { it.first == null && it.second != null }
+
+        assertEquals("Exactly 1 concurrent claim must succeed", 1, successes)
+        assertEquals("Remaining 9 concurrent claims must be rejected", 9, failures)
+        assertEquals(1_000.0, ethiopia.usdToLocal(recipientDao.getProfileOnce()!!.walletFiatUsd), 0.05)
+    }
+
+    // 12. Security, insufficient balance, tamper resistance, code extraction & all 8 languages localization
+    @Test
+    fun test12_securityTamperCheckInsufficientBalanceAndLocalization() = runBlocking {
+        seedUser(vipLevel = 1, balanceEtb = 500.0)
+        val (tooMuch, err) = sendMoney(senderPhone, recipientPhone, 1_000.0, baseTimeMs)
+        assertNull(tooMuch)
+        assertEquals("INSUFFICIENT_BALANCE", err)
+        assertEquals(500.0, availableEtb(), 0.05)
+
+        val (valid, validErr) = sendMoney(senderPhone, recipientPhone, 200.0, baseTimeMs)
+        assertNull(validErr)
+
+        // Tamper signature -> must be rejected
+        val last = valid!!.transferCode.last()
+        val tampered = valid.transferCode.dropLast(1) + (if (last == 'A') 'B' else 'A')
+        assertTrue(VipTransferCodeEngine.decodeTransferCode(tampered) is TransferCodeDecodeResult.TamperedSignature)
+
+        // Share formatting wraps strictly the code in backticks & extracts cleanly
+        val sharedText = VipTransferCodeEngine.buildTransferShareMessage(
+            senderName = "GOAT Member",
+            recipientPhone = recipientPhone,
+            formattedAmount = "200 ETB",
+            transferCode = valid.transferCode,
+            transactionId = valid.transactionId,
+        )
+        assertTrue(sharedText.contains("`${valid.transferCode}`"))
+        assertEquals(valid.transferCode, VipTransferCodeEngine.extractTransferCode(sharedText))
+
+        // Verify all 8 app languages have populated localized transfer & warning strings
+        val en = stringsFor(AppLanguage.ENGLISH)
+        AppLanguage.entries.forEach { lang ->
+            val s = stringsFor(lang)
+            assertTrue(s.walletTabTransfer.isNotBlank())
+            assertTrue(s.transferSendMoneyTab.isNotBlank())
+            assertTrue(s.transferReceiveMoneyTab.isNotBlank())
+            assertTrue(s.transferStatusPending.isNotBlank())
+            assertTrue(s.transferStatusReceived.isNotBlank())
+            assertTrue(s.transferStatusExpired.isNotBlank())
+            assertTrue(s.transferStatusRefunded.isNotBlank())
+            assertTrue(s.transferImportantWarningTitle.isNotBlank())
+            assertTrue(s.transferImportantWarningBody.isNotBlank())
+            assertTrue(s.transferFieldPhoneWarning.isNotBlank())
+            assertTrue(s.transferFieldSelfPhoneWarning.isNotBlank())
+            assertTrue(s.transferFieldAmountExceedsWarning.isNotBlank())
+            assertTrue(s.transferConfirmDialogTitle.isNotBlank())
+            assertTrue(s.transferConfirmDialogBody("+251922222222", "1,000 ETB").isNotBlank())
+            assertTrue(s.transferActiveExpiryWarning.isNotBlank())
+            assertTrue(s.transferReceiveWarningTitle.isNotBlank())
+            assertTrue(s.transferReceiveWarningBody.isNotBlank())
+            if (lang != AppLanguage.ENGLISH) {
+                assertFalse("Transfer tab should be localized for $lang", s.walletTabTransfer == en.walletTabTransfer)
+                assertFalse("Transfer warning title should be localized for $lang", s.transferImportantWarningTitle == en.transferImportantWarningTitle)
+                assertFalse("Transfer warning body should be localized for $lang", s.transferImportantWarningBody == en.transferImportantWarningBody)
+                assertFalse("Gift one-time badge should be localized for $lang", s.giftOneTimeOnlyBadge == en.giftOneTimeOnlyBadge)
+            }
+            assertTrue(s.giftOneTimeOnlyBadge.isNotBlank())
+            assertTrue(s.giftOneTimeLockedNote.isNotBlank())
+        }
+    }
+
+    // 13. Inviter rule: invited person can generate a Gift Code strictly ONE TIME ONLY (even across re-registration or concurrent taps)
+    @Test
+    fun test13_invitedUserCanGenerateGiftCodeStrictlyOneTimeOnly() = runBlocking {
+        val deviceKey = InviteGiftCodeEngine.DEVICE_INVITE_GENERATION_LOCK_KEY
+        val phone1Key = InviteGiftCodeEngine.phoneInviteGenerationLockKey("0922334455")
+        val phone2Key = InviteGiftCodeEngine.phoneInviteGenerationLockKey("0944556677")
+
+        // First generation succeeds
+        val firstLock = dao.runAtomic {
+            dao.recordOneTimeInviterGiftCodeGeneratedTransaction(deviceKey, phone1Key)
+        }
+        assertTrue("First gift code generation must succeed", firstLock)
+
+        // Second attempt with the same phone is strictly rejected
+        val secondSamePhone = dao.runAtomic {
+            dao.recordOneTimeInviterGiftCodeGeneratedTransaction(deviceKey, phone1Key)
+        }
+        assertFalse("Second gift code generation must be rejected", secondSamePhone)
+
+        // Attempt after resetting/re-registering a new account with a different phone on the same device is ALSO rejected
+        dao.resetLocalAccountDataTransaction("New Local Account", todayKey)
+        val afterResetDifferentPhone = dao.runAtomic {
+            dao.recordOneTimeInviterGiftCodeGeneratedTransaction(deviceKey, phone2Key)
+        }
+        assertFalse("Device must remain locked to 1 gift code generation even after re-registering", afterResetDifferentPhone)
+
+        // Concurrent generation race -> strictly 1 succeeds
+        val freshDao = InMemoryAtomicBirrTapDao()
+        val concurrentResults = (1..8).map {
+            async(Dispatchers.Default) {
+                freshDao.runAtomic {
+                    freshDao.recordOneTimeInviterGiftCodeGeneratedTransaction(deviceKey, phone1Key)
+                }
+            }
+        }.awaitAll()
+        assertEquals(1, concurrentResults.count { it })
+        assertEquals(7, concurrentResults.count { !it })
+    }
+
+    /**
+     * Faithful in-memory Room-compliant BirrTapDao harness enforcing:
+     * - Mutex-serialized atomic transactions
+     * - Primary key OnConflictStrategy.ABORT on used_verification_codes
+     * - Unique index (codeHash, direction) on vip_money_transfers
+     * - Conditional SQL status transitions
+     */
+    private class InMemoryAtomicBirrTapDao : BirrTapDao {
+        private val txMutex = Mutex()
+        private var nextTransferId = 1
+        private var nextTxId = 1
+        private var nextAuditId = 1
+
+        private val profileState = MutableStateFlow<UserProfileEntity?>(null)
+        private val transfersState = MutableStateFlow<List<VipMoneyTransferEntity>>(emptyList())
+        private val walletTxState = MutableStateFlow<List<WalletTransactionEntity>>(emptyList())
+        private val usedCodes = linkedSetOf<String>()
+        private val auditLogs = mutableListOf<TransferAuditLogEntity>()
+
+        suspend fun <T> runAtomic(block: suspend () -> T): T = txMutex.withLock { block() }
+
+        override fun observeProfile(): Flow<UserProfileEntity?> = profileState
+        override suspend fun getProfileOnce(): UserProfileEntity? = profileState.value
+        override suspend fun upsertProfile(profile: UserProfileEntity) {
+            profileState.value = profile
+        }
+
+        override fun observeVipTransfers(): Flow<List<VipMoneyTransferEntity>> = transfersState
+        override suspend fun getVipTransfersOnce(): List<VipMoneyTransferEntity> = transfersState.value
+
+        override suspend fun getVipTransferByHashAndDirection(codeHash: String, direction: String): VipMoneyTransferEntity? =
+            transfersState.value.firstOrNull { it.codeHash == codeHash && it.direction == direction }
+
+        override suspend fun getVipTransfersByHash(codeHash: String): List<VipMoneyTransferEntity> =
+            transfersState.value.filter { it.codeHash == codeHash }
+
+        override suspend fun getExpiredPendingSentTransfers(nowMs: Long): List<VipMoneyTransferEntity> =
+            transfersState.value.filter { it.direction == "SENT" && it.status == "PENDING" && it.expiresAtMs <= nowMs }
+
+        override fun observeReservedTransferUsd(): Flow<Double> = transfersState.map { list ->
+            list.filter { it.direction == "SENT" && it.status in listOf("PENDING", "EXPIRED") }
+                .sumOf { it.amountUsd }
+        }
+
+        override suspend fun insertVipTransfer(entity: VipMoneyTransferEntity): Long {
+            val dup = transfersState.value.any { it.codeHash == entity.codeHash && it.direction == entity.direction }
+            if (dup) throw IllegalStateException("UNIQUE constraint failed: vip_money_transfers(codeHash, direction)")
+            val id = nextTransferId++
+            transfersState.value = listOf(entity.copy(id = id)) + transfersState.value
+            return id.toLong()
+        }
+
+        override suspend fun updateVipTransferStatusIfMatches(
+            transferId: Int,
+            expectedStatus: String,
+            newStatus: String,
+            settledAtMs: Long,
+        ): Int {
+            var updated = 0
+            transfersState.value = transfersState.value.map { row ->
+                if (row.id == transferId && row.status == expectedStatus) {
+                    updated = 1
+                    row.copy(status = newStatus, settledAtMs = settledAtMs)
+                } else {
+                    row
+                }
+            }
+            return updated
+        }
+
+        override suspend fun settlePendingOrExpiredTransfer(
+            transferId: Int,
+            newStatus: String,
+            settledAtMs: Long,
+        ): Int {
+            var updated = 0
+            transfersState.value = transfersState.value.map { row ->
+                if (row.id == transferId && row.status in listOf("PENDING", "EXPIRED")) {
+                    updated = 1
+                    row.copy(status = newStatus, settledAtMs = settledAtMs)
+                } else {
+                    row
+                }
+            }
+            return updated
+        }
+
+        override suspend fun updateWalletTransactionStatusByRef(referenceCode: String, status: String) {
+            walletTxState.value = walletTxState.value.map { tx ->
+                if (tx.referenceCode == referenceCode) tx.copy(status = status) else tx
+            }
+        }
+
+        override suspend fun insertTransferAuditLog(log: TransferAuditLogEntity): Long {
+            val id = nextAuditId++
+            auditLogs.add(log.copy(id = id))
+            return id.toLong()
+        }
+
+        override fun observeTransferAuditLogs(): Flow<List<TransferAuditLogEntity>> =
+            MutableStateFlow(auditLogs.toList())
+
+        override suspend fun getTransferAuditLogsOnce(): List<TransferAuditLogEntity> = auditLogs.toList()
+
+        override suspend fun insertWalletTransaction(tx: WalletTransactionEntity): Long {
+            val id = nextTxId++
+            walletTxState.value = listOf(tx.copy(id = id)) + walletTxState.value
+            return id.toLong()
+        }
+
+        override suspend fun countUsedCode(code: String): Int = if (code in usedCodes) 1 else 0
+
+        override suspend fun insertUsedCode(entity: UsedVerificationCodeEntity) {
+            if (!usedCodes.add(entity.code)) {
+                throw IllegalStateException("PRIMARY KEY constraint failed: used_verification_codes.code")
+            }
+        }
+
+        // Unused DAO stubs for unrelated tables
+        override fun observeSavedAccounts(): Flow<List<SavedPayoutAccountEntity>> = MutableStateFlow(emptyList())
+        override suspend fun findSavedAccount(providerId: String, identifier: String): SavedPayoutAccountEntity? = null
+        override suspend fun insertSavedAccount(account: SavedPayoutAccountEntity) {}
+        override suspend fun deleteSavedAccount(id: Int) {}
+        override fun observeWalletTransactions(): Flow<List<WalletTransactionEntity>> = walletTxState
+        override suspend fun getTransactionById(txId: Int): WalletTransactionEntity? = null
+        override suspend fun getPendingApprovableTransactionsOnce(): List<WalletTransactionEntity> = emptyList()
+        override suspend fun countActiveRechargeReference(txRef: String): Int = 0
+        override suspend fun sumTodayWithdrawalsUsd(startOfDayMillis: Long): Double = 0.0
+        override suspend fun updateTransactionStatus(txId: Int, status: String) {}
+        override suspend fun updateWithdrawalTaxProof(txId: Int, taxRef: String, taxScreenshotBase64: String) {}
+        override suspend fun updateGameBetSettlement(txId: Int, type: String, accountIdentifier: String, coinsDelta: Int, usdEquivalent: Double, status: String) {}
+        override fun observeGeneratedCodes(): Flow<List<GeneratedCodeEntity>> = MutableStateFlow(emptyList())
+        override suspend fun insertGeneratedCode(entity: GeneratedCodeEntity): Long = 0L
+        override fun observeUsedVerificationCodes(): Flow<List<String>> = MutableStateFlow(usedCodes.toList())
+        override suspend fun getUsedVerificationCodesOnce(): List<String> = usedCodes.toList()
+        override fun observeClaimedTaskKeysForDay(dayKey: String): Flow<List<String>> = MutableStateFlow(emptyList())
+        override suspend fun getClaimedTaskKeysForDayOnce(dayKey: String): List<String> = emptyList()
+        override suspend fun countTaskClaim(taskKey: String, dayKey: String): Int = 0
+        override suspend fun insertTaskClaim(claim: TaskClaimEntity) {}
+        override fun observeLeaderboardPeers(): Flow<List<LeaderboardPeerEntity>> = MutableStateFlow(emptyList())
+        override suspend fun countLeaderboardPeers(): Int = 0
+        override suspend fun insertLeaderboardPeers(peers: List<LeaderboardPeerEntity>) {}
+        override suspend fun clearSavedAccounts() {}
+        override suspend fun clearWalletTransactions() {}
+        override suspend fun clearTaskClaims() {}
+    }
+}

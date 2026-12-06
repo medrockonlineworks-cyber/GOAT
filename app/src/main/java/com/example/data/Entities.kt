@@ -98,3 +98,58 @@ data class LeaderboardPeerEntity(
     val todayCoins: Int,
     val totalTaps: Long,
 )
+
+/**
+ * Permanent financial record for GOAT VIP Wallet Money Transfers.
+ * Status values: PENDING, RECEIVED, EXPIRED, REFUNDED.
+ * Direction values: SENT, RECEIVED.
+ */
+@Entity(
+    tableName = "vip_money_transfers",
+    indices = [
+        androidx.room.Index(value = ["codeHash", "direction"], unique = true),
+        androidx.room.Index(value = ["transactionId"]),
+        androidx.room.Index(value = ["status"]),
+    ],
+)
+data class VipMoneyTransferEntity(
+    @PrimaryKey(autoGenerate = true) val id: Int = 0,
+    val transactionId: String,
+    val codeHash: String,
+    val transferCode: String,
+    val direction: String, // SENT or RECEIVED
+    val senderPhone: String,
+    val senderPhoneKey: String,
+    val recipientPhone: String,
+    val recipientPhoneKey: String,
+    val amountLocal: Double,
+    val currencyCode: String,
+    val amountUsd: Double,
+    val status: String, // PENDING, RECEIVED, EXPIRED, REFUNDED
+    val createdAtMs: Long,
+    val expiresAtMs: Long,
+    val settledAtMs: Long = 0L,
+)
+
+/**
+ * Immutable audit log capturing every VIP money transfer attempt, settlement, expiration, and refund.
+ */
+@Entity(
+    tableName = "transfer_audit_logs",
+    indices = [
+        androidx.room.Index(value = ["transactionId"]),
+        androidx.room.Index(value = ["createdAtMs"]),
+    ],
+)
+data class TransferAuditLogEntity(
+    @PrimaryKey(autoGenerate = true) val id: Int = 0,
+    val transactionId: String,
+    val codeHashPrefix: String,
+    val actorPhoneKey: String,
+    val action: String, // CODE_GENERATED, TRANSFER_RECEIVED, TRANSFER_EXPIRED, TRANSFER_REFUNDED, REDEEM_DENIED, REFUND_DENIED
+    val outcome: String, // SUCCESS or DENIED
+    val amountUsd: Double,
+    val currencyCode: String,
+    val details: String,
+    val createdAtMs: Long = System.currentTimeMillis(),
+)

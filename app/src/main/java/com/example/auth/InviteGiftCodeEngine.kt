@@ -231,6 +231,13 @@ object InviteGiftCodeEngine {
         )
     }
 
+    const val DEVICE_INVITE_GENERATION_LOCK_KEY: String = "INVITE_GIFT_GEN_LOCK:DEVICE"
+
+    fun phoneInviteGenerationLockKey(inviteePhone: String): String {
+        val norm = VerificationCodeEngine.normalizePhone(inviteePhone).trim().uppercase(Locale.US)
+        return "INVITE_GIFT_GEN_LOCK:$norm"
+    }
+
     fun canonicalGiftDedupeKey(inviteePhoneKey: String): String {
         return "INVITE_GIFT:${inviteePhoneKey.trim().uppercase(Locale.US)}"
     }
