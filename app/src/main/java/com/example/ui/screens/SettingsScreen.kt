@@ -126,7 +126,6 @@ fun SettingsScreen(
     val country = uiState.activeCountry
 
     var showEditProfileDialog by remember { mutableStateOf(false) }
-    var showCountryPicker by remember { mutableStateOf(false) }
     var testReminderSent by remember { mutableStateOf(false) }
 
     Box(
@@ -278,12 +277,11 @@ fun SettingsScreen(
                 }
             }
 
-            // Tracked Country & Local Currency Card
+            // Tracked Country & Local Currency Card (Auto-Detected, Read-Only)
             item(key = "country_region_card") {
                 SectionHeader(title = strings.countryRegionSection)
                 Spacer(modifier = Modifier.height(8.dp))
                 Card(
-                    onClick = { showCountryPicker = true },
                     shape = RoundedCornerShape(22.dp),
                     colors = CardDefaults.cardColors(
                         containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -318,11 +316,7 @@ fun SettingsScreen(
                                     color = extended.emeraldContainer,
                                 ) {
                                     Text(
-                                        text = if (prefs.isAutoDetectedCountry) {
-                                            strings.countryAutoDetectedTag
-                                        } else {
-                                            strings.countrySelectedTag
-                                        },
+                                        text = strings.countryAutoDetectedTag,
                                         style = MaterialTheme.typography.labelSmall,
                                         fontWeight = FontWeight.Bold,
                                         color = MaterialTheme.colorScheme.onSecondaryContainer,
@@ -342,13 +336,6 @@ fun SettingsScreen(
                             contentDescription = null,
                             tint = extended.gold,
                             modifier = Modifier.size(20.dp),
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.ArrowForwardIos,
-                            contentDescription = strings.selectCountryTitle,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(14.dp),
                         )
                     }
                 }
@@ -952,15 +939,6 @@ fun SettingsScreen(
         )
     }
 
-    if (showCountryPicker) {
-        CountryPickerBottomSheet(
-            activeCountry = country,
-            isAutoDetected = prefs.isAutoDetectedCountry,
-            language = prefs.language,
-            onSelectCountryOverride = onSelectCountryOverride,
-            onDismiss = { showCountryPicker = false },
-        )
-    }
 }
 
 @Composable

@@ -214,7 +214,6 @@ fun WalletScreen(
     var withdrawSubTab by remember { mutableStateOf(RechargeWithdrawSubTab.NOW) }
     var selectedCategory by remember { mutableStateOf(PaymentCategory.LOCAL_COUNTRY) }
     var showHistoryView by remember { mutableStateOf(false) }
-    var showCountryPicker by remember { mutableStateOf(false) }
     var showRegisterWithdrawalModal by remember { mutableStateOf(false) }
     var showTapPurchaseModal by remember { mutableStateOf(false) }
     var taxModalTx by remember { mutableStateOf<WalletTransactionEntity?>(null) }
@@ -433,7 +432,7 @@ fun WalletScreen(
                             }
                         }
 
-                        // Active Tracked Country & Currency Selector Pill
+                        // Active Tracked Country & Currency Badge (Auto-Detected, Read-Only)
                         Surface(
                             shape = RoundedCornerShape(50),
                             color = Color(0x40000000),
@@ -441,7 +440,6 @@ fun WalletScreen(
                             modifier = Modifier
                                 .defaultMinSize(minHeight = 36.dp)
                                 .clip(RoundedCornerShape(50))
-                                .clickable { showCountryPicker = true }
                                 .testTag("wallet_country_selector"),
                         ) {
                             Row(
@@ -460,19 +458,12 @@ fun WalletScreen(
                                     color = extended.emerald.copy(alpha = 0.25f),
                                 ) {
                                     Text(
-                                        text = if (isAutoCountry) strings.countryAutoDetectedTag else strings.countrySelectedTag,
+                                        text = strings.countryAutoDetectedTag,
                                         style = MaterialTheme.typography.labelSmall,
                                         color = Color(0xFF7AF2C0),
                                         modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
                                     )
                                 }
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Icon(
-                                    imageVector = Icons.Rounded.ExpandMore,
-                                    contentDescription = strings.selectCountryTitle,
-                                    tint = Color.White,
-                                    modifier = Modifier.size(16.dp),
-                                )
                             }
                         }
 
@@ -1147,16 +1138,6 @@ fun WalletScreen(
                 Spacer(modifier = Modifier.height(20.dp))
             }
         }
-    }
-
-    if (showCountryPicker) {
-        CountryPickerBottomSheet(
-            activeCountry = country,
-            isAutoDetected = isAutoCountry,
-            language = language,
-            onSelectCountryOverride = onSelectCountryOverride,
-            onDismiss = { showCountryPicker = false },
-        )
     }
 
     activeRechargeProvider?.let { provider ->

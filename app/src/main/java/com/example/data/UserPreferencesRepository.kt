@@ -105,19 +105,14 @@ class UserPreferencesRepository(private val context: Context) {
     val preferencesFlow: Flow<UserPreferences> = context.goatDataStore.data
         .catch { emit(emptyPreferences()) }
         .map { prefs ->
-        val manualIso = prefs[Keys.COUNTRY_OVERRIDE]
-        val activeIso = if (!manualIso.isNullOrBlank()) {
-            CountryRegistry.normalizeIso(manualIso)
-        } else {
-            detectedIso
-        }
+        val activeIso = detectedIso
         UserPreferences(
             language = AppLanguage.fromCode(prefs[Keys.LANGUAGE]),
             darkTheme = prefs[Keys.DARK_THEME] ?: true,
             hapticsEnabled = prefs[Keys.HAPTICS] ?: true,
             soundEnabled = prefs[Keys.SOUND_ENABLED] ?: true,
             countryIso = activeIso,
-            isAutoDetectedCountry = manualIso.isNullOrBlank(),
+            isAutoDetectedCountry = true,
             dailyRemindersEnabled = prefs[Keys.DAILY_REMINDERS] ?: true,
             transactionAlertsEnabled = prefs[Keys.TRANSACTION_ALERTS] ?: true,
             reminderHour = prefs[Keys.REMINDER_HOUR] ?: 18,
@@ -172,13 +167,10 @@ class UserPreferencesRepository(private val context: Context) {
         }
     }
 
-    suspend fun setCountryOverride(isoCode: String?) {
+    suspend fun setCountryOverride(@Suppress("UNUSED_PARAMETER") isoCode: String?) {
+        // Country is strictly locked to the auto-detected device region.
         context.goatDataStore.edit { prefs ->
-            if (isoCode.isNullOrBlank()) {
-                prefs.remove(Keys.COUNTRY_OVERRIDE)
-            } else {
-                prefs[Keys.COUNTRY_OVERRIDE] = CountryRegistry.normalizeIso(isoCode)
-            }
+            prefs.remove(Keys.COUNTRY_OVERRIDE)
         }
     }
 
