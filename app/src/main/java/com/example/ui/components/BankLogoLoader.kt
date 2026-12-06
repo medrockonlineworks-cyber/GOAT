@@ -59,6 +59,15 @@ object BankLogoLoader {
         "zemen" to setOf("zemen", "zemenbank", "zmn"),
         "nib" to setOf("nib", "nibbank", "nibinternationalbank"),
         "abay" to setOf("abay", "abaybank", "aby"),
+        "visa_mc" to setOf("visamc", "visa", "mastercard", "visamastercard", "card"),
+        "paypal" to setOf("paypal", "pp"),
+        "wise" to setOf("wise", "transferwise", "wse"),
+        "payoneer" to setOf("payoneer", "pyn"),
+        "skrill" to setOf("skrill", "skrillwallet", "skr"),
+        "google_apple_pay" to setOf("googleapplepay", "googlepay", "applepay", "gpay"),
+        "binance_pay" to setOf("binancepay", "binance", "bnb"),
+        "usdt" to setOf("usdt", "tether", "trc20", "usdttrc20"),
+        "swift_wire" to setOf("swiftwire", "swift", "wire", "swft"),
     )
 
     private val memoryCache = ConcurrentHashMap<String, ImageBitmap>()

@@ -41,13 +41,16 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.annotation.DrawableRes
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.example.R
 import com.example.localization.AppLanguage
 import com.example.localization.LocalStrings
 import com.example.ui.theme.LocalBirrTapColors
@@ -190,6 +193,7 @@ fun ProviderMonogramBadge(
 
     val shape = RoundedCornerShape(14.dp)
     val loaded = logoBitmap
+    val builtInLogoRes = remember(validId) { builtInUniversalLogoRes(validId) }
     if (loaded != null) {
         Box(
             contentAlignment = Alignment.Center,
@@ -211,6 +215,27 @@ fun ProviderMonogramBadge(
                 modifier = Modifier
                     .fillMaxSize()
                     .alpha(if (dimmed) 0.45f else 1f),
+            )
+        }
+    } else if (builtInLogoRes != null) {
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = modifier
+                .size(size)
+                .clip(shape)
+                .border(
+                    width = 1.dp,
+                    color = brandColor.copy(alpha = if (dimmed) 0.35f else 0.6f),
+                    shape = shape,
+                ),
+        ) {
+            Image(
+                painter = painterResource(id = builtInLogoRes),
+                contentDescription = shortCode,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .alpha(if (dimmed) 0.8f else 1f),
             )
         }
     } else {
@@ -237,6 +262,20 @@ fun ProviderMonogramBadge(
             )
         }
     }
+}
+
+@DrawableRes
+private fun builtInUniversalLogoRes(providerId: String?): Int? = when (providerId) {
+    "visa_mc" -> R.drawable.ic_payment_visa_mc
+    "paypal" -> R.drawable.ic_payment_paypal
+    "wise" -> R.drawable.ic_payment_wise
+    "payoneer" -> R.drawable.ic_payment_payoneer
+    "skrill" -> R.drawable.ic_payment_skrill
+    "google_apple_pay" -> R.drawable.ic_payment_google_apple_pay
+    "binance_pay" -> R.drawable.ic_payment_binance_pay
+    "usdt" -> R.drawable.ic_payment_usdt
+    "swift_wire" -> R.drawable.ic_payment_swift_wire
+    else -> null
 }
 
 @Composable
