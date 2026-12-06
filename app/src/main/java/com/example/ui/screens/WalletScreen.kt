@@ -115,6 +115,12 @@ private enum class WalletMode {
     GIFT_BONUS,
 }
 
+private enum class RechargeWithdrawSubTab {
+    NOW,
+    PENDING,
+    HISTORY,
+}
+
 @Composable
 fun WalletScreen(
     uiState: BirrTapUiState,
@@ -136,6 +142,7 @@ fun WalletScreen(
     ) -> Unit,
     onVerifyAnyPendingCode: (
         enteredCode: String,
+        allowedType: String?,
         onSuccess: (WalletTransactionEntity) -> Unit,
         onError: (String) -> Unit,
     ) -> Unit,
@@ -202,6 +209,8 @@ fun WalletScreen(
     val isAutoCountry = uiState.preferences.isAutoDetectedCountry
 
     var walletMode by remember { mutableStateOf(WalletMode.RECHARGE) }
+    var rechargeSubTab by remember { mutableStateOf(RechargeWithdrawSubTab.NOW) }
+    var withdrawSubTab by remember { mutableStateOf(RechargeWithdrawSubTab.NOW) }
     var selectedCategory by remember { mutableStateOf(PaymentCategory.LOCAL_COUNTRY) }
     var showHistoryView by remember { mutableStateOf(false) }
     var showCountryPicker by remember { mutableStateOf(false) }
@@ -239,14 +248,24 @@ fun WalletScreen(
         uiState.savedAccounts.filter { PaymentCatalog.isWithdrawalProviderAllowed(it.providerId) }
     }
 
-    val pendingRecharges = remember(uiState.walletTransactions) {
-        uiState.walletTransactions.filter { it.type == "RECHARGE" && it.status == "PENDING_APPROVAL" }
+    val rechargeTransactions = remember(uiState.walletTransactions) {
+        uiState.walletTransactions.filter { it.type == "RECHARGE" }
     }
 
-    val pendingWithdrawals = remember(uiState.walletTransactions) {
-        uiState.walletTransactions.filter {
-            it.type == "WITHDRAWAL" && it.status in listOf("PENDING", "TAX_SUBMITTED")
-        }
+    val withdrawalTransactions = remember(uiState.walletTransactions) {
+        uiState.walletTransactions.filter { it.type == "WITHDRAWAL" }
+    }
+
+    val generalWalletTransactions = remember(uiState.walletTransactions) {
+        uiState.walletTransactions.filter { it.type != "RECHARGE" && it.type != "WITHDRAWAL" }
+    }
+
+    val pendingRecharges = remember(rechargeTransactions) {
+        rechargeTransactions.filter { it.status == "PENDING_APPROVAL" }
+    }
+
+    val pendingWithdrawals = remember(withdrawalTransactions) {
+        withdrawalTransactions.filter { it.status in listOf("PENDING", "TAX_SUBMITTED") }
     }
 
     val handleVerifyCode: (Int, String, () -> Unit, (String) -> Unit) -> Unit = { txId, code, onOk, onErr ->
@@ -266,16 +285,26 @@ fun WalletScreen(
         )
     }
 
-    val handleVerifyAnyCode: (String, (WalletTransactionEntity) -> Unit, (String) -> Unit) -> Unit = { code, onOk, onErr ->
+    val handleVerifyAnyRechargeCode: (String, (WalletTransactionEntity) -> Unit, (String) -> Unit) -> Unit = { code, onOk, onErr ->
         onVerifyAnyPendingCode(
             code,
+            "RECHARGE",
             { approved ->
                 val amtStr = formatRecordedCurrency(abs(approved.localAmountDelta), approved.currencyCode)
-                operatorFeedbackBanner = if (approved.type == "RECHARGE") {
-                    "Recharge approved offline! +$amtStr credited to your wallet." to true
-                } else {
-                    "Withdrawal approved offline ($amtStr • ${approved.referenceCode})!" to true
-                }
+                operatorFeedbackBanner = "Recharge approved offline! +$amtStr credited to your wallet." to true
+                onOk(approved)
+            },
+            onErr,
+        )
+    }
+
+    val handleVerifyAnyWithdrawalCode: (String, (WalletTransactionEntity) -> Unit, (String) -> Unit) -> Unit = { code, onOk, onErr ->
+        onVerifyAnyPendingCode(
+            code,
+            "WITHDRAWAL",
+            { approved ->
+                val amtStr = formatRecordedCurrency(abs(approved.localAmountDelta), approved.currencyCode)
+                operatorFeedbackBanner = "Withdrawal approved offline ($amtStr • ${approved.referenceCode})!" to true
                 onOk(approved)
             },
             onErr,
@@ -393,7 +422,7 @@ fun WalletScreen(
                                         text = if (showHistoryView) {
                                             strings.backToWalletCta
                                         } else {
-                                            "${strings.viewHistoryCta} (${uiState.walletTransactions.size})"
+                                            "${strings.viewHistoryCta} (${generalWalletTransactions.size})"
                                         },
                                         style = MaterialTheme.typography.labelMedium,
                                         fontWeight = FontWeight.Bold,
@@ -538,17 +567,7 @@ fun WalletScreen(
                     }
                 }
 
-                if (pendingRecharges.isNotEmpty() || pendingWithdrawals.isNotEmpty()) {
-                    item(key = "history_universal_code_card") {
-                        UniversalOfflineCodeVerifyCard(
-                            pendingRechargeCount = pendingRecharges.size,
-                            pendingWithdrawalCount = pendingWithdrawals.size,
-                            onVerifyAnyCode = handleVerifyAnyCode,
-                        )
-                    }
-                }
-
-                if (uiState.walletTransactions.isEmpty()) {
+                if (generalWalletTransactions.isEmpty()) {
                     item(key = "empty_history") {
                         Card(
                             shape = RoundedCornerShape(20.dp),
@@ -585,7 +604,7 @@ fun WalletScreen(
                         }
                     }
                 } else {
-                    items(uiState.walletTransactions, key = { "tx_${it.id}" }) { tx ->
+                    items(generalWalletTransactions, key = { "tx_${it.id}" }) { tx ->
                         WalletTransactionRowCard(
                             tx = tx,
                             language = language,
@@ -728,252 +747,335 @@ fun WalletScreen(
 
                     WalletMode.RECHARGE, WalletMode.WITHDRAW -> {
                         val isWithdraw = walletMode == WalletMode.WITHDRAW
+                        val activeSubTab = if (isWithdraw) withdrawSubTab else rechargeSubTab
+                        val pendingCount = if (isWithdraw) pendingWithdrawals.size else pendingRecharges.size
+                        val historyCount = if (isWithdraw) withdrawalTransactions.size else rechargeTransactions.size
 
-                        // Mandatory Exchange Policy Info Banner + 1-Tap Switch to Exchange
-                        item(key = "exchange_policy_banner") {
-                            Surface(
-                                shape = RoundedCornerShape(16.dp),
-                                color = extended.gold.copy(alpha = 0.12f),
-                                border = BorderStroke(1.dp, extended.gold.copy(alpha = 0.45f)),
-                                modifier = Modifier.fillMaxWidth(),
-                            ) {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(12.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                ) {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        modifier = Modifier.weight(1f),
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Rounded.SwapHoriz,
-                                            contentDescription = null,
-                                            tint = extended.goldText,
-                                            modifier = Modifier.size(20.dp),
-                                        )
-                                        Spacer(modifier = Modifier.width(8.dp))
-                                        Text(
-                                            text = if (isWithdraw) {
-                                                strings.withdrawMustExchangeBanner(country.currencyCode)
-                                            } else {
-                                                strings.rechargeMustExchangeBanner(country.currencyCode)
-                                            },
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurface,
-                                        )
+                        // 3-Button Sub-Navigation inside Recharge / Withdraw: [Now | Pending | History]
+                        item(key = "${walletMode.name}_subtab_bar") {
+                            RechargeWithdrawSubTabBar(
+                                isWithdraw = isWithdraw,
+                                selectedSubTab = activeSubTab,
+                                pendingCount = pendingCount,
+                                historyCount = historyCount,
+                                onSelectSubTab = { chosen ->
+                                    if (isWithdraw) {
+                                        withdrawSubTab = chosen
+                                    } else {
+                                        rechargeSubTab = chosen
                                     }
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    OutlinedButton(
-                                        onClick = { walletMode = WalletMode.EXCHANGE },
-                                        shape = RoundedCornerShape(10.dp),
-                                        border = BorderStroke(1.5.dp, extended.goldText),
-                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
-                                        modifier = Modifier
-                                            .defaultMinSize(minHeight = 44.dp)
-                                            .testTag("banner_go_exchange_button"),
-                                    ) {
-                                        Text(
-                                            text = strings.goToExchangeCta,
-                                            style = MaterialTheme.typography.labelSmall,
-                                            fontWeight = FontWeight.Bold,
-                                            color = extended.goldText,
-                                        )
-                                    }
-                                }
-                            }
+                                },
+                            )
                         }
 
                         // Operator / Verification Feedback Banner
                         if (operatorFeedbackBanner != null) {
                             val (msg, isApproved) = operatorFeedbackBanner!!
-                            item(key = "recharge_operator_feedback") {
+                            item(key = "${walletMode.name}_operator_feedback") {
                                 OperatorFeedbackBanner(message = msg, isApproved = isApproved)
                             }
                         }
 
-                        // Universal Offline Admin Approval Code Card (auto-detects Recharge or Withdrawal!)
-                        if (pendingRecharges.isNotEmpty() || pendingWithdrawals.isNotEmpty()) {
-                            item(key = "wallet_universal_code_card") {
-                                UniversalOfflineCodeVerifyCard(
-                                    pendingRechargeCount = pendingRecharges.size,
-                                    pendingWithdrawalCount = pendingWithdrawals.size,
-                                    onVerifyAnyCode = handleVerifyAnyCode,
-                                )
-                            }
-                        }
-
-                        // Pending Recharge Verification Queue (Inline Admin Code Verification + Optional Admin Approve/Reject)
-                        if (!isWithdraw && pendingRecharges.isNotEmpty()) {
-                            item(key = "pending_recharges_review_section") {
-                                PendingRechargesReviewSection(
-                                    pendingRecharges = pendingRecharges,
-                                    language = language,
-                                    isAdmin = uiState.isAdmin,
-                                    onVerifyCode = handleVerifyCode,
-                                    onApprove = handleApprove,
-                                    onReject = handleReject,
-                                )
-                            }
-                        }
-
-                        // Pending Withdrawals Verification Queue (Inline Admin Code Verification + Tax Proof CTA)
-                        if (isWithdraw && pendingWithdrawals.isNotEmpty()) {
-                            item(key = "pending_withdrawals_review_section") {
-                                PendingWithdrawalsReviewSection(
-                                    pendingWithdrawals = pendingWithdrawals,
-                                    language = language,
-                                    onOpenTaxModal = { tx -> taxModalTx = tx },
-                                    onVerifyCode = handleVerifyCode,
-                                )
-                            }
-                        }
-
-                        // Recharge Tab ONLY: Official Recharge Rule + Quick Buy Tap-Tap Booster Card
-                        if (!isWithdraw) {
-                            item(key = "recharge_rule_card") {
-                                RechargeRuleCard(country = country)
-                            }
-                            item(key = "recharge_buy_taptap_card") {
-                                WalletBuyTapTapCard(
-                                    country = country,
-                                    onBuyClick = { showTapPurchaseModal = true },
-                                )
-                            }
-                        }
-
-                        // Withdraw Tab ONLY: Official Withdrawal Rule + Minimum Withdrawal Progress Card
-                        if (isWithdraw) {
-                            item(key = "withdrawal_rule_card") {
-                                WithdrawalRuleCard(country = country)
-                            }
-                            item(key = "withdraw_minimum_card") {
-                                WithdrawalMinimumProgressCard(
-                                    totalTaps = uiState.profile.totalTaps,
-                                    walletLocalBalance = walletLocalCash,
-                                    country = country,
-                                )
-                            }
-                        }
-
-                        // Registered Payout Account Card (masked account number) in Withdraw Mode
-                        if (isWithdraw) {
-                            item(key = "registered_withdrawal_account") {
-                                RegisteredWithdrawalAccountCard(
-                                    preferences = uiState.preferences,
-                                    language = language,
-                                    onEditClick = { showRegisterWithdrawalModal = true },
-                                    onQuickWithdrawClick = { regProvider ->
-                                        prefillAccount = SavedPayoutAccountEntity(
-                                            providerId = regProvider.id,
-                                            accountHolderName = uiState.preferences.withdrawalAccName,
-                                            accountIdentifier = uiState.preferences.withdrawalAccNo,
-                                        )
-                                        activeWithdrawProvider = regProvider
-                                    },
-                                )
-                            }
-                        }
-
-                        // Saved Accounts Strip in Withdraw Mode (filtered to Telebirr, CBE, Dashen, Coop)
-                        if (isWithdraw && allowedSavedWithdrawalAccounts.isNotEmpty()) {
-                            item(key = "saved_accounts_section") {
-                                SavedAccountsCarousel(
-                                    savedAccounts = allowedSavedWithdrawalAccounts,
-                                    language = language,
-                                    onSelect = { saved, provider ->
-                                        prefillAccount = saved
-                                        activeWithdrawProvider = provider
-                                    },
-                                )
-                            }
-                        }
-
-                        // Sub-selector: Local Banks | Universal Global Methods (Recharge mode only; Withdraw uses Telebirr/CBE/Dashen/Coop)
-                        if (!isWithdraw) {
-                            item(key = "provider_category_selector") {
-                                Surface(
-                                    shape = RoundedCornerShape(16.dp),
-                                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                                    modifier = Modifier.fillMaxWidth(),
-                                ) {
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(4.dp),
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        when (activeSubTab) {
+                            RechargeWithdrawSubTab.NOW -> {
+                                // Mandatory Exchange Policy Info Banner + 1-Tap Switch to Exchange
+                                item(key = "exchange_policy_banner") {
+                                    Surface(
+                                        shape = RoundedCornerShape(16.dp),
+                                        color = extended.gold.copy(alpha = 0.12f),
+                                        border = BorderStroke(1.dp, extended.gold.copy(alpha = 0.45f)),
+                                        modifier = Modifier.fillMaxWidth(),
                                     ) {
-                                        CategoryPillButton(
-                                            label = "${country.flagEmoji} ${strings.localCountryMethodsTab(country.localizedName(language))}",
-                                            icon = Icons.Rounded.AccountBalance,
-                                            selected = selectedCategory == PaymentCategory.LOCAL_COUNTRY,
-                                            onClick = { selectedCategory = PaymentCategory.LOCAL_COUNTRY },
+                                        Row(
                                             modifier = Modifier
-                                                .weight(1f)
-                                                .testTag("tab_local_country_banks"),
-                                        )
-                                        CategoryPillButton(
-                                            label = strings.universalMethodsTab,
-                                            icon = Icons.Rounded.Public,
-                                            selected = selectedCategory == PaymentCategory.UNIVERSAL_GLOBAL,
-                                            onClick = { selectedCategory = PaymentCategory.UNIVERSAL_GLOBAL },
-                                            modifier = Modifier
-                                                .weight(1f)
-                                                .testTag("tab_universal_global"),
+                                                .fillMaxWidth()
+                                                .padding(12.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                        ) {
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                modifier = Modifier.weight(1f),
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Rounded.SwapHoriz,
+                                                    contentDescription = null,
+                                                    tint = extended.goldText,
+                                                    modifier = Modifier.size(20.dp),
+                                                )
+                                                Spacer(modifier = Modifier.width(8.dp))
+                                                Text(
+                                                    text = if (isWithdraw) {
+                                                        strings.withdrawMustExchangeBanner(country.currencyCode)
+                                                    } else {
+                                                        strings.rechargeMustExchangeBanner(country.currencyCode)
+                                                    },
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = MaterialTheme.colorScheme.onSurface,
+                                                )
+                                            }
+                                            Spacer(modifier = Modifier.width(8.dp))
+                                            OutlinedButton(
+                                                onClick = { walletMode = WalletMode.EXCHANGE },
+                                                shape = RoundedCornerShape(10.dp),
+                                                border = BorderStroke(1.5.dp, extended.goldText),
+                                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                                                modifier = Modifier
+                                                    .defaultMinSize(minHeight = 44.dp)
+                                                    .testTag("banner_go_exchange_button"),
+                                            ) {
+                                                Text(
+                                                    text = strings.goToExchangeCta,
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = extended.goldText,
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+
+                                // Recharge Now ONLY: Official Recharge Rule + Quick Buy Tap-Tap Booster Card
+                                if (!isWithdraw) {
+                                    item(key = "recharge_rule_card") {
+                                        RechargeRuleCard(country = country)
+                                    }
+                                    item(key = "recharge_buy_taptap_card") {
+                                        WalletBuyTapTapCard(
+                                            country = country,
+                                            onBuyClick = { showTapPurchaseModal = true },
                                         )
                                     }
                                 }
-                            }
-                        }
 
-                        item(key = "provider_section_title") {
-                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                Text(
-                                    text = if (isWithdraw) {
-                                        strings.selectWithdrawMethodTitle(country.currencyCode)
-                                    } else {
-                                        strings.selectRechargeMethodTitle(country.currencyCode)
-                                    },
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = MaterialTheme.colorScheme.onBackground,
-                                )
+                                // Withdraw Now ONLY: Official Withdrawal Rule + Minimum Withdrawal Progress Card
                                 if (isWithdraw) {
-                                    Text(
-                                        text = strings.withdrawSupportedBanksNote,
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    item(key = "withdrawal_rule_card") {
+                                        WithdrawalRuleCard(country = country)
+                                    }
+                                    item(key = "withdraw_minimum_card") {
+                                        WithdrawalMinimumProgressCard(
+                                            totalTaps = uiState.profile.totalTaps,
+                                            walletLocalBalance = walletLocalCash,
+                                            country = country,
+                                        )
+                                    }
+                                }
+
+                                // Registered Payout Account Card (masked account number) in Withdraw Now Mode
+                                if (isWithdraw) {
+                                    item(key = "registered_withdrawal_account") {
+                                        RegisteredWithdrawalAccountCard(
+                                            preferences = uiState.preferences,
+                                            language = language,
+                                            onEditClick = { showRegisterWithdrawalModal = true },
+                                            onQuickWithdrawClick = { regProvider ->
+                                                prefillAccount = SavedPayoutAccountEntity(
+                                                    providerId = regProvider.id,
+                                                    accountHolderName = uiState.preferences.withdrawalAccName,
+                                                    accountIdentifier = uiState.preferences.withdrawalAccNo,
+                                                )
+                                                activeWithdrawProvider = regProvider
+                                            },
+                                        )
+                                    }
+                                }
+
+                                // Saved Accounts Strip in Withdraw Now Mode
+                                if (isWithdraw && allowedSavedWithdrawalAccounts.isNotEmpty()) {
+                                    item(key = "saved_accounts_section") {
+                                        SavedAccountsCarousel(
+                                            savedAccounts = allowedSavedWithdrawalAccounts,
+                                            language = language,
+                                            onSelect = { saved, provider ->
+                                                prefillAccount = saved
+                                                activeWithdrawProvider = provider
+                                            },
+                                        )
+                                    }
+                                }
+
+                                // Sub-selector: Local Banks | Universal Global Methods (Recharge Now only)
+                                if (!isWithdraw) {
+                                    item(key = "provider_category_selector") {
+                                        Surface(
+                                            shape = RoundedCornerShape(16.dp),
+                                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                                            modifier = Modifier.fillMaxWidth(),
+                                        ) {
+                                            Row(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .padding(4.dp),
+                                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                            ) {
+                                                CategoryPillButton(
+                                                    label = "${country.flagEmoji} ${strings.localCountryMethodsTab(country.localizedName(language))}",
+                                                    icon = Icons.Rounded.AccountBalance,
+                                                    selected = selectedCategory == PaymentCategory.LOCAL_COUNTRY,
+                                                    onClick = { selectedCategory = PaymentCategory.LOCAL_COUNTRY },
+                                                    modifier = Modifier
+                                                        .weight(1f)
+                                                        .testTag("tab_local_country_banks"),
+                                                )
+                                                CategoryPillButton(
+                                                    label = strings.universalMethodsTab,
+                                                    icon = Icons.Rounded.Public,
+                                                    selected = selectedCategory == PaymentCategory.UNIVERSAL_GLOBAL,
+                                                    onClick = { selectedCategory = PaymentCategory.UNIVERSAL_GLOBAL },
+                                                    modifier = Modifier
+                                                        .weight(1f)
+                                                        .testTag("tab_universal_global"),
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+
+                                item(key = "provider_section_title") {
+                                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        Text(
+                                            text = if (isWithdraw) {
+                                                strings.selectWithdrawMethodTitle(country.currencyCode)
+                                            } else {
+                                                strings.selectRechargeMethodTitle(country.currencyCode)
+                                            },
+                                            style = MaterialTheme.typography.titleMedium,
+                                            color = MaterialTheme.colorScheme.onBackground,
+                                        )
+                                        if (isWithdraw) {
+                                            Text(
+                                                text = strings.withdrawSupportedBanksNote,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            )
+                                        }
+                                    }
+                                }
+
+                                val displayedProviders = if (isWithdraw) allowedWithdrawalProviders else rechargeProviders
+                                items(displayedProviders, key = { "${walletMode.name}_${country.isoCode}_${it.id}" }) { provider ->
+                                    val isAvailable = if (isWithdraw) {
+                                        true
+                                    } else {
+                                        PaymentCatalog.isRechargeProviderAvailable(provider.id)
+                                    }
+                                    WalletProviderCard(
+                                        provider = provider,
+                                        country = country,
+                                        isRecharge = !isWithdraw,
+                                        isAvailable = isAvailable,
+                                        language = language,
+                                        onClick = {
+                                            if (isWithdraw) {
+                                                prefillAccount = allowedSavedWithdrawalAccounts.firstOrNull { it.providerId == provider.id }
+                                                activeWithdrawProvider = provider
+                                            } else if (isAvailable) {
+                                                activeRechargeProvider = provider
+                                            } else {
+                                                operatorFeedbackBanner = strings.rechargeOnlyCbeNotice to false
+                                            }
+                                        },
                                     )
                                 }
                             }
-                        }
 
-                        val displayedProviders = if (isWithdraw) allowedWithdrawalProviders else rechargeProviders
-                        items(displayedProviders, key = { "${walletMode.name}_${country.isoCode}_${it.id}" }) { provider ->
-                            val isAvailable = if (isWithdraw) {
-                                true
-                            } else {
-                                PaymentCatalog.isRechargeProviderAvailable(provider.id)
-                            }
-                            WalletProviderCard(
-                                provider = provider,
-                                country = country,
-                                isRecharge = !isWithdraw,
-                                isAvailable = isAvailable,
-                                language = language,
-                                onClick = {
-                                    if (isWithdraw) {
-                                        prefillAccount = allowedSavedWithdrawalAccounts.firstOrNull { it.providerId == provider.id }
-                                        activeWithdrawProvider = provider
-                                    } else if (isAvailable) {
-                                        activeRechargeProvider = provider
+                            RechargeWithdrawSubTab.PENDING -> {
+                                if (!isWithdraw) {
+                                    if (pendingRecharges.isNotEmpty()) {
+                                        item(key = "recharge_universal_code_card") {
+                                            UniversalOfflineCodeVerifyCard(
+                                                pendingRechargeCount = pendingRecharges.size,
+                                                pendingWithdrawalCount = 0,
+                                                onVerifyAnyCode = handleVerifyAnyRechargeCode,
+                                            )
+                                        }
+                                        item(key = "pending_recharges_review_section") {
+                                            PendingRechargesReviewSection(
+                                                pendingRecharges = pendingRecharges,
+                                                language = language,
+                                                isAdmin = uiState.isAdmin,
+                                                onVerifyCode = handleVerifyCode,
+                                                onApprove = handleApprove,
+                                                onReject = handleReject,
+                                            )
+                                        }
                                     } else {
-                                        operatorFeedbackBanner = strings.rechargeOnlyCbeNotice to false
+                                        item(key = "empty_pending_recharges") {
+                                            SectionEmptyStateCard(
+                                                icon = Icons.Rounded.HourglassTop,
+                                                title = strings.noPendingRechargesTitle,
+                                                subtitle = strings.noPendingRechargesSub,
+                                                actionLabel = strings.rechargeNowTab,
+                                                onActionClick = { rechargeSubTab = RechargeWithdrawSubTab.NOW },
+                                            )
+                                        }
                                     }
-                                },
-                            )
+                                } else {
+                                    if (pendingWithdrawals.isNotEmpty()) {
+                                        item(key = "withdraw_universal_code_card") {
+                                            UniversalOfflineCodeVerifyCard(
+                                                pendingRechargeCount = 0,
+                                                pendingWithdrawalCount = pendingWithdrawals.size,
+                                                onVerifyAnyCode = handleVerifyAnyWithdrawalCode,
+                                            )
+                                        }
+                                        item(key = "pending_withdrawals_review_section") {
+                                            PendingWithdrawalsReviewSection(
+                                                pendingWithdrawals = pendingWithdrawals,
+                                                language = language,
+                                                onOpenTaxModal = { tx -> taxModalTx = tx },
+                                                onVerifyCode = handleVerifyCode,
+                                            )
+                                        }
+                                    } else {
+                                        item(key = "empty_pending_withdrawals") {
+                                            SectionEmptyStateCard(
+                                                icon = Icons.Rounded.HourglassTop,
+                                                title = strings.noPendingWithdrawalsTitle,
+                                                subtitle = strings.noPendingWithdrawalsSub,
+                                                actionLabel = strings.withdrawNowTab,
+                                                onActionClick = { withdrawSubTab = RechargeWithdrawSubTab.NOW },
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+
+                            RechargeWithdrawSubTab.HISTORY -> {
+                                val scopedHistory = if (isWithdraw) withdrawalTransactions else rechargeTransactions
+                                if (scopedHistory.isEmpty()) {
+                                    item(key = "${walletMode.name}_empty_history") {
+                                        SectionEmptyStateCard(
+                                            icon = Icons.Rounded.History,
+                                            title = if (isWithdraw) strings.noWithdrawalHistoryTitle else strings.noRechargeHistoryTitle,
+                                            subtitle = if (isWithdraw) strings.noWithdrawalHistorySub else strings.noRechargeHistorySub,
+                                            actionLabel = if (isWithdraw) strings.withdrawNowTab else strings.rechargeNowTab,
+                                            onActionClick = {
+                                                if (isWithdraw) {
+                                                    withdrawSubTab = RechargeWithdrawSubTab.NOW
+                                                } else {
+                                                    rechargeSubTab = RechargeWithdrawSubTab.NOW
+                                                }
+                                            },
+                                        )
+                                    }
+                                } else {
+                                    items(scopedHistory, key = { "${walletMode.name}_hist_${it.id}" }) { tx ->
+                                        WalletTransactionRowCard(
+                                            tx = tx,
+                                            language = language,
+                                            isAdmin = uiState.isAdmin,
+                                            onVerifyCode = handleVerifyCode,
+                                            onOpenTaxModal = { taxModalTx = tx },
+                                            onViewScreenshot = { title, b64 -> previewImagePair = title to b64 },
+                                            onApproveRecharge = handleApprove,
+                                            onRejectRecharge = handleReject,
+                                        )
+                                    }
+                                }
+                            }
                         }
                     }
                 }
@@ -1009,7 +1111,10 @@ fun WalletScreen(
                     transactionRef,
                     senderName,
                     screenshotBase64,
-                    { activeRechargeProvider = null },
+                    {
+                        activeRechargeProvider = null
+                        rechargeSubTab = RechargeWithdrawSubTab.PENDING
+                    },
                     onError,
                 )
             },
@@ -1025,6 +1130,7 @@ fun WalletScreen(
             onDismiss = { showTapPurchaseModal = false },
             onNavigateToRecharge = {
                 walletMode = WalletMode.RECHARGE
+                rechargeSubTab = RechargeWithdrawSubTab.NOW
                 activeRechargeProvider = PaymentCatalog.defaultRechargeProvider()
             },
             onConfirmPurchase = onPurchaseTaps,
@@ -1074,6 +1180,7 @@ fun WalletScreen(
                     {
                         activeWithdrawProvider = null
                         prefillAccount = null
+                        withdrawSubTab = RechargeWithdrawSubTab.PENDING
                     },
                     onError,
                 )
@@ -1598,6 +1705,199 @@ private fun CategoryPillButton(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
+        }
+    }
+}
+
+@Composable
+private fun RechargeWithdrawSubTabBar(
+    isWithdraw: Boolean,
+    selectedSubTab: RechargeWithdrawSubTab,
+    pendingCount: Int,
+    historyCount: Int,
+    onSelectSubTab: (RechargeWithdrawSubTab) -> Unit,
+) {
+    val strings = LocalStrings.current
+    val extended = LocalBirrTapColors.current
+    val prefix = if (isWithdraw) "withdraw" else "recharge"
+    val nowLabel = if (isWithdraw) strings.withdrawNowTab else strings.rechargeNowTab
+    val nowIcon = if (isWithdraw) Icons.Rounded.Outbox else Icons.Rounded.AddCard
+
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        border = BorderStroke(1.dp, extended.gold.copy(alpha = 0.35f)),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(4.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            SubTabButton(
+                label = nowLabel,
+                icon = nowIcon,
+                badgeCount = 0,
+                selected = selectedSubTab == RechargeWithdrawSubTab.NOW,
+                activeContainer = extended.emerald,
+                activeContent = Color(0xFF002114),
+                onClick = { onSelectSubTab(RechargeWithdrawSubTab.NOW) },
+                modifier = Modifier
+                    .weight(1f)
+                    .testTag("${prefix}_subtab_now"),
+            )
+            SubTabButton(
+                label = strings.walletSubTabPending,
+                icon = Icons.Rounded.HourglassTop,
+                badgeCount = pendingCount,
+                selected = selectedSubTab == RechargeWithdrawSubTab.PENDING,
+                activeContainer = extended.gold,
+                activeContent = Color(0xFF1A1200),
+                onClick = { onSelectSubTab(RechargeWithdrawSubTab.PENDING) },
+                modifier = Modifier
+                    .weight(1f)
+                    .testTag("${prefix}_subtab_pending"),
+            )
+            SubTabButton(
+                label = strings.walletSubTabHistory,
+                icon = Icons.Rounded.History,
+                badgeCount = historyCount,
+                selected = selectedSubTab == RechargeWithdrawSubTab.HISTORY,
+                activeContainer = extended.gold,
+                activeContent = Color(0xFF1A1200),
+                onClick = { onSelectSubTab(RechargeWithdrawSubTab.HISTORY) },
+                modifier = Modifier
+                    .weight(1f)
+                    .testTag("${prefix}_subtab_history"),
+            )
+        }
+    }
+}
+
+@Composable
+private fun SubTabButton(
+    label: String,
+    icon: ImageVector,
+    badgeCount: Int,
+    selected: Boolean,
+    activeContainer: Color,
+    activeContent: Color,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val extended = LocalBirrTapColors.current
+    Surface(
+        shape = RoundedCornerShape(12.dp),
+        color = if (selected) activeContainer else Color.Transparent,
+        modifier = modifier
+            .defaultMinSize(minHeight = 52.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .clickable(onClick = onClick),
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 6.dp, vertical = 8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.Center,
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = if (selected) activeContent else MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(18.dp),
+                )
+                if (badgeCount > 0) {
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = if (selected) activeContent.copy(alpha = 0.18f) else extended.gold.copy(alpha = 0.22f),
+                    ) {
+                        Text(
+                            text = "$badgeCount",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = if (selected) activeContent else extended.goldText,
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp),
+                        )
+                    }
+                }
+            }
+            Spacer(modifier = Modifier.height(3.dp))
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.SemiBold,
+                color = if (selected) activeContent else MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+@Composable
+private fun SectionEmptyStateCard(
+    icon: ImageVector,
+    title: String,
+    subtitle: String,
+    actionLabel: String,
+    onActionClick: () -> Unit,
+) {
+    val extended = LocalBirrTapColors.current
+    Card(
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        ),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = extended.gold,
+                modifier = Modifier.size(40.dp),
+            )
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            )
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            )
+            Spacer(modifier = Modifier.height(4.dp))
+            Button(
+                onClick = onActionClick,
+                shape = RoundedCornerShape(12.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = extended.emerald,
+                    contentColor = Color(0xFF002114),
+                ),
+                modifier = Modifier.defaultMinSize(minHeight = 48.dp),
+            ) {
+                Text(
+                    text = actionLabel,
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold,
+                )
+            }
         }
     }
 }

@@ -752,12 +752,18 @@ class BirrTapRepository(
      */
     suspend fun verifyAnyPendingTransactionWithCode(
         enteredCode: String,
+        allowedType: String? = null,
     ): Result<WalletTransactionEntity> {
         val rawClean = enteredCode.trim().uppercase(Locale.US).replace("-", "").replace(" ", "")
         if (rawClean.length != 10 || !rawClean.all { it.isLetterOrDigit() }) {
             return Result.failure(IllegalArgumentException("CODE_INVALID_FORMAT"))
         }
-        val pendingList = dao.getPendingApprovableTransactionsOnce()
+        val allPending = dao.getPendingApprovableTransactionsOnce()
+        val pendingList = if (allowedType != null) {
+            allPending.filter { it.type == allowedType }
+        } else {
+            allPending
+        }
         if (pendingList.isEmpty()) {
             return Result.failure(IllegalStateException("NO_PENDING_TRANSACTIONS"))
         }

@@ -675,11 +675,15 @@ class BirrTapViewModel(
 
     fun verifyAnyPendingTransactionWithCode(
         enteredCode: String,
+        allowedType: String? = null,
         onSuccess: (WalletTransactionEntity) -> Unit,
         onError: (String) -> Unit,
     ) {
         viewModelScope.launch {
-            repository.verifyAnyPendingTransactionWithCode(enteredCode = enteredCode)
+            repository.verifyAnyPendingTransactionWithCode(
+                enteredCode = enteredCode,
+                allowedType = allowedType,
+            )
                 .onSuccess { updated ->
                     if (latestReceiptFlow.value?.id == updated.id) {
                         latestReceiptFlow.value = updated

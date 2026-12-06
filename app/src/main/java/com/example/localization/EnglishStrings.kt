@@ -162,7 +162,7 @@ object EnglishStrings : AppStrings {
     override val selectStakeLabel = "Choose Your Bet (GOAT Coins)"
     override val betAmountTag: (Int) -> String = { bet -> "Bet: $bet Coins" }
     override val maxWinPreview: (Int) -> String = { maxCoins -> "Up to +$maxCoins Coins" }
-    override val riskWarningNote = "High risk: You can lose your staked GOAT Coins on 0x slices or failed rounds."
+    override val riskWarningNote = "High risk: You can lose your staked GOAT Coins on 0x slices."
     override val needCoinsToBetHint = "Not enough GOAT Coins for this bet. Tap, claim tasks, or exchange in Wallet!"
     override val spinWheelTitle = "GOAT Fortune Bet Wheel"
     override val spinBetCta: (Int) -> String = { stake -> "BET $stake COINS & SPIN" }
@@ -522,4 +522,17 @@ object EnglishStrings : AppStrings {
     override val transferActiveExpiryWarning = "Warning: Share this code immediately. If the recipient does not claim it within 24 hours, the code expires and the money will be wasted for the recipient (save the code if you need to recover after 24h)."
     override val transferReceiveWarningTitle = "Phone & 24-Hour Claim Warning"
     override val transferReceiveWarningBody = "You must use the exact registered phone number assigned to the code and claim within 24 hours, otherwise the code expires and the money will be wasted for the recipient. After 24 hours, only the original sender can enter the same code here to recover it."
+
+    override val rechargeNowTab = "Recharge Now"
+    override val withdrawNowTab = "Withdraw Now"
+    override val walletSubTabPending = "Pending"
+    override val walletSubTabHistory = "History"
+    override val noPendingRechargesTitle = "No Pending Recharges"
+    override val noPendingRechargesSub = "Any recharge waiting for System Verification Code approval will appear right here."
+    override val noRechargeHistoryTitle = "No Recharge History Yet"
+    override val noRechargeHistorySub = "All your submitted and completed recharges will be listed inside this page."
+    override val noPendingWithdrawalsTitle = "No Pending Withdrawals"
+    override val noPendingWithdrawalsSub = "Any withdrawal waiting for tax proof or System Verification Code approval will appear right here."
+    override val noWithdrawalHistoryTitle = "No Withdrawal History Yet"
+    override val noWithdrawalHistorySub = "All your submitted and approved withdrawals will be listed inside this page."
 }

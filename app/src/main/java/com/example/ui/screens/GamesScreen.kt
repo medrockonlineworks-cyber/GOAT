@@ -12,8 +12,6 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -36,12 +34,7 @@ import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Casino
 import androidx.compose.material.icons.rounded.Dangerous
 import androidx.compose.material.icons.rounded.EmojiEvents
-import androidx.compose.material.icons.rounded.Favorite
-import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.MonetizationOn
-import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.SportsEsports
-import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -53,12 +46,8 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableLongStateOf
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -66,7 +55,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -77,7 +65,6 @@ import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -88,34 +75,13 @@ import com.example.localization.LocalStrings
 import com.example.ui.BirrTapUiState
 import com.example.ui.components.formatWholeNumber
 import com.example.ui.theme.LocalBirrTapColors
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.PI
-import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.floor
 import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.random.Random
-
-private enum class MiniGameTab {
-    SPIN_WHEEL,
-    COIN_CATCHER,
-}
-
-private enum class FallingItemType {
-    GOLD_COIN,
-    EMERALD_GEM,
-    RED_TRAP,
-}
-
-private data class FallingItem(
-    val id: Long,
-    val xFraction: Float, // 0.08..0.92
-    var yFraction: Float, // 0..1
-    val speed: Float,
-    val type: FallingItemType,
-)
 
 private data class WheelBetSlice(
     val label: String,
@@ -130,23 +96,7 @@ private data class SpinBetOutcome(
     val landedLabel: String,
 )
 
-private enum class CatcherEndReason {
-    WON,
-    TARGET_MISSED,
-    OUT_OF_HEARTS,
-}
-
-private data class CatcherBetOutcome(
-    val stake: Int,
-    val payout: Int,
-    val score: Int,
-    val reason: CatcherEndReason,
-)
-
 private val StakePresets = listOf(1, 5, 10, 25, 50)
-private const val CATCHER_TARGET_SCORE = 15
-private const val CATCHER_MEGA_SCORE = 25
-private const val CATCHER_MAX_HEARTS = 3
 
 @Composable
 fun GamesScreen(
@@ -163,7 +113,6 @@ fun GamesScreen(
     // VIP levels add a small bonus on winning multipliers (0x lose slices ALWAYS remain 0x!)
     val vipWinBoost = uiState.profile.currentLevel * 0.1
 
-    var selectedGame by remember { mutableStateOf(MiniGameTab.SPIN_WHEEL) }
     var selectedStake by remember { mutableIntStateOf(5) }
     var activeRoundLocked by remember { mutableStateOf(false) }
 
@@ -231,44 +180,6 @@ fun GamesScreen(
                 }
             }
 
-            // Game Mode Selector: Fortune Bet | Catcher Bet
-            item(key = "game_tabs") {
-                Surface(
-                    shape = RoundedCornerShape(18.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(4.dp),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        GameSelectorTab(
-                            label = strings.gameSpinTab,
-                            icon = Icons.Rounded.Casino,
-                            selected = selectedGame == MiniGameTab.SPIN_WHEEL,
-                            enabled = !activeRoundLocked,
-                            onClick = { selectedGame = MiniGameTab.SPIN_WHEEL },
-                            modifier = Modifier
-                                .weight(1f)
-                                .testTag("game_tab_spin"),
-                        )
-                        GameSelectorTab(
-                            label = strings.gameCatcherTab,
-                            icon = Icons.Rounded.SportsEsports,
-                            selected = selectedGame == MiniGameTab.COIN_CATCHER,
-                            enabled = !activeRoundLocked,
-                            onClick = { selectedGame = MiniGameTab.COIN_CATCHER },
-                            modifier = Modifier
-                                .weight(1f)
-                                .testTag("game_tab_catcher"),
-                        )
-                    }
-                }
-            }
-
             // Bet Stake Selector Card
             item(key = "stake_selector") {
                 Card(
@@ -297,7 +208,7 @@ fun GamesScreen(
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.onSurface,
                             )
-                            val maxMult = if (selectedGame == MiniGameTab.SPIN_WHEEL) 5.0 + vipWinBoost else 3.0 + vipWinBoost
+                            val maxMult = 5.0 + vipWinBoost
                             val maxWin = (selectedStake * maxMult).roundToInt()
                             Surface(
                                 shape = RoundedCornerShape(50),
@@ -418,86 +329,25 @@ fun GamesScreen(
             }
 
             item(key = "active_game_body") {
-                when (selectedGame) {
-                    MiniGameTab.SPIN_WHEEL -> {
-                        FortuneBetWheelCard(
-                            uiState = uiState,
-                            stakeCoins = selectedStake,
-                            canAffordStake = canAffordStake,
-                            vipWinBoost = vipWinBoost,
-                            levelBadge = "${strings.levelBadgeShort(levelSpec.level)} +${String.format(java.util.Locale.US, "%.1f", vipWinBoost)}x",
-                            onRoundActiveChanged = { activeRoundLocked = it },
-                            onPlaceBet = { stake, onTxReady ->
-                                onPlaceGameBet("GOAT Fortune Bet Wheel", stake, true, onTxReady)
-                            },
-                            onSettleBet = { txId, stake, payout ->
-                                onSettleGameBet(txId, stake, payout, 0)
-                            },
-                        )
-                    }
-
-                    MiniGameTab.COIN_CATCHER -> {
-                        CatcherBetCard(
-                            uiState = uiState,
-                            stakeCoins = selectedStake,
-                            canAffordStake = canAffordStake,
-                            vipWinBoost = vipWinBoost,
-                            onRoundActiveChanged = { activeRoundLocked = it },
-                            onPlaceBet = { stake, onTxReady ->
-                                onPlaceGameBet("High-Stakes Coin Catcher", stake, false, onTxReady)
-                            },
-                            onSettleBet = { txId, stake, payout, score ->
-                                onSettleGameBet(txId, stake, payout, score)
-                            },
-                        )
-                    }
-                }
+                FortuneBetWheelCard(
+                    uiState = uiState,
+                    stakeCoins = selectedStake,
+                    canAffordStake = canAffordStake,
+                    vipWinBoost = vipWinBoost,
+                    levelBadge = "${strings.levelBadgeShort(levelSpec.level)} +${String.format(java.util.Locale.US, "%.1f", vipWinBoost)}x",
+                    onRoundActiveChanged = { activeRoundLocked = it },
+                    onPlaceBet = { stake, onTxReady ->
+                        onPlaceGameBet("GOAT Fortune Bet Wheel", stake, true, onTxReady)
+                    },
+                    onSettleBet = { txId, stake, payout ->
+                        onSettleGameBet(txId, stake, payout, 0)
+                    },
+                )
             }
 
             item(key = "games_bottom_spacer") {
                 Spacer(modifier = Modifier.height(20.dp))
             }
-        }
-    }
-}
-
-@Composable
-private fun GameSelectorTab(
-    label: String,
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    selected: Boolean,
-    enabled: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val extended = LocalBirrTapColors.current
-    Surface(
-        shape = RoundedCornerShape(14.dp),
-        color = if (selected) extended.gold else Color.Transparent,
-        modifier = modifier
-            .defaultMinSize(minHeight = 48.dp)
-            .clip(RoundedCornerShape(14.dp))
-            .clickable(enabled = enabled, onClick = onClick),
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.Center,
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = if (selected) Color(0xFF1A1200) else MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(18.dp),
-            )
-            Spacer(modifier = Modifier.width(6.dp))
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelLarge,
-                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                color = if (selected) Color(0xFF1A1200) else MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-            )
         }
     }
 }
@@ -875,473 +725,6 @@ private fun FortuneBetWheelCard(
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.ExtraBold,
                 )
-            }
-        }
-    }
-}
-
-@Composable
-private fun CatcherBetCard(
-    uiState: BirrTapUiState,
-    stakeCoins: Int,
-    canAffordStake: Boolean,
-    vipWinBoost: Double,
-    onRoundActiveChanged: (Boolean) -> Unit,
-    onPlaceBet: (stake: Int, onTxReady: (Long) -> Unit) -> Unit,
-    onSettleBet: (txId: Int, stake: Int, payout: Int, score: Int) -> Unit,
-) {
-    val strings = LocalStrings.current
-    val extended = LocalBirrTapColors.current
-    val haptic = LocalHapticFeedback.current
-
-    var isPlaying by remember { mutableStateOf(false) }
-    var activeBetTxId by remember { mutableIntStateOf(-1) }
-    var activeRoundStake by remember { mutableIntStateOf(0) }
-    var timeLeftSec by remember { mutableIntStateOf(20) }
-    var score by remember { mutableIntStateOf(0) }
-    var hearts by remember { mutableIntStateOf(CATCHER_MAX_HEARTS) }
-    var basketX by remember { mutableFloatStateOf(0.5f) }
-    var lastOutcome by remember { mutableStateOf<CatcherBetOutcome?>(null) }
-    var nextItemId by remember { mutableLongStateOf(0L) }
-    val fallingItems = remember { mutableStateListOf<FallingItem>() }
-
-    // 20-second High-Stakes Catcher loop with 3 Hearts & 15-pt Win Threshold
-    LaunchedEffect(isPlaying) {
-        if (!isPlaying) return@LaunchedEffect
-        score = 0
-        hearts = CATCHER_MAX_HEARTS
-        timeLeftSec = 20
-        lastOutcome = null
-        fallingItems.clear()
-
-        var elapsedMs = 0L
-        var spawnAccumulatorMs = 0L
-        val tickMs = 25L
-        var bustedByHearts = false
-
-        while (isPlaying && elapsedMs < 20_000L && hearts > 0) {
-            delay(tickMs)
-            elapsedMs += tickMs
-            spawnAccumulatorMs += tickMs
-            timeLeftSec = ((20_000L - elapsedMs) / 1000L).toInt().coerceAtLeast(0)
-
-            // Spawn slightly faster with genuine red trap hazard rate (30%)
-            if (spawnAccumulatorMs >= 340L) {
-                spawnAccumulatorMs = 0L
-                val roll = Random.nextFloat()
-                val type = when {
-                    roll < 0.52f -> FallingItemType.GOLD_COIN
-                    roll < 0.70f -> FallingItemType.EMERALD_GEM
-                    else -> FallingItemType.RED_TRAP
-                }
-                fallingItems.add(
-                    FallingItem(
-                        id = ++nextItemId,
-                        xFraction = Random.nextFloat() * 0.82f + 0.09f,
-                        yFraction = 0.0f,
-                        speed = when (type) {
-                            FallingItemType.EMERALD_GEM -> 0.023f
-                            FallingItemType.RED_TRAP -> 0.021f
-                            FallingItemType.GOLD_COIN -> 0.017f
-                        },
-                        type = type,
-                    )
-                )
-            }
-
-            val iterator = fallingItems.listIterator()
-            while (iterator.hasNext()) {
-                val item = iterator.next()
-                val nextY = item.yFraction + item.speed
-                if (nextY in 0.82f..0.93f && abs(item.xFraction - basketX) < 0.14f) {
-                    when (item.type) {
-                        FallingItemType.GOLD_COIN -> {
-                            score += 1
-                            if (uiState.preferences.hapticsEnabled) {
-                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            }
-                        }
-                        FallingItemType.EMERALD_GEM -> {
-                            score += 3
-                            if (uiState.preferences.hapticsEnabled) {
-                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                            }
-                        }
-                        FallingItemType.RED_TRAP -> {
-                            score = (score - 2).coerceAtLeast(0)
-                            hearts = (hearts - 1).coerceAtLeast(0)
-                            if (uiState.preferences.hapticsEnabled) {
-                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                            }
-                            if (hearts <= 0) {
-                                bustedByHearts = true
-                            }
-                        }
-                    }
-                    iterator.remove()
-                } else if (nextY > 1.02f) {
-                    iterator.remove()
-                } else {
-                    iterator.set(item.copy(yFraction = nextY))
-                }
-            }
-        }
-
-        if (isPlaying) {
-            isPlaying = false
-            onRoundActiveChanged(false)
-            fallingItems.clear()
-
-            val (payout, reason) = when {
-                bustedByHearts || hearts <= 0 -> 0 to CatcherEndReason.OUT_OF_HEARTS
-                score >= CATCHER_MEGA_SCORE -> {
-                    ((activeRoundStake * (3.0 + vipWinBoost)).roundToInt()) to CatcherEndReason.WON
-                }
-                score >= CATCHER_TARGET_SCORE -> {
-                    ((activeRoundStake * (2.0 + vipWinBoost)).roundToInt()) to CatcherEndReason.WON
-                }
-                else -> 0 to CatcherEndReason.TARGET_MISSED
-            }
-
-            onSettleBet(activeBetTxId, activeRoundStake, payout, score)
-            lastOutcome = CatcherBetOutcome(
-                stake = activeRoundStake,
-                payout = payout,
-                score = score,
-                reason = reason,
-            )
-            activeBetTxId = -1
-        }
-    }
-
-    Card(
-        shape = RoundedCornerShape(24.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-        ),
-        border = BorderStroke(1.dp, extended.emerald.copy(alpha = 0.35f)),
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(18.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            // Top Title + Hearts + Timer + Score Target HUD
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = strings.catcherTitle,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                    repeat(CATCHER_MAX_HEARTS) { idx ->
-                        Icon(
-                            imageVector = if (idx < hearts) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
-                            contentDescription = null,
-                            tint = if (idx < hearts) extended.crimson else MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(18.dp),
-                        )
-                    }
-                }
-            }
-
-            Spacer(modifier = Modifier.height(8.dp))
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Surface(
-                    shape = RoundedCornerShape(50),
-                    color = MaterialTheme.colorScheme.surface,
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Timer,
-                            contentDescription = null,
-                            tint = extended.gold,
-                            modifier = Modifier.size(14.dp),
-                        )
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(
-                            text = strings.timeLeftLabel(timeLeftSec),
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.Bold,
-                        )
-                    }
-                }
-                Surface(
-                    shape = RoundedCornerShape(50),
-                    color = if (score >= CATCHER_TARGET_SCORE) extended.emeraldContainer else MaterialTheme.colorScheme.surface,
-                    border = BorderStroke(
-                        1.dp,
-                        if (score >= CATCHER_TARGET_SCORE) extended.emerald else MaterialTheme.colorScheme.outlineVariant,
-                    ),
-                ) {
-                    Text(
-                        text = strings.scoreTargetLabel(score, CATCHER_TARGET_SCORE),
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = if (score >= CATCHER_TARGET_SCORE) extended.emerald else MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                    )
-                }
-                Text(
-                    text = strings.bestScoreLabel(uiState.profile.bestCatcherScore),
-                    style = MaterialTheme.typography.labelSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = extended.gold,
-                )
-            }
-
-            Spacer(modifier = Modifier.height(8.dp))
-
-            Surface(
-                shape = RoundedCornerShape(10.dp),
-                color = MaterialTheme.colorScheme.surface,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Text(
-                    text = strings.catcherWinRulesTag,
-                    style = MaterialTheme.typography.labelSmall,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                )
-            }
-
-            Spacer(modifier = Modifier.height(6.dp))
-
-            Text(
-                text = strings.catcherInstructions,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.fillMaxWidth(),
-            )
-
-            Spacer(modifier = Modifier.height(12.dp))
-
-            // Interactive Arcade Canvas Playfield
-            Box(
-                contentAlignment = Alignment.Center,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(310.dp)
-                    .clip(RoundedCornerShape(20.dp))
-                    .background(
-                        Brush.verticalGradient(
-                            listOf(Color(0xFF0A1016), Color(0xFF14212B), Color(0xFF0E171E))
-                        )
-                    )
-                    .pointerInput(isPlaying) {
-                        detectHorizontalDragGestures { change, dragAmount ->
-                            if (isPlaying) {
-                                change.consume()
-                                val deltaFraction = dragAmount / size.width.toFloat().coerceAtLeast(1f)
-                                basketX = (basketX + deltaFraction).coerceIn(0.12f, 0.88f)
-                            }
-                        }
-                    }
-                    .pointerInput(isPlaying) {
-                        detectTapGestures { offset ->
-                            if (isPlaying) {
-                                basketX = (offset.x / size.width.toFloat().coerceAtLeast(1f)).coerceIn(0.12f, 0.88f)
-                            }
-                        }
-                    }
-                    .testTag("coin_catcher_arena"),
-            ) {
-                Canvas(modifier = Modifier.fillMaxSize()) {
-                    fallingItems.forEach { item ->
-                        val cx = item.xFraction * size.width
-                        val cy = item.yFraction * size.height
-                        when (item.type) {
-                            FallingItemType.GOLD_COIN -> {
-                                drawCircle(
-                                    color = Color(0xFFF5B700),
-                                    radius = 15.dp.toPx(),
-                                    center = Offset(cx, cy),
-                                )
-                                drawCircle(
-                                    color = Color(0xFFFFE082),
-                                    radius = 9.dp.toPx(),
-                                    center = Offset(cx, cy),
-                                    style = Stroke(width = 2.dp.toPx()),
-                                )
-                            }
-                            FallingItemType.EMERALD_GEM -> {
-                                val r = 15.dp.toPx()
-                                val diamond = Path().apply {
-                                    moveTo(cx, cy - r)
-                                    lineTo(cx + r, cy)
-                                    lineTo(cx, cy + r)
-                                    lineTo(cx - r, cy)
-                                    close()
-                                }
-                                drawPath(diamond, color = Color(0xFF00D68F))
-                            }
-                            FallingItemType.RED_TRAP -> {
-                                drawCircle(
-                                    color = Color(0xFFE0484A),
-                                    radius = 15.dp.toPx(),
-                                    center = Offset(cx, cy),
-                                )
-                                drawLine(
-                                    color = Color.White,
-                                    start = Offset(cx - 6.dp.toPx(), cy - 6.dp.toPx()),
-                                    end = Offset(cx + 6.dp.toPx(), cy + 6.dp.toPx()),
-                                    strokeWidth = 3.dp.toPx(),
-                                )
-                                drawLine(
-                                    color = Color.White,
-                                    start = Offset(cx + 6.dp.toPx(), cy - 6.dp.toPx()),
-                                    end = Offset(cx - 6.dp.toPx(), cy + 6.dp.toPx()),
-                                    strokeWidth = 3.dp.toPx(),
-                                )
-                            }
-                        }
-                    }
-
-                    // Golden Basket
-                    val basketW = size.width * 0.24f
-                    val basketH = 22.dp.toPx()
-                    val bx = (basketX * size.width) - basketW / 2f
-                    val by = size.height * 0.86f
-                    drawRoundRect(
-                        brush = Brush.horizontalGradient(
-                            listOf(Color(0xFFB88100), Color(0xFFF5B700), Color(0xFFFFD54F))
-                        ),
-                        topLeft = Offset(bx, by),
-                        size = Size(basketW, basketH),
-                        cornerRadius = CornerRadius(12.dp.toPx(), 12.dp.toPx()),
-                    )
-                    drawRoundRect(
-                        color = Color(0xFF00B876),
-                        topLeft = Offset(bx + 6.dp.toPx(), by + 4.dp.toPx()),
-                        size = Size(basketW - 12.dp.toPx(), 4.dp.toPx()),
-                        cornerRadius = CornerRadius(4.dp.toPx(), 4.dp.toPx()),
-                    )
-                }
-
-                // Active Bet Badge inside Playfield while running
-                if (isPlaying) {
-                    Surface(
-                        shape = RoundedCornerShape(50),
-                        color = Color(0xAA0D1115),
-                        border = BorderStroke(1.dp, extended.gold.copy(alpha = 0.6f)),
-                        modifier = Modifier
-                            .align(Alignment.TopEnd)
-                            .padding(10.dp),
-                    ) {
-                        Text(
-                            text = strings.betAmountTag(activeRoundStake),
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = extended.gold,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                        )
-                    }
-                }
-
-                // Start / Outcome Overlay when not playing
-                if (!isPlaying) {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        modifier = Modifier
-                            .padding(horizontal = 16.dp)
-                            .clip(RoundedCornerShape(18.dp))
-                            .background(Color(0xDD0D1115))
-                            .padding(horizontal = 22.dp, vertical = 18.dp),
-                    ) {
-                        lastOutcome?.let { outcome ->
-                            val won = outcome.reason == CatcherEndReason.WON
-                            val title = when (outcome.reason) {
-                                CatcherEndReason.WON -> strings.catcherWonTitle
-                                CatcherEndReason.TARGET_MISSED -> strings.catcherLostTitle
-                                CatcherEndReason.OUT_OF_HEARTS -> strings.catcherBustedTitle
-                            }
-                            val sub = if (won) {
-                                strings.catcherCoinsWon(outcome.payout, outcome.payout - outcome.stake)
-                            } else {
-                                strings.catcherCoinsLost(outcome.stake)
-                            }
-
-                            Icon(
-                                imageVector = if (won) Icons.Rounded.EmojiEvents else Icons.Rounded.Dangerous,
-                                contentDescription = null,
-                                tint = if (won) extended.emerald else extended.crimson,
-                                modifier = Modifier.size(32.dp),
-                            )
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Text(
-                                text = title,
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = if (won) extended.emerald else extended.crimson,
-                                textAlign = TextAlign.Center,
-                            )
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Text(
-                                text = sub,
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.Bold,
-                                color = if (won) extended.gold else Color.White,
-                                textAlign = TextAlign.Center,
-                            )
-                            Spacer(modifier = Modifier.height(12.dp))
-                        }
-                        Button(
-                            onClick = {
-                                if (canAffordStake) {
-                                    val stakeToPlay = stakeCoins
-                                    onPlaceBet(stakeToPlay) { txId ->
-                                        if (txId > 0L) {
-                                            activeBetTxId = txId.toInt()
-                                            activeRoundStake = stakeToPlay
-                                            onRoundActiveChanged(true)
-                                            isPlaying = true
-                                        }
-                                    }
-                                }
-                            },
-                            enabled = canAffordStake,
-                            shape = RoundedCornerShape(14.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = extended.gold,
-                                contentColor = Color(0xFF1A1200),
-                            ),
-                            modifier = Modifier
-                                .defaultMinSize(minHeight = 50.dp)
-                                .testTag("start_catcher_button"),
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.PlayArrow,
-                                contentDescription = null,
-                                modifier = Modifier.size(20.dp),
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = if (lastOutcome == null) {
-                                    strings.startCatcherBetCta(stakeCoins)
-                                } else {
-                                    strings.playAgainBetCta(stakeCoins)
-                                },
-                                fontWeight = FontWeight.ExtraBold,
-                            )
-                        }
-                    }
-                }
             }
         }
     }

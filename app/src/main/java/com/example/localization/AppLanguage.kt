@@ -546,6 +546,20 @@ interface AppStrings {
     val transferActiveExpiryWarning: String
     val transferReceiveWarningTitle: String
     val transferReceiveWarningBody: String
+
+    // Recharge & Withdraw Sub-Tabs (Now / Pending / History)
+    val rechargeNowTab: String
+    val withdrawNowTab: String
+    val walletSubTabPending: String
+    val walletSubTabHistory: String
+    val noPendingRechargesTitle: String
+    val noPendingRechargesSub: String
+    val noRechargeHistoryTitle: String
+    val noRechargeHistorySub: String
+    val noPendingWithdrawalsTitle: String
+    val noPendingWithdrawalsSub: String
+    val noWithdrawalHistoryTitle: String
+    val noWithdrawalHistorySub: String
 }
 
 fun stringsFor(language: AppLanguage): AppStrings =

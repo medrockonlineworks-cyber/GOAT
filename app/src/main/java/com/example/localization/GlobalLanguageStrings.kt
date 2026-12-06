@@ -203,6 +203,19 @@ object ArabicStrings : AppStrings by EnglishStrings {
     override val authSwitchToRegisterPrompt = "مستخدم جديد؟ إنشاء حساب"
     override val understoodCta = "مفهوم"
     override val createAccountCta = "إنشاء حساب"
+
+    override val rechargeNowTab = "اشحن الآن"
+    override val withdrawNowTab = "اسحب الآن"
+    override val walletSubTabPending = "قيد الانتظار"
+    override val walletSubTabHistory = "السجل"
+    override val noPendingRechargesTitle = "لا توجد عمليات شحن معلقة"
+    override val noPendingRechargesSub = "ستظهر هنا أي عملية شحن بانتظار رمز التحقق من النظام."
+    override val noRechargeHistoryTitle = "لا يوجد سجل شحن بعد"
+    override val noRechargeHistorySub = "سيتم عرض جميع عمليات الشحن الخاصة بك داخل هذه الصفحة فقط."
+    override val noPendingWithdrawalsTitle = "لا توجد عمليات سحب معلقة"
+    override val noPendingWithdrawalsSub = "ستظهر هنا أي عملية سحب بانتظار إثبات الضريبة أو رمز التحقق من النظام."
+    override val noWithdrawalHistoryTitle = "لا يوجد سجل سحب بعد"
+    override val noWithdrawalHistorySub = "سيتم عرض جميع عمليات السحب الخاصة بك داخل هذه الصفحة فقط."
 }
 
 object FrenchStrings : AppStrings by EnglishStrings {
@@ -403,6 +416,19 @@ object FrenchStrings : AppStrings by EnglishStrings {
     override val authSwitchToRegisterPrompt = "Nouveau ? Créer un compte"
     override val understoodCta = "Compris"
     override val createAccountCta = "Créer un Compte"
+
+    override val rechargeNowTab = "Recharger"
+    override val withdrawNowTab = "Retirer"
+    override val walletSubTabPending = "En Attente"
+    override val walletSubTabHistory = "Historique"
+    override val noPendingRechargesTitle = "Aucune Recharge en Attente"
+    override val noPendingRechargesSub = "Toute recharge en attente de Code de Vérification Système apparaîtra ici."
+    override val noRechargeHistoryTitle = "Aucun Historique de Recharge"
+    override val noRechargeHistorySub = "Toutes vos recharges soumises et validées s'afficheront dans cette page."
+    override val noPendingWithdrawalsTitle = "Aucun Retrait en Attente"
+    override val noPendingWithdrawalsSub = "Tout retrait en attente de preuve fiscale ou de Code de Vérification Système apparaîtra ici."
+    override val noWithdrawalHistoryTitle = "Aucun Historique de Retrait"
+    override val noWithdrawalHistorySub = "Tous vos retraits soumis et approuvés s'afficheront dans cette page."
 }
 
 object SwahiliStrings : AppStrings by EnglishStrings {
@@ -603,4 +629,17 @@ object SwahiliStrings : AppStrings by EnglishStrings {
     override val authSwitchToRegisterPrompt = "Mtumiaji mpya? Fungua akaunti"
     override val understoodCta = "Nimeelewa"
     override val createAccountCta = "Fungua Akaunti"
+
+    override val rechargeNowTab = "Weka Sasa"
+    override val withdrawNowTab = "Toa Sasa"
+    override val walletSubTabPending = "Inasubiri"
+    override val walletSubTabHistory = "Historia"
+    override val noPendingRechargesTitle = "Hakuna Maombi Yanayosubiri"
+    override val noPendingRechargesSub = "Ombi lolote la kuweka pesa linalosubiri Kodi ya Uthibitishaji wa Mfumo litaonekana hapa."
+    override val noRechargeHistoryTitle = "Hakuna Historia ya Kuweka Pesa"
+    override val noRechargeHistorySub = "Miamala yako yote ya kuweka pesa itaorodheshwa ndani ya ukurasa huu pekee."
+    override val noPendingWithdrawalsTitle = "Hakuna Kutoa Pesa Kunakosubiri"
+    override val noPendingWithdrawalsSub = "Ombi lolote la kutoa pesa linalosubiri uthibitisho wa kodi au Kodi ya Uthibitishaji wa Mfumo litaonekana hapa."
+    override val noWithdrawalHistoryTitle = "Hakuna Historia ya Kutoa Pesa"
+    override val noWithdrawalHistorySub = "Miamala yako yote ya kutoa pesa itaorodheshwa ndani ya ukurasa huu pekee."
 }

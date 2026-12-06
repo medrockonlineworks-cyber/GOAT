@@ -162,7 +162,7 @@ object AmharicStrings : AppStrings {
     override val selectStakeLabel = "የውርርድ መጠን ይምረጡ (GOAT ሳንቲም)"
     override val betAmountTag: (Int) -> String = { bet -> "ውርርድ፡ $bet ሳንቲም" }
     override val maxWinPreview: (Int) -> String = { maxCoins -> "እስከ +$maxCoins ሳንቲም" }
-    override val riskWarningNote = "ማስጠንቀቂያ፡ 0x ላይ ካረፈ ወይም ዙሩን ካልጨረሱ የመደቡትን GOAT ሳንቲም ያጣሉ።"
+    override val riskWarningNote = "ማስጠንቀቂያ፡ 0x ላይ ካረፈ የመደቡትን GOAT ሳንቲም ያጣሉ።"
     override val needCoinsToBetHint = "ለዚህ ውርርድ በቂ የGOAT ሳንቲም የለዎትም። ይንኩ፣ ተግባር ይሥሩ ወይም በቦርሳ ይቀይሩ!"
     override val spinWheelTitle = "የGOAT ዕድል ውርርድ መንኮራኩር"
     override val spinBetCta: (Int) -> String = { stake -> "$stake ሳንቲም መድበው ያሽከርክሩ" }
@@ -522,4 +522,17 @@ object AmharicStrings : AppStrings {
     override val transferActiveExpiryWarning = "ማስጠንቀቂያ፡ ይህን ኮድ ወዲያውኑ ይላኩ። ተቀባዩ በ24 ሰዓት ውስጥ ካልወሰደው ኮዱ ጊዜው ያልፍበታል እና ገንዘቡ ለተቀባዩ ይባክናል (ከ24 ሰዓት በኋላ ለመመለስ ኮዱን ያስቀምጡ)።"
     override val transferReceiveWarningTitle = "የስልክ ቁጥር እና የ24 ሰዓት ማስጠንቀቂያ"
     override val transferReceiveWarningBody = "ኮዱ የተመደበበትን ትክክለኛ የተመዘገበ ስልክ ቁጥር መጠቀም እና በ24 ሰዓት ውስጥ መቀበል አለብዎት፤ አለበለዚያ ኮዱ ጊዜው ያልፍበታል እና ገንዘቡ ይባክናል። ከ24 ሰዓት በኋላ ዋናው ላኪ ብቻ ይህንኑ ኮድ እዚህ በማስገባት መመለስ ይችላል።"
+
+    override val rechargeNowTab = "አሁን ጨምር"
+    override val withdrawNowTab = "አሁን አውጣ"
+    override val walletSubTabPending = "በመጠባበቅ ላይ"
+    override val walletSubTabHistory = "ታሪክ"
+    override val noPendingRechargesTitle = "በመጠባበቅ ላይ ያለ መጨመር የለም"
+    override val noPendingRechargesSub = "የሲስተም ማረጋገጫ ኮድ የሚጠብቅ ማንኛውም ገንዘብ መጨመር እዚህ ይታያል።"
+    override val noRechargeHistoryTitle = "እስካሁን የገንዘብ መጨመር ታሪክ የለም"
+    override val noRechargeHistorySub = "ያስገቧቸው እና የጸደቁ የገንዘብ መጨመር ግብይቶች በሙሉ በዚህ ገጽ ውስጥ ይዘረዘራሉ።"
+    override val noPendingWithdrawalsTitle = "በመጠባበቅ ላይ ያለ ማውጣት የለም"
+    override val noPendingWithdrawalsSub = "የታክስ ማረጋገጫ ወይም የሲስተም ማረጋገጫ ኮድ የሚጠብቅ ማንኛውም ማውጣት እዚህ ይታያል።"
+    override val noWithdrawalHistoryTitle = "እስካሁን የገንዘብ ማውጣት ታሪክ የለም"
+    override val noWithdrawalHistorySub = "ያስገቧቸው እና የጸደቁ የገንዘብ ማውጣት ግብይቶች በሙሉ በዚህ ገጽ ውስጥ ይዘረዘራሉ።"
 }

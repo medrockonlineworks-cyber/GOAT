@@ -203,6 +203,19 @@ object AfanOromoStrings : AppStrings by EnglishStrings {
     override val authSwitchToRegisterPrompt = "Fayyadamaa haaraa? Herrega uumi"
     override val understoodCta = "Hubadheera"
     override val createAccountCta = "Herrega Uumi"
+
+    override val rechargeNowTab = "Amma Guuti"
+    override val withdrawNowTab = "Amma Baasi"
+    override val walletSubTabPending = "Eegaa Jira"
+    override val walletSubTabHistory = "Seenaa"
+    override val noPendingRechargesTitle = "Guutuun Eegaa Jiru Hin Jiru"
+    override val noPendingRechargesSub = "Guutuun Koodii Mirkaneessaa Siistamaa eegu hundi asitti mul'ata."
+    override val noRechargeHistoryTitle = "Seenaan Guutuu Hin Jiru"
+    override val noRechargeHistorySub = "Seenaan guutuu kee hundi fuula kana keessatti qofa tarreeffama."
+    override val noPendingWithdrawalsTitle = "Baasuun Eegaa Jiru Hin Jiru"
+    override val noPendingWithdrawalsSub = "Baasuun mirkaneessa gibiraa ykn Koodii Mirkaneessaa Siistamaa eegu asitti mul'ata."
+    override val noWithdrawalHistoryTitle = "Seenaan Baasuu Hin Jiru"
+    override val noWithdrawalHistorySub = "Seenaan baasuu kee hundi fuula kana keessatti qofa tarreeffama."
 }
 
 object TigrinyaStrings : AppStrings by EnglishStrings {
@@ -403,6 +416,19 @@ object TigrinyaStrings : AppStrings by EnglishStrings {
     override val authSwitchToRegisterPrompt = "ሓድሽ ተጠቃሚ? ኣካውንት ፍጠር"
     override val understoodCta = "ተረዲኡኒ"
     override val createAccountCta = "ኣካውንት ፍጠር"
+
+    override val rechargeNowTab = "ሕጂ ምላእ"
+    override val withdrawNowTab = "ሕጂ ኣውጽእ"
+    override val walletSubTabPending = "ኣብ ምጽባይ"
+    override val walletSubTabHistory = "ታሪኽ"
+    override val noPendingRechargesTitle = "ኣብ ምጽባይ ዘሎ ምምላእ የለን"
+    override val noPendingRechargesSub = "ናይ ሲስተም መረጋገጺ ኮድ ዝጽበ ምምላእ ኩሉ ኣብዚ ይርአ።"
+    override val noRechargeHistoryTitle = "ታሪኽ ምምላእ የለን"
+    override val noRechargeHistorySub = "ኩሉ ዝሰደድካዮን ዝጸደቐን ምምላእ ኣብዚ ገጽ ጥራይ ይዝርዘር።"
+    override val noPendingWithdrawalsTitle = "ኣብ ምጽባይ ዘሎ ምውጻእ የለን"
+    override val noPendingWithdrawalsSub = "መረጋገጺ ግብሪ ወይ ናይ ሲስተም መረጋገጺ ኮድ ዝጽበ ምውጻእ ኣብዚ ይርአ።"
+    override val noWithdrawalHistoryTitle = "ታሪኽ ምውጻእ የለን"
+    override val noWithdrawalHistorySub = "ኩሉ ዝሰደድካዮን ዝጸደቐን ምውጻእ ኣብዚ ገጽ ጥራይ ይዝርዘር።"
 }
 
 object SomaliStrings : AppStrings by EnglishStrings {
@@ -603,4 +629,17 @@ object SomaliStrings : AppStrings by EnglishStrings {
     override val authSwitchToRegisterPrompt = "Isticmaale cusub? Samee koonto"
     override val understoodCta = "Waan fahmay"
     override val createAccountCta = "Samee Koonto"
+
+    override val rechargeNowTab = "Ku Shub Hadda"
+    override val withdrawNowTab = "La Bax Hadda"
+    override val walletSubTabPending = "Sugaya"
+    override val walletSubTabHistory = "Taariikh"
+    override val noPendingRechargesTitle = "Ku Shubid Sugaysa Ma Jirto"
+    override val noPendingRechargesSub = "Ku shubid kasta oo sugaysa System Verification Code waxay ka muuqan doontaa halkan."
+    override val noRechargeHistoryTitle = "Taariikh Ku Shubid Ma Jirto"
+    override val noRechargeHistorySub = "Dhammaan ku shubiddaada waxaa lagu qori doonaa boggan gudihiisa kaliya."
+    override val noPendingWithdrawalsTitle = "La Bixitaan Sugaya Ma Jiro"
+    override val noPendingWithdrawalsSub = "La bixitaan kasta oo sugaya caddaynta canshuurta ama System Verification Code halkan ayuu ka muuqan doonaa."
+    override val noWithdrawalHistoryTitle = "Taariikh La Bixitaan Ma Jirto"
+    override val noWithdrawalHistorySub = "Dhammaan la bixitaankaaga waxaa lagu qori doonaa boggan gudihiisa kaliya."
 }
