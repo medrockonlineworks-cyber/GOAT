@@ -131,8 +131,20 @@ interface BirrTapDao {
     @Query("SELECT COUNT(*) FROM leaderboard_peers")
     suspend fun countLeaderboardPeers(): Int
 
+    @Query("SELECT COALESCE(MIN(allTimeCoins), 0) FROM leaderboard_peers")
+    suspend fun minLeaderboardAllTimeCoins(): Int
+
+    @Query("DELETE FROM leaderboard_peers")
+    suspend fun clearLeaderboardPeers()
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertLeaderboardPeers(peers: List<LeaderboardPeerEntity>)
+
+    @Transaction
+    suspend fun replaceLeaderboardPeersTransaction(peers: List<LeaderboardPeerEntity>) {
+        clearLeaderboardPeers()
+        insertLeaderboardPeers(peers)
+    }
 
     @Query("DELETE FROM saved_payout_accounts")
     suspend fun clearSavedAccounts()

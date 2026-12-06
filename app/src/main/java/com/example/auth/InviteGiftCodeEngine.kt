@@ -1,5 +1,6 @@
 package com.example.auth
 
+import com.example.domain.LeaderboardLeagueData
 import java.security.MessageDigest
 import java.util.Base64
 import java.util.Locale
@@ -8,6 +9,9 @@ data class DecodedInviterInfo(
     val inviterName: String,
     val inviterPhone: String,
     val normalizedInviterPhone: String,
+    val inviterRank: Int = LeaderboardLeagueData.ELITE_TOP_COUNT + 1,
+    val inviterCopyCount: Int = 1,
+    val assignedInviteeRank: Int = LeaderboardLeagueData.ELITE_TOP_COUNT + 2,
 )
 
 sealed interface InviterCodeDecodeResult {
@@ -81,15 +85,33 @@ object InviteGiftCodeEngine {
         return raw.replace("`", "")
     }
 
+    /**
+     * Computes a realistic rank for an invited user strictly after their inviter's rank,
+     * offset silently by how many times the inviter has copied/shared their inviter code.
+     */
+    fun computeInvitedUserRank(
+        inviterRank: Int,
+        inviterCopyCount: Int,
+    ): Int {
+        val minPostEliteRank = LeaderboardLeagueData.ELITE_TOP_COUNT + 1
+        val safeInviterRank = inviterRank.coerceAtLeast(minPostEliteRank)
+        val safeCopyOffset = inviterCopyCount.coerceAtLeast(1)
+        return safeInviterRank + safeCopyOffset
+    }
+
     fun generateInviterCode(
         inviterName: String,
         inviterPhone: String,
+        inviterRank: Int = LeaderboardLeagueData.ELITE_TOP_COUNT + 1,
+        copyCount: Int = 1,
     ): String {
         val cleanName = sanitizeField(inviterName, maxLen = 24).ifEmpty { "GOAT Member" }
         val cleanPhone = inviterPhone.trim().replace("|", "").take(20)
         if (VerificationCodeEngine.normalizePhone(cleanPhone).isEmpty()) return ""
 
-        val payload = "$cleanName|$cleanPhone"
+        val safeRank = inviterRank.coerceAtLeast(LeaderboardLeagueData.ELITE_TOP_COUNT + 1)
+        val safeCopy = copyCount.coerceAtLeast(1)
+        val payload = "$cleanName|$cleanPhone|$safeRank|$safeCopy"
         val payloadBytes = payload.toByteArray(Charsets.UTF_8)
         val mac = computeMac(domain = "INV_V1", payload = payload, byteLength = INVITER_MAC_BYTES)
         val combined = ByteArray(payloadBytes.size + mac.size)
@@ -124,12 +146,29 @@ object InviteGiftCodeEngine {
             return InviterCodeDecodeResult.InvalidFormat
         }
 
-        val sepIdx = payload.lastIndexOf('|')
-        if (sepIdx <= 0 || sepIdx >= payload.length - 1) {
-            return InviterCodeDecodeResult.InvalidFormat
+        val parts = payload.split('|')
+        val minPostEliteRank = LeaderboardLeagueData.ELITE_TOP_COUNT + 1
+        val inviterName: String
+        val inviterPhone: String
+        val inviterRank: Int
+        val inviterCopyCount: Int
+        when (parts.size) {
+            4 -> {
+                inviterName = parts[0].trim()
+                inviterPhone = parts[1].trim()
+                inviterRank = parts[2].trim().toIntOrNull()?.coerceAtLeast(minPostEliteRank) ?: minPostEliteRank
+                inviterCopyCount = parts[3].trim().toIntOrNull()?.coerceAtLeast(1) ?: 1
+            }
+            2 -> {
+                // Backward compatibility with legacy v1 inviter codes (name|phone)
+                inviterName = parts[0].trim()
+                inviterPhone = parts[1].trim()
+                inviterRank = minPostEliteRank
+                inviterCopyCount = 1
+            }
+            else -> return InviterCodeDecodeResult.InvalidFormat
         }
-        val inviterName = payload.substring(0, sepIdx).trim()
-        val inviterPhone = payload.substring(sepIdx + 1).trim()
+
         val normInviterPhone = VerificationCodeEngine.normalizePhone(inviterPhone)
         if (inviterName.isEmpty() || normInviterPhone.isEmpty() || normInviterPhone == "ALL") {
             return InviterCodeDecodeResult.InvalidFormat
@@ -140,11 +179,19 @@ object InviteGiftCodeEngine {
             return InviterCodeDecodeResult.SelfInviteNotAllowed
         }
 
+        val assignedInviteeRank = computeInvitedUserRank(
+            inviterRank = inviterRank,
+            inviterCopyCount = inviterCopyCount,
+        )
+
         return InviterCodeDecodeResult.Valid(
             DecodedInviterInfo(
                 inviterName = inviterName,
                 inviterPhone = inviterPhone,
                 normalizedInviterPhone = normInviterPhone,
+                inviterRank = inviterRank,
+                inviterCopyCount = inviterCopyCount,
+                assignedInviteeRank = assignedInviteeRank,
             ),
         )
     }

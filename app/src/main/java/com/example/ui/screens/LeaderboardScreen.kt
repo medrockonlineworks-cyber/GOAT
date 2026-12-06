@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -34,6 +35,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -53,6 +55,7 @@ import com.example.ui.LeaderboardFilter
 import com.example.ui.components.UserAvatarCircle
 import com.example.ui.components.formatWholeNumber
 import com.example.ui.theme.LocalBirrTapColors
+import kotlinx.coroutines.launch
 
 @Composable
 fun LeaderboardScreen(
@@ -65,6 +68,8 @@ fun LeaderboardScreen(
     val country = uiState.activeCountry
     val topThree = uiState.leaderboard.take(3)
     val restList = uiState.leaderboard.drop(3)
+    val listState = rememberLazyListState()
+    val coroutineScope = rememberCoroutineScope()
 
     Box(
         modifier = modifier
@@ -78,6 +83,7 @@ fun LeaderboardScreen(
                 .fillMaxSize(),
         ) {
             LazyColumn(
+                state = listState,
                 modifier = Modifier.weight(1f),
                 contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -166,7 +172,7 @@ fun LeaderboardScreen(
                 // Top 3 Podium
                 if (topThree.isNotEmpty()) {
                     item(key = "lb_podium") {
-                        PodiumSection(topThree = topThree)
+                        PodiumSection(topThree = topThree, country = country)
                     }
                 }
 
@@ -180,7 +186,7 @@ fun LeaderboardScreen(
                 }
             }
 
-            // Sticky Bottom "Your Live Rank" Bar
+            // Sticky Bottom "Your Live Rank" Bar (tap to jump directly to your rank row after #200)
             uiState.userLeaderboardEntry?.let { userEntry ->
                 Surface(
                     color = MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -189,6 +195,16 @@ fun LeaderboardScreen(
                     shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp),
                     modifier = Modifier
                         .fillMaxWidth()
+                        .clickable {
+                            val userIdxInRest = restList.indexOfFirst { it.isCurrentUser }
+                            if (userIdxInRest >= 0) {
+                                // Header + Filters + Podium (if present) precede restList
+                                val prefixCount = 2 + if (topThree.isNotEmpty()) 1 else 0
+                                coroutineScope.launch {
+                                    listState.animateScrollToItem(prefixCount + userIdxInRest)
+                                }
+                            }
+                        }
                         .testTag("your_rank_banner"),
                 ) {
                     Row(
@@ -200,16 +216,18 @@ fun LeaderboardScreen(
                         Box(
                             contentAlignment = Alignment.Center,
                             modifier = Modifier
-                                .size(42.dp)
-                                .clip(CircleShape)
+                                .defaultMinSize(minWidth = 54.dp, minHeight = 44.dp)
+                                .clip(RoundedCornerShape(50))
                                 .background(extended.gold.copy(alpha = 0.18f))
-                                .border(1.5.dp, extended.gold, CircleShape),
+                                .border(1.5.dp, extended.gold, RoundedCornerShape(50))
+                                .padding(horizontal = 10.dp, vertical = 6.dp),
                         ) {
                             Text(
                                 text = "#${userEntry.rank}",
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.ExtraBold,
                                 color = extended.goldText,
+                                maxLines = 1,
                             )
                         }
                         Spacer(modifier = Modifier.width(12.dp))
@@ -291,7 +309,10 @@ private fun FilterPill(
 }
 
 @Composable
-private fun PodiumSection(topThree: List<LeaderboardEntry>) {
+private fun PodiumSection(
+    topThree: List<LeaderboardEntry>,
+    country: SupportedCountry,
+) {
     val extended = LocalBirrTapColors.current
     val first = topThree.getOrNull(0)
     val second = topThree.getOrNull(1)
@@ -323,6 +344,7 @@ private fun PodiumSection(topThree: List<LeaderboardEntry>) {
             if (second != null) {
                 PodiumColumn(
                     entry = second,
+                    country = country,
                     medalColor = extended.medalSilver,
                     pedestalHeight = 56.dp,
                     avatarSize = 50.dp,
@@ -333,6 +355,7 @@ private fun PodiumSection(topThree: List<LeaderboardEntry>) {
             if (first != null) {
                 PodiumColumn(
                     entry = first,
+                    country = country,
                     medalColor = extended.medalGold,
                     pedestalHeight = 76.dp,
                     avatarSize = 62.dp,
@@ -343,6 +366,7 @@ private fun PodiumSection(topThree: List<LeaderboardEntry>) {
             if (third != null) {
                 PodiumColumn(
                     entry = third,
+                    country = country,
                     medalColor = extended.medalBronze,
                     pedestalHeight = 44.dp,
                     avatarSize = 48.dp,
@@ -357,6 +381,7 @@ private fun PodiumSection(topThree: List<LeaderboardEntry>) {
 @Composable
 private fun PodiumColumn(
     entry: LeaderboardEntry,
+    country: SupportedCountry,
     medalColor: Color,
     pedestalHeight: Dp,
     avatarSize: Dp,
@@ -364,6 +389,7 @@ private fun PodiumColumn(
     modifier: Modifier = Modifier,
 ) {
     val strings = LocalStrings.current
+    val extended = LocalBirrTapColors.current
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = modifier,
@@ -415,10 +441,21 @@ private fun PodiumColumn(
                 style = MaterialTheme.typography.labelMedium,
                 fontWeight = FontWeight.ExtraBold,
                 color = medalColor,
+                maxLines = 1,
             )
         }
 
-        Spacer(modifier = Modifier.height(8.dp))
+        Text(
+            text = country.formatAmount(entry.coins * country.currencyPerCoin),
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.SemiBold,
+            color = extended.emerald,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center,
+        )
+
+        Spacer(modifier = Modifier.height(6.dp))
 
         Box(
             contentAlignment = Alignment.Center,
@@ -491,7 +528,10 @@ private fun LeaderboardRowCard(
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.ExtraBold,
                 color = if (entry.isCurrentUser) extended.goldText else MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.width(34.dp),
+                maxLines = 1,
+                modifier = Modifier
+                    .widthIn(min = 52.dp)
+                    .padding(end = 6.dp),
             )
             UserAvatarCircle(
                 displayName = entry.displayName,

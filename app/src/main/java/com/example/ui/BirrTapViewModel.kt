@@ -188,11 +188,11 @@ class BirrTapViewModel(
             peers = core.peers,
             user = effectiveProfile,
             filter = extras.filter,
+            assignedUserRank = core.preferences.assignedUserRank,
         )
-        val userEntry = ranked.firstOrNull { it.isCurrentUser }
-        val nextAbove = userEntry?.let { entry ->
-            if (entry.rank > 1) ranked.getOrNull(entry.rank - 2) else null
-        }
+        val userIndex = ranked.indexOfFirst { it.isCurrentUser }
+        val userEntry = ranked.getOrNull(userIndex)
+        val nextAbove = if (userIndex > 0) ranked.getOrNull(userIndex - 1) else null
 
         BirrTapUiState(
             profile = effectiveProfile,
@@ -708,6 +708,12 @@ class BirrTapViewModel(
         }
     }
 
+    fun recordInviterCodeCopy(minFloor: Int = 0) {
+        viewModelScope.launch {
+            repository.recordInviterCodeCopy(minFloor = minFloor)
+        }
+    }
+
     fun redeemInviteGiftBonusCode(
         rawGiftCode: String,
         onSuccess: (WalletTransactionEntity) -> Unit,
@@ -1037,47 +1043,66 @@ class BirrTapViewModel(
         peers: List<LeaderboardPeerEntity>,
         user: UserProfileEntity,
         filter: LeaderboardFilter,
+        assignedUserRank: Int,
     ): List<LeaderboardEntry> {
-        val raw = mutableListOf<LeaderboardEntry>()
-        peers.forEach { peer ->
-            val coins = when (filter) {
+        val nowMillis = System.currentTimeMillis()
+        val filterSalt = when (filter) {
+            LeaderboardFilter.ALL_TIME -> 1
+            LeaderboardFilter.WEEKLY -> 2
+            LeaderboardFilter.TODAY -> 3
+        }
+        val eliteSource = if (peers.size >= com.example.domain.LeaderboardLeagueData.ELITE_TOP_COUNT) {
+            peers.take(com.example.domain.LeaderboardLeagueData.ELITE_TOP_COUNT)
+        } else {
+            com.example.domain.LeaderboardLeagueData.defaultElitePeers()
+        }
+
+        // Tier 1: Exclusively the 200 elite users (> 250,000 ETB each) occupy and rotate within ranks #1..#200
+        val eliteTop200 = eliteSource.mapIndexed { idx, peer ->
+            val baseCoins = when (filter) {
                 LeaderboardFilter.ALL_TIME -> peer.allTimeCoins
                 LeaderboardFilter.WEEKLY -> peer.weeklyCoins
                 LeaderboardFilter.TODAY -> peer.todayCoins
             }
-            raw.add(
-                LeaderboardEntry(
-                    rank = 0,
-                    displayName = peer.displayName,
-                    avatarColorLong = peer.avatarColorLong,
-                    coins = coins,
-                    totalTaps = peer.totalTaps,
-                    isCurrentUser = false,
-                )
+            val liveCoins = com.example.domain.LeaderboardLeagueData.liveAdjustedEliteCoins(
+                baseCoins = baseCoins,
+                peerSeed = (peer.id.takeIf { it > 0 } ?: (idx + 1)),
+                filterSalt = filterSalt,
+                nowMillis = nowMillis,
+            )
+            LeaderboardEntry(
+                rank = 0,
+                displayName = peer.displayName,
+                avatarColorLong = peer.avatarColorLong,
+                coins = liveCoins,
+                totalTaps = maxOf(peer.totalTaps, liveCoins.toLong() * 50L),
+                isCurrentUser = false,
             )
         }
+            .sortedWith(
+                compareByDescending<LeaderboardEntry> { it.coins }
+                    .thenByDescending { it.totalTaps }
+            )
+            .mapIndexed { index, entry -> entry.copy(rank = index + 1) }
+
+        // Tier 2: Current user & invited users ALWAYS rank strictly after the top 200 (#201+),
+        // silently factoring in the inviter's rank and inviter code copy count when invited.
         val userCoins = when (filter) {
             LeaderboardFilter.ALL_TIME -> user.lifetimeCoinsEarned
             LeaderboardFilter.WEEKLY -> user.lifetimeCoinsEarned
             LeaderboardFilter.TODAY -> user.dailyCoinsEarned
         }
-        raw.add(
-            LeaderboardEntry(
-                rank = 0,
-                displayName = user.displayName,
-                avatarColorLong = user.avatarColorLong,
-                coins = userCoins,
-                totalTaps = user.totalTaps,
-                isCurrentUser = true,
-            )
+        val resolvedUserRank = maxOf(eliteTop200.size + 1, assignedUserRank)
+        val currentUserEntry = LeaderboardEntry(
+            rank = resolvedUserRank,
+            displayName = user.displayName,
+            avatarColorLong = user.avatarColorLong,
+            coins = userCoins,
+            totalTaps = user.totalTaps,
+            isCurrentUser = true,
         )
-        return raw
-            .sortedWith(
-                compareByDescending<LeaderboardEntry> { it.coins }
-                    .thenByDescending { it.totalTaps }
-                    .thenByDescending { it.isCurrentUser }
-            )
-            .mapIndexed { index, entry -> entry.copy(rank = index + 1) }
+
+        return eliteTop200 + currentUserEntry
     }
 
     private data class CoreDataBundle(

@@ -49,6 +49,8 @@ data class UserPreferences(
     val boundInviterPhone: String = "",
     val generatedGiftCodeForInviter: String = "",
     val inviterGiftCodeGeneratedOnce: Boolean = false,
+    val inviterCodeCopyCount: Int = 0,
+    val assignedUserRank: Int = 0,
 ) {
     val hasRegisteredAccount: Boolean
         get() = registeredPhone.isNotBlank() && registeredPasswordHash.isNotBlank()
@@ -92,6 +94,8 @@ class UserPreferencesRepository(private val context: Context) {
         val BOUND_INVITER_PHONE = stringPreferencesKey("bound_inviter_phone")
         val GENERATED_GIFT_CODE_FOR_INVITER = stringPreferencesKey("generated_gift_code_for_inviter")
         val INVITER_GIFT_CODE_GENERATED_ONCE = booleanPreferencesKey("inviter_gift_code_generated_once")
+        val INVITER_CODE_COPY_COUNT = intPreferencesKey("inviter_code_copy_count")
+        val ASSIGNED_USER_RANK = intPreferencesKey("assigned_user_rank")
     }
 
     private val detectedIso: String by lazy {
@@ -137,6 +141,8 @@ class UserPreferencesRepository(private val context: Context) {
             generatedGiftCodeForInviter = prefs[Keys.GENERATED_GIFT_CODE_FOR_INVITER].orEmpty(),
             inviterGiftCodeGeneratedOnce = (prefs[Keys.INVITER_GIFT_CODE_GENERATED_ONCE] ?: false) ||
                 !prefs[Keys.GENERATED_GIFT_CODE_FOR_INVITER].isNullOrBlank(),
+            inviterCodeCopyCount = (prefs[Keys.INVITER_CODE_COPY_COUNT] ?: 0).coerceAtLeast(0),
+            assignedUserRank = (prefs[Keys.ASSIGNED_USER_RANK] ?: 0).coerceAtLeast(0),
         )
     }.catch {
         emit(UserPreferences())
@@ -232,6 +238,7 @@ class UserPreferencesRepository(private val context: Context) {
         inviterName: String,
         inviterPhone: String,
         generatedGiftCode: String,
+        assignedUserRank: Int = 0,
     ) {
         context.goatDataStore.edit { prefs ->
             val alreadyLocked = (prefs[Keys.INVITER_GIFT_CODE_GENERATED_ONCE] ?: false) ||
@@ -241,7 +248,21 @@ class UserPreferencesRepository(private val context: Context) {
                 prefs[Keys.BOUND_INVITER_PHONE] = inviterPhone.trim()
                 prefs[Keys.GENERATED_GIFT_CODE_FOR_INVITER] = generatedGiftCode.trim()
                 prefs[Keys.INVITER_GIFT_CODE_GENERATED_ONCE] = true
+                if (assignedUserRank > 0) {
+                    prefs[Keys.ASSIGNED_USER_RANK] = assignedUserRank
+                }
             }
+        }
+    }
+
+    /**
+     * Silently tracks how many times the inviter has copied or shared their personal Inviter Code
+     * so each newly invited user is placed realistically further down after the inviter's rank.
+     */
+    suspend fun incrementInviterCodeCopyCount(minFloor: Int = 0) {
+        context.goatDataStore.edit { prefs ->
+            val current = (prefs[Keys.INVITER_CODE_COPY_COUNT] ?: 0).coerceAtLeast(minFloor.coerceAtLeast(0))
+            prefs[Keys.INVITER_CODE_COPY_COUNT] = current + 1
         }
     }
 

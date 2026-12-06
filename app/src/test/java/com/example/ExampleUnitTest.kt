@@ -8,6 +8,7 @@ import com.example.auth.VerificationCodeEngine
 import com.example.auth.VerificationResult
 import com.example.domain.BirrTapConfig
 import com.example.domain.CountryRegistry
+import com.example.domain.LeaderboardLeagueData
 import com.example.domain.LevelCatalog
 import com.example.domain.PaymentCatalog
 import com.example.localization.AppLanguage
@@ -427,5 +428,84 @@ class ExampleUnitTest {
             InviteGiftCodeEngine.verifyGiftBonusCode(giftShareText, "0911223344", emptySet())
                 is GiftBonusVerifyResult.Valid,
         )
+    }
+
+    @Test
+    fun leaderboardTop200Elite_allExceed250000EtbAndRotateExclusivelyInTop200() {
+        val et = CountryRegistry.byIso("ET")
+        val peers = LeaderboardLeagueData.defaultElitePeers()
+        assertEquals(200, peers.size)
+        assertEquals(200, peers.map { it.displayName }.toSet().size)
+
+        // Every one of the 200 elite users earns strictly more than 250,000 ETB (> 25,000 coins)
+        peers.forEach { peer ->
+            assertTrue("All-time ETB must exceed 250,000 for ${peer.displayName}", peer.allTimeCoins * et.currencyPerCoin > 250_000.0)
+            assertTrue("Weekly ETB must exceed 250,000 for ${peer.displayName}", peer.weeklyCoins * et.currencyPerCoin > 250_000.0)
+            assertTrue("Today ETB must exceed 250,000 for ${peer.displayName}", peer.todayCoins * et.currencyPerCoin > 250_000.0)
+        }
+
+        // Across two different 15-minute buckets, the 200 elite users stay >250,000 ETB and shift rank order
+        val t1 = 1_800_000_000_000L
+        val t2 = t1 + 15L * 60L * 1000L
+        val orderAtT1 = peers.mapIndexed { idx, p ->
+            p.displayName to LeaderboardLeagueData.liveAdjustedEliteCoins(p.allTimeCoins, idx + 1, 1, t1)
+        }.sortedByDescending { it.second }
+        val orderAtT2 = peers.mapIndexed { idx, p ->
+            p.displayName to LeaderboardLeagueData.liveAdjustedEliteCoins(p.allTimeCoins, idx + 1, 1, t2)
+        }.sortedByDescending { it.second }
+
+        assertTrue(orderAtT1.all { (_, coins) -> coins * et.currencyPerCoin > 250_000.0 })
+        assertTrue(orderAtT2.all { (_, coins) -> coins * et.currencyPerCoin > 250_000.0 })
+        assertFalse("Top 200 rankings should rotate among the 200 elite users over time", orderAtT1.map { it.first } == orderAtT2.map { it.first })
+    }
+
+    @Test
+    fun inviterCode_silentlyEncodesInviterRankAndCopyCountForRealisticRanking() {
+        // Inviter A is rank #201 (right after Top 200) and copies their code 1st time -> Invitee B gets #202
+        val codeCopy1 = InviteGiftCodeEngine.generateInviterCode(
+            inviterName = "Abebe Kebede",
+            inviterPhone = "0911223344",
+            inviterRank = 201,
+            copyCount = 1,
+        )
+        val decodedB = InviteGiftCodeEngine.decodeInviterCode(codeCopy1, "0922334455") as InviterCodeDecodeResult.Valid
+        assertEquals(201, decodedB.info.inviterRank)
+        assertEquals(1, decodedB.info.inviterCopyCount)
+        assertEquals(202, decodedB.info.assignedInviteeRank)
+
+        // Inviter A copies their code 5th time -> Invitee C gets #206 (201 + 5)
+        val codeCopy5 = InviteGiftCodeEngine.generateInviterCode(
+            inviterName = "Abebe Kebede",
+            inviterPhone = "0911223344",
+            inviterRank = 201,
+            copyCount = 5,
+        )
+        val decodedC = InviteGiftCodeEngine.decodeInviterCode(codeCopy5, "0933445566") as InviterCodeDecodeResult.Valid
+        assertEquals(201, decodedC.info.inviterRank)
+        assertEquals(5, decodedC.info.inviterCopyCount)
+        assertEquals(206, decodedC.info.assignedInviteeRank)
+
+        // Multi-level referral: Invitee C (#206) copies their own code 3rd time -> Invitee D gets #209 (206 + 3)
+        val codeFromC = InviteGiftCodeEngine.generateInviterCode(
+            inviterName = "Sara Tesfaye",
+            inviterPhone = "0933445566",
+            inviterRank = decodedC.info.assignedInviteeRank,
+            copyCount = 3,
+        )
+        val decodedD = InviteGiftCodeEngine.decodeInviterCode(codeFromC, "0944556677") as InviterCodeDecodeResult.Valid
+        assertEquals(206, decodedD.info.inviterRank)
+        assertEquals(3, decodedD.info.inviterCopyCount)
+        assertEquals(209, decodedD.info.assignedInviteeRank)
+
+        // Even if an invalid rank <= 200 is passed, invited users NEVER enter #1..#200
+        val clampedCode = InviteGiftCodeEngine.generateInviterCode(
+            inviterName = "Test User",
+            inviterPhone = "0955667788",
+            inviterRank = 50,
+            copyCount = 2,
+        )
+        val decodedClamped = InviteGiftCodeEngine.decodeInviterCode(clampedCode, "0966778899") as InviterCodeDecodeResult.Valid
+        assertEquals(201, decodedClamped.info.inviterRank)
+        assertEquals(203, decodedClamped.info.assignedInviteeRank)
     }
 }

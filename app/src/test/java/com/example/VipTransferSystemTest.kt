@@ -705,7 +705,9 @@ class VipTransferSystemTest {
         override suspend fun insertTaskClaim(claim: TaskClaimEntity) {}
         override fun observeLeaderboardPeers(): Flow<List<LeaderboardPeerEntity>> = MutableStateFlow(emptyList())
         override suspend fun countLeaderboardPeers(): Int = 0
+        override suspend fun minLeaderboardAllTimeCoins(): Int = 0
         override suspend fun insertLeaderboardPeers(peers: List<LeaderboardPeerEntity>) {}
+        override suspend fun clearLeaderboardPeers() {}
         override suspend fun clearSavedAccounts() {}
         override suspend fun clearWalletTransactions() {}
         override suspend fun clearTaskClaims() {}

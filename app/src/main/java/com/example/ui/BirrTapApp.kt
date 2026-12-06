@@ -858,6 +858,7 @@ private fun BirrTapNavHost(
                     )
                 },
                 onApplyInviterCode = viewModel::applyInviterCode,
+                onRecordInviterCodeCopy = viewModel::recordInviterCodeCopy,
                 onRedeemInviteGiftCode = viewModel::redeemInviteGiftBonusCode,
                 onSubmitWithdrawalTaxProof = viewModel::submitWithdrawalTaxProof,
                 onSaveRegisteredWithdrawalAccount = viewModel::saveRegisteredWithdrawalAccount,

@@ -114,8 +114,11 @@ class BirrTapRepository(
                 )
             )
         }
-        if (dao.countLeaderboardPeers() == 0) {
-            dao.insertLeaderboardPeers(defaultLocalLeaguePeers())
+        if (
+            dao.countLeaderboardPeers() != com.example.domain.LeaderboardLeagueData.ELITE_TOP_COUNT ||
+            dao.minLeaderboardAllTimeCoins() <= com.example.domain.LeaderboardLeagueData.MIN_ELITE_COINS_EXCLUSIVE
+        ) {
+            dao.replaceLeaderboardPeersTransaction(defaultLocalLeaguePeers())
         }
     }
 
@@ -936,6 +939,7 @@ class BirrTapRepository(
                     inviterName = decodeResult.info.inviterName,
                     inviterPhone = decodeResult.info.inviterPhone,
                     generatedGiftCode = giftCode,
+                    assignedUserRank = decodeResult.info.assignedInviteeRank,
                 )
                 Result.success(
                     InviterAppliedOutcome(
@@ -946,6 +950,10 @@ class BirrTapRepository(
                 )
             }
         }
+    }
+
+    suspend fun recordInviterCodeCopy(minFloor: Int = 0) {
+        preferencesRepository.incrementInviterCodeCopyCount(minFloor = minFloor)
     }
 
     suspend fun redeemInviteGiftBonusCode(rawGiftCode: String): Result<WalletTransactionEntity> {
@@ -1432,78 +1440,6 @@ class BirrTapRepository(
         return "GOAT-$prefix-$suffix"
     }
 
-    private fun defaultLocalLeaguePeers(): List<LeaderboardPeerEntity> = listOf(
-        LeaderboardPeerEntity(
-            displayName = "Dawit Mekonnen",
-            avatarColorLong = 0xFF00B876L,
-            allTimeCoins = 640,
-            weeklyCoins = 148,
-            todayCoins = 28,
-            totalTaps = 32000L,
-        ),
-        LeaderboardPeerEntity(
-            displayName = "Selamawit Tadesse",
-            avatarColorLong = 0xFFE0484AL,
-            allTimeCoins = 515,
-            weeklyCoins = 122,
-            todayCoins = 22,
-            totalTaps = 25750L,
-        ),
-        LeaderboardPeerEntity(
-            displayName = "Bereket Tesfaye",
-            avatarColorLong = 0xFF009FE3L,
-            allTimeCoins = 410,
-            weeklyCoins = 95,
-            todayCoins = 18,
-            totalTaps = 20500L,
-        ),
-        LeaderboardPeerEntity(
-            displayName = "Tigist Hailu",
-            avatarColorLong = 0xFF8E44ADL,
-            allTimeCoins = 285,
-            weeklyCoins = 68,
-            todayCoins = 14,
-            totalTaps = 14250L,
-        ),
-        LeaderboardPeerEntity(
-            displayName = "Yohannes Alemu",
-            avatarColorLong = 0xFFD95B16L,
-            allTimeCoins = 175,
-            weeklyCoins = 42,
-            todayCoins = 9,
-            totalTaps = 8750L,
-        ),
-        LeaderboardPeerEntity(
-            displayName = "Hanna Girma",
-            avatarColorLong = 0xFF00897BL,
-            allTimeCoins = 92,
-            weeklyCoins = 26,
-            todayCoins = 6,
-            totalTaps = 4600L,
-        ),
-        LeaderboardPeerEntity(
-            displayName = "Natnael Bekele",
-            avatarColorLong = 0xFF1F3C88L,
-            allTimeCoins = 44,
-            weeklyCoins = 14,
-            todayCoins = 4,
-            totalTaps = 2200L,
-        ),
-        LeaderboardPeerEntity(
-            displayName = "Meron Kebede",
-            avatarColorLong = 0xFFB88100L,
-            allTimeCoins = 18,
-            weeklyCoins = 7,
-            todayCoins = 2,
-            totalTaps = 900L,
-        ),
-        LeaderboardPeerEntity(
-            displayName = "Rediet Solomon",
-            avatarColorLong = 0xFFC2185BL,
-            allTimeCoins = 6,
-            weeklyCoins = 3,
-            todayCoins = 1,
-            totalTaps = 300L,
-        ),
-    )
+    private fun defaultLocalLeaguePeers(): List<LeaderboardPeerEntity> =
+        com.example.domain.LeaderboardLeagueData.defaultElitePeers()
 }

@@ -151,6 +151,7 @@ fun WalletScreen(
         onSuccess: (InviterAppliedOutcome) -> Unit,
         onError: (String) -> Unit,
     ) -> Unit,
+    onRecordInviterCodeCopy: (minFloor: Int) -> Unit = {},
     onRedeemInviteGiftCode: (
         rawGiftCode: String,
         onSuccess: (WalletTransactionEntity) -> Unit,
@@ -717,6 +718,9 @@ fun WalletScreen(
                                 preferences = uiState.preferences,
                                 country = country,
                                 claimedGiftCount = claimedGiftCount,
+                                currentUserRank = uiState.userLeaderboardEntry?.rank
+                                    ?: (com.example.domain.LeaderboardLeagueData.ELITE_TOP_COUNT + 1),
+                                onRecordInviterCodeCopy = { onRecordInviterCodeCopy(claimedGiftCount) },
                                 onApplyInviterCode = onApplyInviterCode,
                                 onRedeemGiftCode = onRedeemInviteGiftCode,
                                 onShowToast = { msg, ok -> operatorFeedbackBanner = msg to ok },

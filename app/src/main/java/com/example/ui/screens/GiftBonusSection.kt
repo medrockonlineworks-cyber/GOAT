@@ -354,6 +354,8 @@ fun WalletGiftBonusPanel(
     preferences: UserPreferences,
     country: SupportedCountry,
     claimedGiftCount: Int,
+    currentUserRank: Int,
+    onRecordInviterCodeCopy: () -> Unit,
     onApplyInviterCode: (
         rawInviterCode: String,
         onSuccess: (InviterAppliedOutcome) -> Unit,
@@ -372,10 +374,18 @@ fun WalletGiftBonusPanel(
     val strings = LocalStrings.current
     val extended = LocalBirrTapColors.current
 
-    val myInviterCode = remember(displayName, preferences.registeredPhone) {
+    val nextSilentCopySequence = maxOf(preferences.inviterCodeCopyCount, claimedGiftCount) + 1
+    val myInviterCode = remember(
+        displayName,
+        preferences.registeredPhone,
+        currentUserRank,
+        nextSilentCopySequence,
+    ) {
         InviteGiftCodeEngine.generateInviterCode(
             inviterName = displayName,
             inviterPhone = preferences.registeredPhone,
+            inviterRank = currentUserRank,
+            copyCount = nextSilentCopySequence,
         )
     }
 
@@ -519,6 +529,7 @@ fun WalletGiftBonusPanel(
                         OutlinedButton(
                             onClick = {
                                 clipboard.setText(AnnotatedString(myInviterCode))
+                                onRecordInviterCodeCopy()
                                 onShowToast(strings.inviterCodeCopiedToast, true)
                             },
                             shape = RoundedCornerShape(12.dp),
@@ -538,6 +549,7 @@ fun WalletGiftBonusPanel(
                                     inviterName = displayName,
                                     inviterCode = myInviterCode,
                                 )
+                                onRecordInviterCodeCopy()
                                 launchTextShareSheet(
                                     context = context,
                                     subject = strings.shareApkAndCodeCta,
