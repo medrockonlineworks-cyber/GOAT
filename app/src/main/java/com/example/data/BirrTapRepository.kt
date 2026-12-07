@@ -200,6 +200,11 @@ class BirrTapRepository(
         } else {
             preferencesRepository.setRememberMe(enabled = false)
         }
+        GoatWorkScheduler.syncPasskeySecurityReminder(
+            context = appContext,
+            shouldRemind = true,
+            resetSchedule = true,
+        )
         return Result.success(AuthSessionRole.USER)
     }
 
@@ -287,6 +292,11 @@ class BirrTapRepository(
 
     suspend fun setPasskeyRecoveryEnabled(enabled: Boolean) {
         preferencesRepository.setPasskeyRecoveryEnabled(enabled)
+        GoatWorkScheduler.syncPasskeySecurityReminder(
+            context = appContext,
+            shouldRemind = !enabled,
+            resetSchedule = !enabled,
+        )
     }
 
     suspend fun checkPasskeyRecoveryEligibility(rawPhone: String): PasskeyRecoveryEligibility {
@@ -530,24 +540,25 @@ class BirrTapRepository(
         localAmount: Double,
         country: SupportedCountry,
     ): Result<WalletTransactionEntity> {
-        val minLocal = country.minTapPurchaseLocal
-        val maxLocal = country.maxTapPurchaseLocal
-        if (localAmount + 0.001 < minLocal) {
-            return Result.failure(IllegalArgumentException("MIN_TAP_PURCHASE:${country.formatAmount(minLocal)}"))
-        }
-        if (localAmount - 0.001 > maxLocal) {
-            return Result.failure(IllegalArgumentException("MAX_TAP_PURCHASE:${country.formatAmount(maxLocal)}"))
-        }
-        val purchasedTaps = country.calculatePurchasedTaps(localAmount)
+        val packageCoinUnits = country.resolveTapPurchasePackageCoinUnits(localAmount)
+            ?: return Result.failure(IllegalArgumentException("INVALID_TAP_PACKAGE"))
+        val canonicalLocalAmount = packageCoinUnits * country.currencyPerCoin
+        val purchasedTaps = country.calculatePurchasedTaps(canonicalLocalAmount)
         if (purchasedTaps <= 0L) {
-            return Result.failure(IllegalArgumentException("MIN_TAP_PURCHASE:${country.formatAmount(minLocal)}"))
+            return Result.failure(IllegalArgumentException("INVALID_TAP_PACKAGE"))
+        }
+        val currentLevel = dao.getProfileOnce()?.currentLevel ?: 0
+        val packageKey = BirrTapConfig.tapPurchasePackageKey(currentLevel, packageCoinUnits)
+        if (dao.countTapPackagePurchases(packageKey) > 0) {
+            return Result.failure(IllegalStateException("PACKAGE_ALREADY_PURCHASED"))
         }
         val saved = dao.purchaseTapsTransaction(
-            localAmountToSpend = localAmount,
+            localAmountToSpend = canonicalLocalAmount,
             purchasedTaps = purchasedTaps,
             country = country,
             referenceCode = buildReferenceCode("TAP"),
             todayKey = currentDayKey(),
+            packageCoinUnits = packageCoinUnits,
         )
         return if (saved != null) {
             GoatWorkScheduler.enqueueTransactionNotification(
@@ -562,7 +573,11 @@ class BirrTapRepository(
             )
             Result.success(saved)
         } else {
-            Result.failure(IllegalStateException("INSUFFICIENT_PURCHASE_WALLET:${country.currencyCode}"))
+            if (dao.countTapPackagePurchases(packageKey) > 0) {
+                Result.failure(IllegalStateException("PACKAGE_ALREADY_PURCHASED"))
+            } else {
+                Result.failure(IllegalStateException("INSUFFICIENT_PURCHASE_WALLET:${country.currencyCode}"))
+            }
         }
     }
 

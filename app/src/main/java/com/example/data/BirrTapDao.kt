@@ -213,9 +213,12 @@ interface BirrTapDao {
         return coinsEarned
     }
 
+    @Query("SELECT COUNT(*) FROM wallet_transactions WHERE type = 'PURCHASE_TAPS' AND providerId = :packageKey")
+    suspend fun countTapPackagePurchases(packageKey: String): Int
+
     /**
-     * Atomically purchases Tap-Taps using strictly the user's Purchase Wallet (purchaseWalletUsd).
-     * Adds purchasedTaps to totalTaps & dailyTaps and mints GOAT Coins at 50 taps = 1 coin (scaled by VIP level).
+     * Atomically purchases a listed Tap-Tap package using strictly the user's Purchase Wallet (purchaseWalletUsd).
+     * Each listed package can be purchased strictly once per VIP level; upgrading VIP level unlocks a fresh set.
      */
     @Transaction
     suspend fun purchaseTapsTransaction(
@@ -224,9 +227,19 @@ interface BirrTapDao {
         country: SupportedCountry,
         referenceCode: String,
         todayKey: String,
+        packageCoinUnits: Int? = null,
     ): WalletTransactionEntity? {
         if (localAmountToSpend <= 0.0 || purchasedTaps <= 0L) return null
         val base = resetDailyIfNeeded(getProfileOnce() ?: UserProfileEntity(lastTapDayKey = todayKey), todayKey)
+        val packageKey = if (packageCoinUnits != null) {
+            BirrTapConfig.tapPurchasePackageKey(base.currentLevel, packageCoinUnits)
+        } else {
+            "tap_boost"
+        }
+        if (packageCoinUnits != null && countTapPackagePurchases(packageKey) > 0) {
+            return null
+        }
+
         val usdCost = country.localToUsd(localAmountToSpend)
         if (base.purchaseWalletUsd + 0.0005 < usdCost) return null
 
@@ -253,7 +266,7 @@ interface BirrTapDao {
         val tx = WalletTransactionEntity(
             referenceCode = referenceCode,
             type = "PURCHASE_TAPS",
-            providerId = "tap_boost",
+            providerId = packageKey,
             title = "Buy Tap-Tap",
             accountHolderName = base.displayName,
             accountIdentifier = "+$formattedTaps Taps (+$coinsEarned Coins)",
@@ -262,7 +275,7 @@ interface BirrTapDao {
             currencyCode = country.currencyCode,
             usdEquivalent = usdCost,
             status = "COMPLETED",
-            description = "Purchased $formattedTaps Tap-Taps using ${country.formatAmount(localAmountToSpend)} from Purchase Wallet",
+            description = "Purchased $formattedTaps Tap-Taps using ${country.formatAmount(localAmountToSpend)} from Purchase Wallet (${levelSpec.accountTitle})",
         )
         val insertedId = insertWalletTransaction(tx)
         return tx.copy(id = insertedId.toInt())

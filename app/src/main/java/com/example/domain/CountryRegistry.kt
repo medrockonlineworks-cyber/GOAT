@@ -33,7 +33,14 @@ data class SupportedCountry(
         get() = currencyPerCoin * BirrTapConfig.MAX_TAP_PURCHASE_COIN_UNITS
 
     val tapPurchasePresetsLocal: List<Double>
-        get() = listOf(50.0, 100.0, 500.0, 1000.0, 5000.0).map { it * currencyPerCoin }
+        get() = BirrTapConfig.TAP_PURCHASE_PACKAGE_COIN_UNITS.map { it * currencyPerCoin }
+
+    fun resolveTapPurchasePackageCoinUnits(localAmount: Double): Int? {
+        if (localAmount <= 0.0 || currencyPerCoin <= 0.0) return null
+        return BirrTapConfig.TAP_PURCHASE_PACKAGE_COIN_UNITS.firstOrNull { units ->
+            kotlin.math.abs((units * currencyPerCoin) - localAmount) < 0.02
+        }
+    }
 
     fun calculatePurchasedTaps(localAmount: Double): Long {
         if (localAmount <= 0.0 || currencyPerCoin <= 0.0) return 0L

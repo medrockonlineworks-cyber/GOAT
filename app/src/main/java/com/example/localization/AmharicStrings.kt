@@ -298,11 +298,11 @@ object AmharicStrings : AppStrings {
     override val registeredPhoneBadge: (String) -> String = { phone -> "ስልክ፡ $phone" }
 
     override val buyTapTapTitle = "ታፕ-ታፕ ይግዙ"
-    override val buyTapTapSubtitle: (String) -> String = { minAmt -> "ጊዜዎን ይቆጥቡ! በሀገር ውስጥ ገንዘብ በ$minAmt 5,000 ታፕ-ታፕ ይግዙ።" }
+    override val buyTapTapSubtitle: (String) -> String = { minAmt -> "ጊዜዎን ይቆጥቡ! በሀገር ውስጥ ገንዘብ በ$minAmt 12,500 ታፕ-ታፕ ይግዙ።" }
     override val buyTapTapCta = "ታፕ-ታፕ ግዛ"
     override val buyTapTapModalTitle = "ታፕ-ታፕ መጨመሪያ ግዛ"
     override val buyTapTapLocalOnlyBadge: (String) -> String = { curr -> "ክፍያው በ$curr (የሀገር ውስጥ ገንዘብ) ብቻ ነው" }
-    override val buyTapTapRateSummary: (String, String, String) -> String = { minAmt, maxAmt, sample -> "መደበኛ፡ 200 ታፕ = 1 ሳንቲም  •  ግዢ፡ $sample = 5,000 ታፕ  •  ገደብ፡ $minAmt – $maxAmt" }
+    override val buyTapTapRateSummary: (String, String, String) -> String = { minAmt, maxAmt, sample -> "መደበኛ፡ 200 ታፕ = 1 ሳንቲም  •  ግዢ፡ $sample = 12,500 ታፕ  •  ገደብ፡ $minAmt – $maxAmt" }
     override val buyTapTapAmountLabel: (String) -> String = { curr -> "የሚከፈል መጠን ($curr)" }
     override val buyTapTapPreviewTapsLabel = "የሚጨመሩ ታፕ-ታፖች"
     override val buyTapTapPreviewCoinsLabel = "የሚገኙ GOAT ሳንቲሞች"

@@ -1183,17 +1183,25 @@ fun WalletScreen(
     }
 
     if (showTapPurchaseModal) {
+        val purchasedPackageKeys = remember(uiState.walletTransactions) {
+            uiState.walletTransactions
+                .filter { it.type == "PURCHASE_TAPS" }
+                .map { it.providerId }
+                .toSet()
+        }
         TapPurchaseModalSheet(
             country = country,
             purchaseWalletLocalBalance = purchaseWalletLocalCash,
             currentLevel = uiState.profile.currentLevel,
             currentTapProgress = uiState.profile.currentTapProgress,
+            purchasedPackageKeys = purchasedPackageKeys,
             onDismiss = { showTapPurchaseModal = false },
             onNavigateToRecharge = {
                 walletMode = WalletMode.RECHARGE
                 rechargeSubTab = RechargeWithdrawSubTab.NOW
                 activeRechargeProvider = PaymentCatalog.defaultRechargeProvider()
             },
+            onNavigateToLevels = onNavigateToLevels,
             onConfirmPurchase = onPurchaseTaps,
         )
     }

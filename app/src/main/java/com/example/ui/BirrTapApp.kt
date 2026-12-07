@@ -335,6 +335,20 @@ private fun AuthenticatedBirrTapShell(
         )
     }
 
+    // Remind registered users every 20 minutes to add a passkey until they enable it
+    LaunchedEffect(
+        uiState.preferences.hasRegisteredAccount,
+        uiState.preferences.passkeyRecoveryEnabled,
+        uiState.isAdmin,
+    ) {
+        GoatWorkScheduler.syncPasskeySecurityReminder(
+            context = context,
+            shouldRemind = uiState.preferences.hasRegisteredAccount &&
+                !uiState.preferences.passkeyRecoveryEnabled &&
+                !uiState.isAdmin,
+        )
+    }
+
     // Automatically check for a newer GOAT update after sign-in and keep periodic background checks synced
     var hasAutoCheckedUpdates by remember { mutableStateOf(false) }
     LaunchedEffect(uiState.preferences.autoCheckUpdates) {

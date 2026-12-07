@@ -148,8 +148,8 @@ class ExampleUnitTest {
         assertEquals(200, BirrTapConfig.TAPS_PER_COIN)
         assertEquals(500.0, et.minTapPurchaseLocal, 0.001)
         assertEquals(50_000.0, et.maxTapPurchaseLocal, 0.001)
-        assertEquals(5_000L, et.calculatePurchasedTaps(500.0))
-        assertEquals(500_000L, et.calculatePurchasedTaps(50_000.0))
+        assertEquals(12_500L, et.calculatePurchasedTaps(500.0))
+        assertEquals(1_250_000L, et.calculatePurchasedTaps(50_000.0))
 
         // Minimum recharge = 500 ETB = 50 coins
         assertEquals(50, BirrTapConfig.MIN_RECHARGE_COINS_EQUIV)

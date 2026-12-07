@@ -16,6 +16,8 @@ object GoatWorkScheduler {
     private const val UNIQUE_DAILY_REMINDER_WORK = "goat_daily_task_reminder_periodic"
     private const val UNIQUE_TEST_REMINDER_WORK = "goat_daily_task_reminder_test"
     private const val UNIQUE_APP_UPDATE_CHECK_WORK = "goat_app_update_check_periodic"
+    private const val UNIQUE_PASSKEY_REMINDER_WORK = "goat_passkey_security_reminder_periodic"
+    const val PASSKEY_REMINDER_INTERVAL_MINUTES: Long = 20L
 
     /**
      * Schedules or cancels the daily WorkManager periodic reminder at the user's preferred hour.
@@ -92,6 +94,38 @@ object GoatWorkScheduler {
             workManager.enqueueUniquePeriodicWork(
                 UNIQUE_APP_UPDATE_CHECK_WORK,
                 ExistingPeriodicWorkPolicy.KEEP,
+                request,
+            )
+        }
+    }
+
+    /**
+     * Schedules a periodic push notification every 20 minutes reminding registered users
+     * to add a passkey to secure their GOAT account. Cancels immediately once passkey is enabled.
+     */
+    fun syncPasskeySecurityReminder(
+        context: Context,
+        shouldRemind: Boolean,
+        resetSchedule: Boolean = false,
+    ) {
+        runCatching {
+            val workManager = WorkManager.getInstance(context.applicationContext)
+            if (!shouldRemind) {
+                workManager.cancelUniqueWork(UNIQUE_PASSKEY_REMINDER_WORK)
+                return
+            }
+
+            val request = PeriodicWorkRequestBuilder<PasskeyReminderWorker>(
+                PASSKEY_REMINDER_INTERVAL_MINUTES,
+                TimeUnit.MINUTES,
+            )
+                .setInitialDelay(PASSKEY_REMINDER_INTERVAL_MINUTES, TimeUnit.MINUTES)
+                .addTag("goat_passkey_security_reminder")
+                .build()
+
+            workManager.enqueueUniquePeriodicWork(
+                UNIQUE_PASSKEY_REMINDER_WORK,
+                if (resetSchedule) ExistingPeriodicWorkPolicy.UPDATE else ExistingPeriodicWorkPolicy.KEEP,
                 request,
             )
         }

@@ -37,6 +37,7 @@ object GoatNotificationHelper {
     private const val APP_UPDATE_NOTIFICATION_ID = 1002
     private const val WELCOME_NOTIFICATION_ID = 1003
     private const val RECOVERY_PASSWORD_NOTIFICATION_ID = 1004
+    private const val PASSKEY_REMINDER_NOTIFICATION_ID = 1005
 
     private fun defaultNotificationSoundUri(): Uri =
         RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
@@ -164,6 +165,34 @@ object GoatNotificationHelper {
         } catch (_: SecurityException) {
             false
         }
+    }
+
+    /**
+     * Reminds registered users who haven't enabled a Device Passkey yet to add one
+     * to secure their GOAT account and coins. Uses the device's default notification sound.
+     */
+    fun showPasskeySecurityReminder(
+        context: Context,
+        language: AppLanguage,
+    ): Boolean {
+        val isAmharic = language == AppLanguage.AMHARIC
+        val title = if (isAmharic) {
+            "GOAT • አካውንትዎን ይጠብቁ"
+        } else {
+            "GOAT • Secure Your Account"
+        }
+        val body = if (isAmharic) {
+            "የGOAT ሳንቲሞችዎን እና አካውንትዎን ለመጠበቅ እባክዎ Passkey ያክሉ። በቅንብሮች (Settings) ውስጥ ለማንቃት ይንኩ።"
+        } else {
+            "Please add a passkey to secure your GOATs and protect your account. Tap to set it up in Settings."
+        }
+        return showInstantAlertNotification(
+            context = context,
+            title = title,
+            message = body,
+            targetRoute = BirrTapRoutes.SETTINGS,
+            notificationId = PASSKEY_REMINDER_NOTIFICATION_ID,
+        )
     }
 
     fun showNotificationsEnabledWelcome(

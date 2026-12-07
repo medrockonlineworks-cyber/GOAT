@@ -1,6 +1,7 @@
 package com.example.ui.screens
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -13,18 +14,17 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AccountBalanceWallet
 import androidx.compose.material.icons.rounded.AddCard
 import androidx.compose.material.icons.rounded.Bolt
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.MonetizationOn
 import androidx.compose.material.icons.rounded.TouchApp
+import androidx.compose.material.icons.rounded.WorkspacePremium
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -33,23 +33,26 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.domain.BirrTapConfig
 import com.example.domain.LevelCatalog
 import com.example.domain.SupportedCountry
@@ -59,9 +62,19 @@ import com.example.ui.BirrTapRoutes
 import com.example.ui.components.formatWholeNumber
 import com.example.ui.theme.LocalBirrTapColors
 
+private data class TapPurchasePackageOption(
+    val coinUnits: Int,
+    val localPrice: Double,
+    val tapsAdded: Long,
+    val packageKey: String,
+    val isPurchased: Boolean,
+)
+
 /**
- * Bottom sheet allowing users to purchase Tap-Taps using strictly Local Currency (e.g., 500–50,000 Birr).
- * Rate: 500 Birr = 5,000 Tap-Taps (10 Tap-Taps per 1 Birr), minting GOAT Coins at 50 Taps = 1 Coin (VIP-scaled).
+ * Bottom sheet allowing users to purchase listed Tap-Tap Boost packages strictly from their Purchase Wallet.
+ * Rate: 500 ETB = 12,500 Tap-Taps (scaled uniformly across all 9 packages).
+ * Each listed package can be purchased strictly once per VIP level; upgrading VIP level unlocks a fresh,
+ * higher-multiplier set of packages.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -70,8 +83,10 @@ fun TapPurchaseModalSheet(
     purchaseWalletLocalBalance: Double,
     currentLevel: Int,
     currentTapProgress: Int,
+    purchasedPackageKeys: Set<String> = emptySet(),
     onDismiss: () -> Unit,
     onNavigateToRecharge: () -> Unit,
+    onNavigateToLevels: () -> Unit = {},
     onConfirmPurchase: (
         localAmount: Double,
         onSuccess: () -> Unit,
@@ -85,19 +100,48 @@ fun TapPurchaseModalSheet(
 
     val minLocal = country.minTapPurchaseLocal
     val maxLocal = country.maxTapPurchaseLocal
-    val presets = remember(country.isoCode) { country.tapPurchasePresetsLocal }
-    val allowDecimals = country.decimalPlaces > 0
     val levelSpec = remember(currentLevel) { LevelCatalog.forLevel(currentLevel) }
 
-    var amountInput by remember(country.isoCode) {
-        mutableStateOf(formatNumericInput(minLocal, country.decimalPlaces))
+    val packages = remember(country.isoCode, currentLevel, purchasedPackageKeys) {
+        BirrTapConfig.TAP_PURCHASE_PACKAGE_COIN_UNITS.map { units ->
+            val localPrice = units * country.currencyPerCoin
+            val key = BirrTapConfig.tapPurchasePackageKey(currentLevel, units)
+            TapPurchasePackageOption(
+                coinUnits = units,
+                localPrice = localPrice,
+                tapsAdded = country.calculatePurchasedTaps(localPrice),
+                packageKey = key,
+                isPurchased = key in purchasedPackageKeys,
+            )
+        }
     }
-    var errorMsg by remember(country.isoCode) { mutableStateOf<String?>(null) }
 
-    val parsedAmount = amountInput.toDoubleOrNull() ?: 0.0
-    val previewTaps = country.calculatePurchasedTaps(parsedAmount)
-    val previewCoins = (((currentTapProgress.toLong() + previewTaps) / BirrTapConfig.TAPS_PER_COIN).toInt()) * levelSpec.coinsPer50Taps
-    val needsMoreCash = purchaseWalletLocalBalance + 0.001 < minLocal || (parsedAmount > 0.0 && purchaseWalletLocalBalance + 0.001 < parsedAmount)
+    val availablePackages = remember(packages) { packages.filterNot { it.isPurchased } }
+
+    var selectedCoinUnits by remember(country.isoCode, currentLevel) {
+        mutableStateOf(availablePackages.firstOrNull()?.coinUnits)
+    }
+    var errorMsg by remember(country.isoCode, currentLevel) { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(packages) {
+        val currentStillAvailable = availablePackages.any { it.coinUnits == selectedCoinUnits }
+        if (!currentStillAvailable) {
+            selectedCoinUnits = availablePackages.firstOrNull()?.coinUnits
+        }
+    }
+
+    val selectedPackage = remember(packages, selectedCoinUnits) {
+        packages.firstOrNull { it.coinUnits == selectedCoinUnits && !it.isPurchased }
+    }
+
+    val selectedAmount = selectedPackage?.localPrice ?: 0.0
+    val previewTaps = selectedPackage?.tapsAdded ?: 0L
+    val previewCoins = if (previewTaps > 0L) {
+        (((currentTapProgress.toLong() + previewTaps) / BirrTapConfig.TAPS_PER_COIN).toInt()) * levelSpec.coinsPer50Taps
+    } else {
+        0
+    }
+    val needsMoreCash = selectedPackage != null && (purchaseWalletLocalBalance + 0.001 < selectedAmount)
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -143,27 +187,37 @@ fun TapPurchaseModalSheet(
                 }
             }
 
-            // Rate & Range Banner
+            // Rate & VIP Upgrade Rule Banner
             Surface(
                 shape = RoundedCornerShape(14.dp),
                 color = extended.gold.copy(alpha = 0.12f),
                 border = BorderStroke(1.dp, extended.gold.copy(alpha = 0.45f)),
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                Text(
-                    text = strings.buyTapTapRateSummary(
-                        country.formatAmount(minLocal),
-                        country.formatAmount(maxLocal),
-                        country.formatAmount(minLocal),
-                    ),
-                    style = MaterialTheme.typography.bodySmall,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurface,
+                Column(
                     modifier = Modifier.padding(12.dp),
-                )
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Text(
+                        text = strings.buyTapTapRateSummary(
+                            country.formatAmount(minLocal),
+                            country.formatAmount(maxLocal),
+                            country.formatAmount(minLocal),
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    Text(
+                        text = "Each listed amount can be purchased 1 time at ${strings.levelBadgeShort(currentLevel)}. Upgrade your VIP Level to unlock upgraded packages again!",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = extended.goldText,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
             }
 
-            // Cash Wallet Local Balance Box + Quick Recharge CTA if insufficient
+            // Purchase Wallet Local Balance Box + Quick Recharge CTA if insufficient
             Surface(
                 shape = RoundedCornerShape(14.dp),
                 color = if (needsMoreCash) MaterialTheme.colorScheme.tertiaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -240,139 +294,259 @@ fun TapPurchaseModalSheet(
                 }
             }
 
-            // Custom Amount Input
-            OutlinedTextField(
-                value = amountInput,
-                onValueChange = { v ->
-                    if (isValidAmountInput(v, allowDecimals)) {
-                        amountInput = v
-                        errorMsg = null
-                    }
-                },
-                label = { Text(strings.buyTapTapAmountLabel(country.currencyCode)) },
-                supportingText = {
-                    Text("Min: ${country.formatAmount(minLocal)}  •  Max: ${country.formatAmount(maxLocal)}")
-                },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(
-                    keyboardType = if (allowDecimals) KeyboardType.Decimal else KeyboardType.Number,
-                ),
-                shape = RoundedCornerShape(14.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("tap_purchase_amount_input"),
-            )
-
-            // Quick-Fill Local Currency Presets (500, 1,000, 5,000, 10,000, 50,000 ETB)
-            LazyRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            // Package List Header + Availability Counter
+            Row(
                 modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                itemsIndexed(presets) { idx, preset ->
-                    val presetTaps = country.calculatePurchasedTaps(preset)
-                    val isSelected = kotlin.math.abs(parsedAmount - preset) < 0.01
-                    OutlinedButton(
-                        onClick = {
-                            amountInput = formatNumericInput(preset, country.decimalPlaces)
-                            errorMsg = null
-                        },
-                        shape = RoundedCornerShape(12.dp),
-                        border = BorderStroke(
-                            width = if (isSelected) 1.5.dp else 1.dp,
-                            color = if (isSelected) extended.gold else MaterialTheme.colorScheme.outlineVariant,
-                        ),
-                        colors = ButtonDefaults.outlinedButtonColors(
-                            containerColor = if (isSelected) extended.gold.copy(alpha = 0.16f) else Color.Transparent,
-                        ),
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-                        modifier = Modifier
-                            .defaultMinSize(minHeight = 48.dp)
-                            .testTag("tap_purchase_preset_$idx"),
+                Text(
+                    text = "Choose Tap-Tap Package",
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Surface(
+                    shape = RoundedCornerShape(50),
+                    color = extended.emeraldContainer,
+                ) {
+                    Text(
+                        text = "${strings.levelBadgeShort(currentLevel)} • ${availablePackages.size}/${packages.size} Left",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = extended.emeraldText,
+                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp),
+                    )
+                }
+            }
+
+            // 3x3 Listed Tap-Tap Packages Grid (No free-typing allowed — fixed listed packages only)
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                packages.chunked(3).forEachIndexed { rowIdx, rowItems ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(
-                                text = country.formatAmount(preset),
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = MaterialTheme.colorScheme.onSurface,
-                            )
-                            Text(
-                                text = "+${formatWholeNumber(presetTaps)} Taps",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = extended.goldText,
-                            )
+                        rowItems.forEachIndexed { colIdx, pkg ->
+                            val idx = rowIdx * 3 + colIdx
+                            val isSelected = selectedPackage?.coinUnits == pkg.coinUnits
+                            val borderColor = when {
+                                pkg.isPurchased -> extended.emerald.copy(alpha = 0.45f)
+                                isSelected -> extended.gold
+                                else -> MaterialTheme.colorScheme.outlineVariant
+                            }
+                            val containerColor = when {
+                                pkg.isPurchased -> extended.emeraldContainer.copy(alpha = 0.45f)
+                                isSelected -> extended.gold.copy(alpha = 0.18f)
+                                else -> MaterialTheme.colorScheme.surfaceContainerHigh
+                            }
+
+                            Surface(
+                                shape = RoundedCornerShape(14.dp),
+                                color = containerColor,
+                                border = BorderStroke(if (isSelected) 1.8.dp else 1.dp, borderColor),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .defaultMinSize(minHeight = 76.dp)
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .clickable(enabled = !pkg.isPurchased) {
+                                        selectedCoinUnits = pkg.coinUnits
+                                        errorMsg = null
+                                    }
+                                    .testTag("tap_purchase_preset_$idx"),
+                            ) {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 6.dp, vertical = 10.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.Center,
+                                ) {
+                                    Text(
+                                        text = country.formatAmount(pkg.localPrice),
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = if (pkg.isPurchased) {
+                                            MaterialTheme.colorScheme.onSurfaceVariant
+                                        } else {
+                                            MaterialTheme.colorScheme.onSurface
+                                        },
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        textAlign = TextAlign.Center,
+                                    )
+                                    Spacer(modifier = Modifier.height(3.dp))
+                                    Text(
+                                        text = "+${formatWholeNumber(pkg.tapsAdded)}",
+                                        fontSize = 11.sp,
+                                        lineHeight = 13.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = if (pkg.isPurchased) {
+                                            MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+                                        } else {
+                                            extended.goldText
+                                        },
+                                        maxLines = 1,
+                                        textAlign = TextAlign.Center,
+                                    )
+                                    Text(
+                                        text = "Taps",
+                                        fontSize = 10.sp,
+                                        lineHeight = 12.sp,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                    if (pkg.isPurchased) {
+                                        Spacer(modifier = Modifier.height(3.dp))
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.Center,
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Rounded.CheckCircle,
+                                                contentDescription = null,
+                                                tint = extended.emeraldText,
+                                                modifier = Modifier.size(12.dp),
+                                            )
+                                            Spacer(modifier = Modifier.width(3.dp))
+                                            Text(
+                                                text = "Used",
+                                                fontSize = 10.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = extended.emeraldText,
+                                            )
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
                 }
             }
 
-            // Instant Reward Breakdown Card
-            Surface(
-                shape = RoundedCornerShape(16.dp),
-                color = extended.emeraldContainer,
-                border = BorderStroke(1.dp, extended.emerald.copy(alpha = 0.5f)),
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
+            if (availablePackages.isEmpty()) {
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = extended.gold.copy(alpha = 0.14f),
+                    border = BorderStroke(1.2.dp, extended.gold),
+                    modifier = Modifier.fillMaxWidth(),
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
+                    Column(
+                        modifier = Modifier.padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(
-                                imageVector = Icons.Rounded.TouchApp,
-                                contentDescription = null,
-                                tint = extended.emeraldText,
-                                modifier = Modifier.size(18.dp),
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = strings.buyTapTapPreviewTapsLabel,
-                                style = MaterialTheme.typography.labelLarge,
-                                color = MaterialTheme.colorScheme.onSecondaryContainer,
-                            )
-                        }
-                        Text(
-                            text = "+${formatWholeNumber(previewTaps)}",
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = extended.emerald,
-                            modifier = Modifier.testTag("tap_purchase_preview_taps"),
-                        )
-                    }
-                    HorizontalDivider(color = extended.emerald.copy(alpha = 0.25f))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(
-                                imageVector = Icons.Rounded.MonetizationOn,
+                                imageVector = Icons.Rounded.WorkspacePremium,
                                 contentDescription = null,
                                 tint = extended.goldText,
-                                modifier = Modifier.size(18.dp),
+                                modifier = Modifier.size(20.dp),
                             )
-                            Spacer(modifier = Modifier.width(6.dp))
+                            Spacer(modifier = Modifier.width(8.dp))
                             Text(
-                                text = strings.buyTapTapPreviewCoinsLabel,
-                                style = MaterialTheme.typography.labelLarge,
-                                color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                text = "All packages used for ${strings.levelBadgeShort(currentLevel)}",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = MaterialTheme.colorScheme.onSurface,
                             )
                         }
                         Text(
-                            text = "+${formatWholeNumber(previewCoins.toLong())} ${strings.coinsUnit}",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = extended.goldText,
-                            modifier = Modifier.testTag("tap_purchase_preview_coins"),
+                            text = "Upgrade to the next VIP Level to unlock all Tap-Tap packages again with higher coin rewards!",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
+                        Button(
+                            onClick = {
+                                onDismiss()
+                                onNavigateToLevels()
+                            },
+                            shape = RoundedCornerShape(12.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = extended.gold,
+                                contentColor = Color(0xFF1A1200),
+                            ),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .defaultMinSize(minHeight = 48.dp)
+                                .testTag("tap_purchase_upgrade_level_button"),
+                        ) {
+                            Icon(Icons.Rounded.WorkspacePremium, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Upgrade VIP Level", fontWeight = FontWeight.ExtraBold)
+                        }
+                    }
+                }
+            } else {
+                // Instant Reward Breakdown Card
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = extended.emeraldContainer,
+                    border = BorderStroke(1.dp, extended.emerald.copy(alpha = 0.5f)),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(
+                                    imageVector = Icons.Rounded.TouchApp,
+                                    contentDescription = null,
+                                    tint = extended.emeraldText,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = strings.buyTapTapPreviewTapsLabel,
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                )
+                            }
+                            Text(
+                                text = "+${formatWholeNumber(previewTaps)}",
+                                style = MaterialTheme.typography.titleLarge,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = extended.emerald,
+                                modifier = Modifier.testTag("tap_purchase_preview_taps"),
+                            )
+                        }
+                        HorizontalDivider(color = extended.emerald.copy(alpha = 0.25f))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(
+                                    imageVector = Icons.Rounded.MonetizationOn,
+                                    contentDescription = null,
+                                    tint = extended.goldText,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = "${strings.buyTapTapPreviewCoinsLabel} (${levelSpec.tapMultiplierLabel})",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                )
+                            }
+                            Text(
+                                text = "+${formatWholeNumber(previewCoins.toLong())} ${strings.coinsUnit}",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = extended.goldText,
+                                modifier = Modifier.testTag("tap_purchase_preview_coins"),
+                            )
+                        }
                     }
                 }
             }
@@ -396,46 +570,41 @@ fun TapPurchaseModalSheet(
                     Text(strings.cancelCta)
                 }
                 Button(
+                    enabled = selectedPackage != null,
                     onClick = {
-                        when {
-                            parsedAmount + 0.001 < minLocal -> {
-                                errorMsg = strings.buyTapTapMinError(country.formatAmount(minLocal))
+                        val chosen = selectedPackage ?: return@Button
+                        if (chosen.localPrice > purchaseWalletLocalBalance + 0.001) {
+                            val msg = strings.insufficientPurchaseWalletError(country.formatAmount(purchaseWalletLocalBalance))
+                            errorMsg = msg
+                            GoatNotificationHelper.showInstantAlertNotification(
+                                context = context,
+                                title = "GOAT • Purchase Wallet Alert",
+                                message = msg,
+                                targetRoute = BirrTapRoutes.WALLET,
+                            )
+                            return@Button
+                        }
+                        onConfirmPurchase(
+                            chosen.localPrice,
+                            onDismiss,
+                        ) { err ->
+                            val msg = when {
+                                err == "PACKAGE_ALREADY_PURCHASED" ->
+                                    "This amount was already purchased at ${strings.levelBadgeShort(currentLevel)}. Choose another package or upgrade your VIP Level."
+                                err == "INVALID_TAP_PACKAGE" ->
+                                    "Please select one of the listed Tap-Tap packages."
+                                err.startsWith("INSUFFICIENT_PURCHASE_WALLET:") || err.startsWith("INSUFFICIENT_LOCAL_BALANCE:") ->
+                                    strings.insufficientPurchaseWalletError(country.formatAmount(purchaseWalletLocalBalance))
+                                else -> err
                             }
-                            parsedAmount - 0.001 > maxLocal -> {
-                                errorMsg = strings.buyTapTapMaxError(country.formatAmount(maxLocal))
-                            }
-                            parsedAmount > purchaseWalletLocalBalance + 0.001 -> {
-                                val msg = strings.insufficientPurchaseWalletError(country.formatAmount(purchaseWalletLocalBalance))
-                                errorMsg = msg
+                            errorMsg = msg
+                            if (err.startsWith("INSUFFICIENT_PURCHASE_WALLET:") || err.startsWith("INSUFFICIENT_LOCAL_BALANCE:") || err == "PACKAGE_ALREADY_PURCHASED") {
                                 GoatNotificationHelper.showInstantAlertNotification(
                                     context = context,
-                                    title = "GOAT • Purchase Wallet Alert",
+                                    title = "GOAT • Tap-Tap Package Alert",
                                     message = msg,
                                     targetRoute = BirrTapRoutes.WALLET,
                                 )
-                            }
-                            else -> {
-                                onConfirmPurchase(
-                                    parsedAmount,
-                                    onDismiss,
-                                ) { err ->
-                                    val msg = when {
-                                        err.startsWith("MIN_TAP_PURCHASE:") -> strings.buyTapTapMinError(err.removePrefix("MIN_TAP_PURCHASE:"))
-                                        err.startsWith("MAX_TAP_PURCHASE:") -> strings.buyTapTapMaxError(err.removePrefix("MAX_TAP_PURCHASE:"))
-                                        err.startsWith("INSUFFICIENT_PURCHASE_WALLET:") || err.startsWith("INSUFFICIENT_LOCAL_BALANCE:") ->
-                                            strings.insufficientPurchaseWalletError(country.formatAmount(purchaseWalletLocalBalance))
-                                        else -> err
-                                    }
-                                    errorMsg = msg
-                                    if (err.startsWith("INSUFFICIENT_PURCHASE_WALLET:") || err.startsWith("INSUFFICIENT_LOCAL_BALANCE:")) {
-                                        GoatNotificationHelper.showInstantAlertNotification(
-                                            context = context,
-                                            title = "GOAT • Purchase Wallet Alert",
-                                            message = msg,
-                                            targetRoute = BirrTapRoutes.WALLET,
-                                        )
-                                    }
-                                }
                             }
                         }
                     },

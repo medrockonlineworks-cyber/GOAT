@@ -818,13 +818,21 @@ fun TapArenaScreen(
     }
 
     if (showTapPurchaseModal) {
+        val purchasedPackageKeys = remember(uiState.walletTransactions) {
+            uiState.walletTransactions
+                .filter { it.type == "PURCHASE_TAPS" }
+                .map { it.providerId }
+                .toSet()
+        }
         TapPurchaseModalSheet(
             country = country,
             purchaseWalletLocalBalance = uiState.purchaseWalletLocalBalance,
             currentLevel = profile.currentLevel,
             currentTapProgress = currentProgress,
+            purchasedPackageKeys = purchasedPackageKeys,
             onDismiss = { showTapPurchaseModal = false },
             onNavigateToRecharge = onNavigateToWallet,
+            onNavigateToLevels = onNavigateToTasksLevels,
             onConfirmPurchase = onPurchaseTaps,
         )
     }

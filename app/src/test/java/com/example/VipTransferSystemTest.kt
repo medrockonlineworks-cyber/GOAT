@@ -770,6 +770,129 @@ class VipTransferSystemTest {
         assertNull("Subsequent Tap-Tap purchase exceeding remaining Purchase Wallet must fail", blockedTap2)
     }
 
+    @Test
+    fun tapPurchasePackages_scaledRateAndOneTimePerLevel_resetOnVipUpgrade() = runBlocking {
+        val todayKey = "2026-12-07"
+
+        // 1. Uniform scaling: 500 ETB -> 12,500 taps, 1,000 ETB -> 25,000 taps, 50,000 ETB -> 1,250,000 taps
+        assertEquals(9, ethiopia.tapPurchasePresetsLocal.size)
+        assertEquals(12_500L, ethiopia.calculatePurchasedTaps(500.0))
+        assertEquals(25_000L, ethiopia.calculatePurchasedTaps(1_000.0))
+        assertEquals(50_000L, ethiopia.calculatePurchasedTaps(2_000.0))
+        assertEquals(75_000L, ethiopia.calculatePurchasedTaps(3_000.0))
+        assertEquals(125_000L, ethiopia.calculatePurchasedTaps(5_000.0))
+        assertEquals(250_000L, ethiopia.calculatePurchasedTaps(10_000.0))
+        assertEquals(375_000L, ethiopia.calculatePurchasedTaps(15_000.0))
+        assertEquals(625_000L, ethiopia.calculatePurchasedTaps(25_000.0))
+        assertEquals(1_250_000L, ethiopia.calculatePurchasedTaps(50_000.0))
+
+        // 2. Listed vs unlisted package resolution
+        assertEquals(50, ethiopia.resolveTapPurchasePackageCoinUnits(500.0))
+        assertEquals(100, ethiopia.resolveTapPurchasePackageCoinUnits(1_000.0))
+        assertEquals(5_000, ethiopia.resolveTapPurchasePackageCoinUnits(50_000.0))
+        assertNull("Unlisted custom amount must be rejected", ethiopia.resolveTapPurchasePackageCoinUnits(750.0))
+
+        // 3. Seed Level 0 profile with generous Purchase Wallet (10,000 ETB)
+        val localDao = InMemoryAtomicBirrTapDao()
+        localDao.upsertProfile(
+            UserProfileEntity(
+                id = 1,
+                displayName = "TapPkgUser",
+                currentLevel = 0,
+                totalTaps = 0L,
+                coinBalance = 0,
+                purchaseWalletUsd = ethiopia.localToUsd(10_000.0),
+                lastTapDayKey = todayKey,
+            )
+        )
+
+        // 4. First purchase of 500 ETB package at Level 0 succeeds (+12,500 taps, +62 coins at 1x)
+        val pkg500 = ethiopia.resolveTapPurchasePackageCoinUnits(500.0)!!
+        val buy1 = localDao.runAtomic {
+            localDao.purchaseTapsTransaction(
+                localAmountToSpend = 500.0,
+                purchasedTaps = ethiopia.calculatePurchasedTaps(500.0),
+                country = ethiopia,
+                referenceCode = "TAP-L0-500-1",
+                todayKey = todayKey,
+                packageCoinUnits = pkg500,
+            )
+        }
+        assertNotNull("First 500 ETB package purchase at Level 0 must succeed", buy1)
+        assertEquals(12_500L, localDao.getProfileOnce()!!.totalTaps)
+        assertEquals(62, localDao.getProfileOnce()!!.coinBalance) // 12,500 / 200 * 1x = 62
+
+        // 5. Repeat purchase of 500 ETB package at Level 0 MUST be blocked
+        val buy1Repeat = localDao.runAtomic {
+            localDao.purchaseTapsTransaction(
+                localAmountToSpend = 500.0,
+                purchasedTaps = ethiopia.calculatePurchasedTaps(500.0),
+                country = ethiopia,
+                referenceCode = "TAP-L0-500-2",
+                todayKey = todayKey,
+                packageCoinUnits = pkg500,
+            )
+        }
+        assertNull("Second purchase of same 500 ETB package at Level 0 must be blocked", buy1Repeat)
+
+        // 6. Different listed package (1,000 ETB) at Level 0 succeeds
+        val pkg1000 = ethiopia.resolveTapPurchasePackageCoinUnits(1_000.0)!!
+        val buy1000 = localDao.runAtomic {
+            localDao.purchaseTapsTransaction(
+                localAmountToSpend = 1_000.0,
+                purchasedTaps = ethiopia.calculatePurchasedTaps(1_000.0),
+                country = ethiopia,
+                referenceCode = "TAP-L0-1000-1",
+                todayKey = todayKey,
+                packageCoinUnits = pkg1000,
+            )
+        }
+        assertNotNull("Different package (1,000 ETB) at Level 0 must succeed", buy1000)
+
+        // 7. Upgrade to VIP Level 1 -> unlocks 500 ETB package fresh again with 2x coin multiplier
+        val upgraded = localDao.runAtomic {
+            localDao.purchaseLevelWithLocalCurrencyTransaction(
+                targetLevel = 1,
+                country = ethiopia,
+                referenceCode = "LVL-UP-1",
+                todayKey = todayKey,
+            )
+        }
+        assertNotNull("VIP Level 1 upgrade must succeed", upgraded)
+        assertEquals(1, localDao.getProfileOnce()!!.currentLevel)
+
+        val coinsBeforeL1Buy = localDao.getProfileOnce()!!.coinBalance
+        val buy500AtL1 = localDao.runAtomic {
+            localDao.purchaseTapsTransaction(
+                localAmountToSpend = 500.0,
+                purchasedTaps = ethiopia.calculatePurchasedTaps(500.0),
+                country = ethiopia,
+                referenceCode = "TAP-L1-500-1",
+                todayKey = todayKey,
+                packageCoinUnits = pkg500,
+            )
+        }
+        assertNotNull("500 ETB package must unlock again after VIP Level upgrade", buy500AtL1)
+        // 12,500 taps at Level 1 (2x): 62 cycles * 2 = +124 coins (plus possible remainder carry)
+        assertTrue(
+            "Upgraded Level 1 purchase must mint 2x coins",
+            localDao.getProfileOnce()!!.coinBalance - coinsBeforeL1Buy >= 124,
+        )
+
+        // 8. Second 500 ETB purchase at Level 1 is blocked again until Level 2
+        val buy500AtL1Repeat = localDao.runAtomic {
+            localDao.purchaseTapsTransaction(
+                localAmountToSpend = 500.0,
+                purchasedTaps = ethiopia.calculatePurchasedTaps(500.0),
+                country = ethiopia,
+                referenceCode = "TAP-L1-500-2",
+                todayKey = todayKey,
+                packageCoinUnits = pkg500,
+            )
+        }
+        assertNull("Repeat 500 ETB purchase at Level 1 must be blocked until next level upgrade", buy500AtL1Repeat)
+    }
+
     /**
      * Faithful in-memory Room-compliant BirrTapDao harness enforcing:
      * - Mutex-serialized atomic transactions
@@ -899,6 +1022,8 @@ class VipTransferSystemTest {
         override suspend fun getPendingApprovableTransactionsOnce(): List<WalletTransactionEntity> = emptyList()
         override suspend fun countActiveRechargeReference(txRef: String): Int =
             walletTxState.value.count { it.type == "RECHARGE" && it.accountIdentifier.equals(txRef, ignoreCase = true) }
+        override suspend fun countTapPackagePurchases(packageKey: String): Int =
+            walletTxState.value.count { it.type == "PURCHASE_TAPS" && it.providerId == packageKey }
         override suspend fun getAllRechargeReferencesOnce(): List<String> =
             walletTxState.value.filter { it.type == "RECHARGE" }.map { it.accountIdentifier }
         override suspend fun sumTodayWithdrawalsUsd(startOfDayMillis: Long): Double = 0.0

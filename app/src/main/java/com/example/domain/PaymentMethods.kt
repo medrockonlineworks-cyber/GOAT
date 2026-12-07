@@ -11,11 +11,25 @@ object BirrTapConfig {
     const val MIN_WITHDRAWAL_TAPS: Long = 1_000_000L // 5,000 coins * 200 taps per coin (= 50,000 ETB)
     const val MIN_WITHDRAWAL_COINS: Int = 5_000 // 5,000 coins * 10 ETB = 50,000 ETB minimum withdrawal
     const val DEFAULT_MIN_WITHDRAWAL_COINS: Int = MIN_WITHDRAWAL_COINS
-    const val TAP_PURCHASE_TAPS_PER_COIN_VALUE: Long = 100L // 10 ETB (1 coin unit) -> 100 taps; 500 ETB -> 5,000 taps
+    const val TAP_PURCHASE_TAPS_PER_COIN_VALUE: Long = 250L // 10 ETB (1 coin unit) -> 250 taps; 500 ETB -> 12,500 taps
     const val MIN_TAP_PURCHASE_COIN_UNITS: Int = 50 // 500 ETB minimum Tap-Tap purchase
     const val MAX_TAP_PURCHASE_COIN_UNITS: Int = 5_000 // 50,000 ETB maximum Tap-Tap purchase
+    val TAP_PURCHASE_PACKAGE_COIN_UNITS: List<Int> = listOf(
+        50,     // 500 ETB    -> 12,500 Taps
+        100,    // 1,000 ETB  -> 25,000 Taps
+        200,    // 2,000 ETB  -> 50,000 Taps
+        300,    // 3,000 ETB  -> 75,000 Taps
+        500,    // 5,000 ETB  -> 125,000 Taps
+        1_000,  // 10,000 ETB -> 250,000 Taps
+        1_500,  // 15,000 ETB -> 375,000 Taps
+        2_500,  // 25,000 ETB -> 625,000 Taps
+        5_000,  // 50,000 ETB -> 1,250,000 Taps
+    )
     const val DAILY_TAP_GOAL: Int = 250
     const val WITHDRAWAL_TAX_RATE: Double = 0.12 // 12% withdrawal tax paid before admin code verification
+
+    fun tapPurchasePackageKey(level: Int, packageCoinUnits: Int): String =
+        "tap_pkg_L${level}_C${packageCoinUnits}"
 
     fun calculateWithdrawalTax(withdrawalLocalAmount: Double): Double =
         kotlin.math.round(kotlin.math.abs(withdrawalLocalAmount) * WITHDRAWAL_TAX_RATE * 100.0) / 100.0

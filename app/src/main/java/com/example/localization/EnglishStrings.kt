@@ -298,11 +298,11 @@ object EnglishStrings : AppStrings {
     override val registeredPhoneBadge: (String) -> String = { phone -> "Phone: $phone" }
 
     override val buyTapTapTitle = "Buy Tap-Tap"
-    override val buyTapTapSubtitle: (String) -> String = { minAmt -> "Save time & earn faster! Buy 5,000 Tap-Taps for $minAmt using local currency." }
+    override val buyTapTapSubtitle: (String) -> String = { minAmt -> "Save time & earn faster! Buy 12,500 Tap-Taps for $minAmt using local currency." }
     override val buyTapTapCta = "Buy Tap-Tap"
     override val buyTapTapModalTitle = "Purchase Tap-Tap Boost"
     override val buyTapTapLocalOnlyBadge: (String) -> String = { curr -> "Paid strictly in $curr (Local Currency Only)" }
-    override val buyTapTapRateSummary: (String, String, String) -> String = { minAmt, maxAmt, sample -> "Normal: 200 Taps = 1 Coin  •  Buy: $sample = 5,000 Taps  •  Range: $minAmt – $maxAmt" }
+    override val buyTapTapRateSummary: (String, String, String) -> String = { minAmt, maxAmt, sample -> "Normal: 200 Taps = 1 Coin  •  Buy: $sample = 12,500 Taps  •  Range: $minAmt – $maxAmt" }
     override val buyTapTapAmountLabel: (String) -> String = { curr -> "Amount to Spend ($curr)" }
     override val buyTapTapPreviewTapsLabel = "Tap-Taps Added"
     override val buyTapTapPreviewCoinsLabel = "GOAT Coins Minted"
