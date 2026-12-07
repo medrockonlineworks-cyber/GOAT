@@ -130,7 +130,7 @@ object EnglishStrings : AppStrings {
     override val rechargeSuccessSub = "Funds have been credited to your local currency wallet. Exchange to GOAT Coins to purchase Levels!"
     override val rechargePendingSub = "Your Bank Reference / Transaction ID has been submitted for system/operator approval. Funds will be credited once approved."
     override val exchangeSuccessSub = "Your currency ↔ GOAT Coin exchange completed instantly."
-    override val withdrawalSubmittedSub = "Your withdrawal request has been submitted."
+    override val withdrawalSubmittedSub = "Your withdrawal request has been submitted and will be processed within 0–72 hours."
     override val levelPurchasedSub = "GOAT Level unlocked with Local Currency! Your boosted tap multiplier is now active."
     override val referenceNumberLabel = "Tracking ID"
     override val bankTxIdLabel = "Bank Ref / TxID"

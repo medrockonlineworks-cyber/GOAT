@@ -1008,7 +1008,7 @@ fun WalletReceiptDialog(
             else -> strings.rechargeSuccessSub
         }
         "WITHDRAWAL" -> when (receipt.status) {
-            "PENDING" -> "Your withdrawal order has been placed. Tap your order in the Pending tab to pay the 12% tax and submit your FT Code for verification."
+            "PENDING" -> strings.withdrawalSubmittedSub
             "TAX_SUBMITTED" -> "12% tax proof submitted. Enter your System Verification Code to verify and approve payout."
             "APPROVED" -> "Your withdrawal has been verified and approved!"
             "REJECTED" -> "Withdrawal rejected and funds refunded to your wallet."

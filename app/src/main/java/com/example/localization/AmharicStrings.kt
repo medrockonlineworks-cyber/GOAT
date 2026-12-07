@@ -130,7 +130,7 @@ object AmharicStrings : AppStrings {
     override val rechargeSuccessSub = "ገንዘቡ ወደ የአካባቢ ገንዘብ ቦርሳዎ ተጨምሯል። ደረጃ ለመግዛት ወደ GOAT ሳንቲም ይቀይሩ!"
     override val rechargePendingSub = "የባንክ ማጣቀሻ / Transaction ID ለኦፕሬተር ማረጋገጫ ተልኳል። ሲጸድቅ ገንዘቡ ወደ ቦርሳዎ ይገባል።"
     override val exchangeSuccessSub = "የገንዘብ እና የGOAT ሳንቲም ምንዛሪዎ ወዲያውኑ ተጠናቋል።"
-    override val withdrawalSubmittedSub = "የገንዘብ ወጪ ጥያቄዎ በተሳካ ሁኔታ ተልኳል።"
+    override val withdrawalSubmittedSub = "የገንዘብ ወጪ ጥያቄዎ ቀርቧል፤ በ0–72 ሰዓታት ውስጥ ይከናወናል።"
     override val levelPurchasedSub = "አዲሱ የGOAT ደረጃ በሀገር ውስጥ ገንዘብ ተከፍቷል! ከፍተኛ የንክኪ ማባዣዎ አሁን ነቅቷል።"
     override val referenceNumberLabel = "የመከታተያ ቁጥር"
     override val bankTxIdLabel = "የባንክ ማጣቀሻ / TxID"
