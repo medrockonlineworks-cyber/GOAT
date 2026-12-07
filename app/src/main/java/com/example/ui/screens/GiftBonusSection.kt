@@ -514,7 +514,6 @@ fun WalletGiftBonusPanel(
     val extended = LocalBirrTapColors.current
     val coroutineScope = rememberCoroutineScope()
     var isPreparingApkShare by remember { mutableStateOf(false) }
-    var isSavingApkCopy by remember { mutableStateOf(false) }
 
     val nextSilentCopySequence = maxOf(preferences.inviterCodeCopyCount, claimedGiftCount) + 1
     val myInviterCode = remember(
@@ -738,61 +737,6 @@ fun WalletGiftBonusPanel(
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(strings.shareApkAndCodeCta, fontWeight = FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
-                    }
-
-                    OutlinedButton(
-                        onClick = {
-                            if (isSavingApkCopy) return@OutlinedButton
-                            val msg = InviteGiftCodeEngine.buildInviteShareMessage(
-                                inviterName = displayName,
-                                inviterCode = myInviterCode,
-                            )
-                            isSavingApkCopy = true
-                            coroutineScope.launch {
-                                try {
-                                    val saved = copyGoatApkToDownloads(context)
-                                    clipboard.setText(AnnotatedString(msg))
-                                    onRecordInviterCodeCopy()
-                                    if (saved) {
-                                        onShowToast(strings.apkSavedAndCodeCopiedToast, true)
-                                    } else {
-                                        onShowToast(strings.inviterCodeCopiedToast, true)
-                                    }
-                                } finally {
-                                    isSavingApkCopy = false
-                                }
-                            }
-                        },
-                        enabled = !isSavingApkCopy,
-                        shape = RoundedCornerShape(12.dp),
-                        border = BorderStroke(1.dp, extended.emerald),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .defaultMinSize(minHeight = 48.dp)
-                            .testTag("copy_apk_and_code_button"),
-                    ) {
-                        if (isSavingApkCopy) {
-                            CircularProgressIndicator(
-                                strokeWidth = 2.dp,
-                                color = extended.emeraldText,
-                                modifier = Modifier.size(16.dp),
-                            )
-                        } else {
-                            Icon(
-                                Icons.Rounded.Download,
-                                contentDescription = null,
-                                tint = extended.emeraldText,
-                                modifier = Modifier.size(18.dp),
-                            )
-                        }
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = strings.copyApkAndCodeCta,
-                            fontWeight = FontWeight.Bold,
-                            color = extended.emeraldText,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
                     }
                 } else {
                     Text(
