@@ -644,7 +644,7 @@ fun InlineVerificationCodeBar(
 
             if (verifiedSuccess) {
                 Text(
-                    text = "Verified & approved offline!",
+                    text = "Verified & approved!",
                     style = MaterialTheme.typography.bodySmall,
                     fontWeight = FontWeight.Bold,
                     color = extended.emeraldText,

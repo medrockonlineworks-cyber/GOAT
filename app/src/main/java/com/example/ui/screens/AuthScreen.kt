@@ -211,7 +211,7 @@ fun AuthScreen(
                     errorMessage = strings.authNoAccountError
                 }
                 PasskeyRecoveryEligibility.PHONE_MISMATCH -> {
-                    errorMessage = "Entered phone number does not match the registered GOAT account on this device."
+                    errorMessage = "Entered phone number does not match the registered GOAT account."
                 }
                 PasskeyRecoveryEligibility.ADMIN_NOT_SUPPORTED -> {
                     errorMessage = "Admin account does not support passkey password recovery."
@@ -252,7 +252,7 @@ fun AuthScreen(
         "INVALID_PHONE" -> strings.authInvalidPhoneError
         "INVALID_PASSWORD" -> strings.authWeakPasswordError
         "NO_ACCOUNT" -> strings.authNoAccountError
-        "ACCOUNT_EXISTS" -> "This phone number is already registered on this device. Please log in instead."
+        "ACCOUNT_EXISTS" -> "This phone number is already registered. Please log in instead."
         else -> strings.authInvalidCredentialsError
     }
 

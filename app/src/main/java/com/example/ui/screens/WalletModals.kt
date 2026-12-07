@@ -325,7 +325,7 @@ fun RechargeModalSheet(
                         )
                     }
                     Text(
-                        text = "Each FT Code / Transaction ID can only be used one time. Submit now, then verify with your System Verification Code (XXXXX-XXXXX) offline.",
+                        text = "Each FT Code / Transaction ID can only be used one time. Submit now, then verify with your System Verification Code (XXXXX-XXXXX).",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -1003,13 +1003,13 @@ fun WalletReceiptDialog(
     }
     val subtitle = when (receipt.type) {
         "RECHARGE" -> when (receipt.status) {
-            "PENDING_APPROVAL" -> "Deposit submitted! Enter your System Verification Code below to approve and credit your wallet immediately, even offline."
+            "PENDING_APPROVAL" -> "Deposit submitted! Enter your System Verification Code below to approve and credit your wallet immediately."
             "REJECTED" -> strings.depositRejectedToast
             else -> strings.rechargeSuccessSub
         }
         "WITHDRAWAL" -> when (receipt.status) {
-            "PENDING" -> "Your withdrawal has been deducted from your wallet and queued. Payout takes 0–72 hours. If tax verification is required, submit it in Withdrawal History."
-            "TAX_SUBMITTED" -> "Tax proof submitted. Enter your System Verification Code to approve payout."
+            "PENDING" -> "Your withdrawal order has been placed. Tap your order in the Pending tab to pay the 12% tax and submit your FT Code for verification."
+            "TAX_SUBMITTED" -> "12% tax proof submitted. Enter your System Verification Code to verify and approve payout."
             "APPROVED" -> "Your withdrawal has been verified and approved!"
             "REJECTED" -> "Withdrawal rejected and funds refunded to your wallet."
             else -> strings.withdrawalSubmittedSub
@@ -1089,8 +1089,10 @@ fun WalletReceiptDialog(
                 ReceiptLine(strings.amountLabel, amountSummary)
                 ReceiptLine(strings.statusLabel, statusText)
 
-                // Inline Admin Verification Code right on pending Recharge OR Withdrawal confirmation screen!
-                if ((isPendingRecharge || isPendingWithdrawal) && onVerifyCode != null) {
+                // Inline Verification Code bar on pending Recharge or tax-submitted Withdrawal
+                val canShowInlineVerify = isPendingRecharge ||
+                    (receipt.type == "WITHDRAWAL" && receipt.status == "TAX_SUBMITTED" && receipt.taxRef.isNotBlank())
+                if (canShowInlineVerify && onVerifyCode != null) {
                     Spacer(modifier = Modifier.height(6.dp))
                     InlineVerificationCodeBar(
                         txId = receipt.id,

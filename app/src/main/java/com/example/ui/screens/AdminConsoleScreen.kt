@@ -182,7 +182,7 @@ fun AdminConsoleScreen(
                                     color = MaterialTheme.colorScheme.onSurface,
                                 )
                                 Text(
-                                    text = "Offline SHA-256 Base36 code generator & receipt review queue",
+                                    text = "Verification code generator & pending receipt review queue",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
@@ -284,12 +284,12 @@ fun AdminConsoleScreen(
                                 verticalArrangement = Arrangement.spacedBy(12.dp),
                             ) {
                                 Text(
-                                    text = "Generate Offline Approval Code (XXXXX-XXXXX)",
+                                    text = "Generate Approval Code (XXXXX-XXXXX)",
                                     style = MaterialTheme.typography.titleSmall,
                                     fontWeight = FontWeight.ExtraBold,
                                 )
                                 Text(
-                                    text = "Works locally on any user's phone without internet. For Recharge, enter Phone + Recharge Amount + FT Code. For Withdrawal (12% Tax), enter Phone + Withdrawal Amount (or 12% Tax Amount) + Tax FT Code.",
+                                    text = "For Recharge, enter Phone + Recharge Amount + FT Code. For Withdrawal (12% Tax), enter Phone + Withdrawal Amount (or 12% Tax Amount) + Tax FT Code.",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
@@ -438,7 +438,7 @@ fun AdminConsoleScreen(
                                 ) {
                                     Icon(Icons.Rounded.Key, contentDescription = null, modifier = Modifier.size(18.dp))
                                     Spacer(modifier = Modifier.width(8.dp))
-                                    Text("Generate Offline Code", fontWeight = FontWeight.ExtraBold)
+                                    Text("Generate Approval Code", fontWeight = FontWeight.ExtraBold)
                                 }
 
                                 // Highlighted Latest Code Output
@@ -458,7 +458,7 @@ fun AdminConsoleScreen(
                                         ) {
                                             Column(modifier = Modifier.weight(1f)) {
                                                 Text(
-                                                    text = "READY TO SEND TO USER (WORKS OFFLINE)",
+                                                    text = "READY TO SEND TO USER",
                                                     style = MaterialTheme.typography.labelSmall,
                                                     fontWeight = FontWeight.Bold,
                                                     color = MaterialTheme.colorScheme.onSecondaryContainer,

@@ -130,7 +130,7 @@ object AmharicStrings : AppStrings {
     override val rechargeSuccessSub = "ገንዘቡ ወደ የአካባቢ ገንዘብ ቦርሳዎ ተጨምሯል። ደረጃ ለመግዛት ወደ GOAT ሳንቲም ይቀይሩ!"
     override val rechargePendingSub = "የባንክ ማጣቀሻ / Transaction ID ለኦፕሬተር ማረጋገጫ ተልኳል። ሲጸድቅ ገንዘቡ ወደ ቦርሳዎ ይገባል።"
     override val exchangeSuccessSub = "የገንዘብ እና የGOAT ሳንቲም ምንዛሪዎ ወዲያውኑ ተጠናቋል።"
-    override val withdrawalSubmittedSub = "የገንዘብ ወጪ ጥያቄዎ በስልክዎ ላይ በተሳካ ሁኔታ ተቀምጧል።"
+    override val withdrawalSubmittedSub = "የገንዘብ ወጪ ጥያቄዎ በተሳካ ሁኔታ ተልኳል።"
     override val levelPurchasedSub = "አዲሱ የGOAT ደረጃ በሀገር ውስጥ ገንዘብ ተከፍቷል! ከፍተኛ የንክኪ ማባዣዎ አሁን ነቅቷል።"
     override val referenceNumberLabel = "የመከታተያ ቁጥር"
     override val bankTxIdLabel = "የባንክ ማጣቀሻ / TxID"
@@ -145,7 +145,7 @@ object AmharicStrings : AppStrings {
     override val statusApproved = "ጸድቋል"
     override val statusRejected = "ውድቅ ተደርጓል"
     override val doneCta = "ተከናውኗል"
-    override val localModeNotice = "መረጃው በስልክዎ ላይ ተቀምጧል (ከመስመር ውጭ)።"
+    override val localModeNotice = "ግብይቱ በGOAT አካውንትዎ ውስጥ ተመዝግቧል።"
     override val txTypeRecharge = "ገንዘብ መጨመር"
     override val txTypeExchangeSell = "ሳንቲም → ገንዘብ ምንዛሪ"
     override val txTypeExchangeBuy = "ገንዘብ → ሳንቲም ምንዛሪ"
@@ -209,7 +209,7 @@ object AmharicStrings : AppStrings {
     override val filterAllTime = "ሁሉም ጊዜ"
     override val filterWeekly = "ሳምንታዊ"
     override val filterToday = "ዛሬ"
-    override val localLeagueBadge = "የአካባቢ ደረጃ • ከመስመር ውጭ"
+    override val localLeagueBadge = "የGOAT ሊግ"
     override val yourRankLabel = "የእርስዎ ደረጃ"
     override val youBadge = "እርስዎ"
     override val coinsAheadToPass: (Int, String) -> String = { diff, name -> "${name}ን ለመብለጥ $diff ሳንቲም ይቀራል" }
@@ -240,7 +240,7 @@ object AmharicStrings : AppStrings {
     override val rateTapsPerCoin = "መሠረታዊ ሕግ፡ 200 ንክኪ = 1 ሳንቲም (በደረጃ ይጨምራል)"
     override val rateCoinValue: (String) -> String = { rate -> "የአካባቢዎ ምንዛሪ፡ 1 GOAT ሳንቲም = $rate" }
     override val ratePlatformEconomy = "ጀማሪ ደረጃ ነፃ (200 ንክኪ = 1 ሳንቲም) • ደረጃ 1–10 በሀገርዎ ገንዘብ እስከ 100x ድረስ ይግዙ"
-    override val offlineStorageNote = "የGOAT ሳንቲሞችዎ፣ የገንዘብ ቦርሳዎ፣ ደረጃዎ፣ የሀገር ቅንብርዎ እና ደረሰኞችዎ በስልክዎ ላይ ተቀምጠዋል።"
+    override val offlineStorageNote = "የGOAT ሳንቲሞችዎ፣ የገንዘብ ቦርሳዎ፣ ደረጃዎ፣ የሀገር ቅንብርዎ እና ደረሰኞችዎ በGOAT አካውንትዎ ውስጥ የተጠበቁ ናቸው።"
     override val switchLanguageDesc = "ቋንቋ በአማርኛ እና በእንግሊዝኛ ቀይር"
     override val notificationsSection = "ማሳወቂያዎች እና አስታዋሾች"
     override val notificationPermissionMissing = "የዕለት ተግባር አስታዋሾችን እና የባንክ ዝውውር ማረጋገጫዎችን ለመቀበል ማሳወቂያዎችን ይፍቀዱ።"
@@ -293,7 +293,7 @@ object AmharicStrings : AppStrings {
     override val authInvalidCredentialsError = "ስልክ ቁጥሩ ወይም የይለፍ ቃሉ ትክክል አይደለም።"
     override val authNoAccountError = "እስካሁን የተመዘገበ አካውንት የለም። እባክዎ መጀመሪያ ይመዝገቡ።"
     override val authTooManyAttemptsError: (Int) -> String = { sec -> "በተደጋጋሚ ስህተት ተሞክሯል። ከ${sec} ሰከንድ በኋላ እንደገና ይሞክሩ።" }
-    override val authLocalSecurityNote = "የይለፍ ቃልዎ በስልክዎ ላይ በተመሰጠረ (salted hash) ደህንነት የተጠበቀ ነው።"
+    override val authLocalSecurityNote = "አካውንትዎ እና የይለፍ ቃልዎ በተመሰጠረ ደህንነት የተጠበቁ ናቸው።"
     override val logoutCta = "ውጣ (Log Out)"
     override val registeredPhoneBadge: (String) -> String = { phone -> "ስልክ፡ $phone" }
 
@@ -420,7 +420,7 @@ object AmharicStrings : AppStrings {
     override val understoodCta = "ተረድቻለሁ"
     override val registerNewAccountDialogTitle = "አዲስ አካውንት ይመዝገቡ?"
     override val registerNewAccountDialogBody: (String) -> String = { phone ->
-        "በዚህ ስልክ ላይ ቀድሞ የGOAT አካውንት ($phone) አለ። አዲስ አካውንት መፍጠር በ0 ሳንቲም አዲስ ጀማሪ ቦርሳ ይጀምራል።"
+        "ቀድሞ የገባ የGOAT አካውንት ($phone) አለ። አዲስ አካውንት መፍጠር በ0 ሳንቲም አዲስ ጀማሪ ቦርሳ ይጀምራል።"
     }
     override val createAccountCta = "አካውንት ፍጠር"
     override val accountSecuritySectionTitle = "የአካውንት ደህንነት እና Passkey"

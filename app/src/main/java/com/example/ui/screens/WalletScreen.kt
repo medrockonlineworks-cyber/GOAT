@@ -291,7 +291,7 @@ fun WalletScreen(
             "RECHARGE",
             { approved ->
                 val amtStr = formatRecordedCurrency(abs(approved.localAmountDelta), approved.currencyCode)
-                operatorFeedbackBanner = "Recharge approved offline! +$amtStr credited to your wallet." to true
+                operatorFeedbackBanner = "Recharge verified & approved! +$amtStr credited to your wallet." to true
                 onOk(approved)
             },
             onErr,
@@ -304,7 +304,7 @@ fun WalletScreen(
             "WITHDRAWAL",
             { approved ->
                 val amtStr = formatRecordedCurrency(abs(approved.localAmountDelta), approved.currencyCode)
-                operatorFeedbackBanner = "Withdrawal approved offline ($amtStr • ${approved.referenceCode})!" to true
+                operatorFeedbackBanner = "Withdrawal verified & approved ($amtStr • ${approved.referenceCode})!" to true
                 onOk(approved)
             },
             onErr,
@@ -3135,7 +3135,7 @@ private fun WalletTransactionRowCard(
                     InlineVerificationCodeBar(
                         txId = tx.id,
                         onVerifyCode = onVerifyCode,
-                        title = "Step 2 • Verify Withdrawal Code (Offline)",
+                        title = "Step 2 • Verify Withdrawal Code",
                     )
                 }
             }

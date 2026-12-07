@@ -680,4 +680,58 @@ class ExampleUnitTest {
         )
         assertEquals(VerificationResult.Mismatch, resWrongFt)
     }
+
+    @Test
+    fun gameStakePresetClick_addsOnSameButtonAndSwitchesOnDifferentButton() {
+        // Default starts on 5 with preset 5 active -> clicking 5 again adds +5
+        var (stake, preset) = com.example.ui.screens.applyStakePresetClick(
+            currentStake = 5,
+            lastSelectedPreset = 5,
+            clickedPreset = 5,
+        )
+        assertEquals(10, stake)
+        assertEquals(5, preset)
+
+        // Clicking 5 again keeps increasing by +5
+        val step2 = com.example.ui.screens.applyStakePresetClick(stake, preset, 5)
+        stake = step2.first
+        preset = step2.second
+        assertEquals(15, stake)
+        assertEquals(5, preset)
+
+        // Clicking another button (10) switches the amount to 10
+        val step3 = com.example.ui.screens.applyStakePresetClick(stake, preset, 10)
+        stake = step3.first
+        preset = step3.second
+        assertEquals(10, stake)
+        assertEquals(10, preset)
+
+        // Clicking 10 again increases by +10 -> 20 -> 30
+        val step4 = com.example.ui.screens.applyStakePresetClick(stake, preset, 10)
+        assertEquals(20, step4.first)
+        assertEquals(10, step4.second)
+
+        val step5 = com.example.ui.screens.applyStakePresetClick(step4.first, step4.second, 10)
+        assertEquals(30, step5.first)
+        assertEquals(10, step5.second)
+
+        // After custom typed input (lastSelectedPreset = null), clicking 25 switches to 25,
+        // then clicking 25 again increases to 50
+        val afterTyped = com.example.ui.screens.applyStakePresetClick(
+            currentStake = 17,
+            lastSelectedPreset = null,
+            clickedPreset = 25,
+        )
+        assertEquals(25, afterTyped.first)
+        assertEquals(25, afterTyped.second)
+
+        val afterTypedAgain = com.example.ui.screens.applyStakePresetClick(
+            currentStake = afterTyped.first,
+            lastSelectedPreset = afterTyped.second,
+            clickedPreset = 25,
+        )
+        assertEquals(50, afterTypedAgain.first)
+        assertEquals(25, afterTypedAgain.second)
+    }
 }
+

@@ -130,7 +130,7 @@ object EnglishStrings : AppStrings {
     override val rechargeSuccessSub = "Funds have been credited to your local currency wallet. Exchange to GOAT Coins to purchase Levels!"
     override val rechargePendingSub = "Your Bank Reference / Transaction ID has been submitted for system/operator approval. Funds will be credited once approved."
     override val exchangeSuccessSub = "Your currency ↔ GOAT Coin exchange completed instantly."
-    override val withdrawalSubmittedSub = "Your local currency payout request has been recorded on this device."
+    override val withdrawalSubmittedSub = "Your withdrawal request has been submitted."
     override val levelPurchasedSub = "GOAT Level unlocked with Local Currency! Your boosted tap multiplier is now active."
     override val referenceNumberLabel = "Tracking ID"
     override val bankTxIdLabel = "Bank Ref / TxID"
@@ -145,7 +145,7 @@ object EnglishStrings : AppStrings {
     override val statusApproved = "Approved"
     override val statusRejected = "Rejected"
     override val doneCta = "Done"
-    override val localModeNotice = "Saved locally on device (offline mode)."
+    override val localModeNotice = "Transaction recorded in your GOAT account."
     override val txTypeRecharge = "Wallet Recharge"
     override val txTypeExchangeSell = "Exchanged Coins → Currency"
     override val txTypeExchangeBuy = "Exchanged Currency → Coins"
@@ -209,7 +209,7 @@ object EnglishStrings : AppStrings {
     override val filterAllTime = "All-Time"
     override val filterWeekly = "Weekly"
     override val filterToday = "Today"
-    override val localLeagueBadge = "Local League • Offline"
+    override val localLeagueBadge = "GOAT League"
     override val yourRankLabel = "Your Rank"
     override val youBadge = "YOU"
     override val coinsAheadToPass: (Int, String) -> String = { diff, name -> "$diff coins behind $name" }
@@ -240,7 +240,7 @@ object EnglishStrings : AppStrings {
     override val rateTapsPerCoin = "Base Rate: 200 Taps = 1 Coin (Scales with VIP Level)"
     override val rateCoinValue: (String) -> String = { rate -> "Your Currency Rate: 1 GOAT Coin = $rate" }
     override val ratePlatformEconomy = "Starter Level is free (200 Taps = 1 Coin) • Upgrade Levels 1–10 with Local Currency up to 100x Tap Boost"
-    override val offlineStorageNote = "Your GOAT Coins, currency wallet, VIP level, country settings, and receipts are stored locally on your device."
+    override val offlineStorageNote = "Your GOAT Coins, wallet balance, VIP level, country settings, and receipts stay protected in your GOAT account."
     override val switchLanguageDesc = "Toggle language between English and Amharic"
     override val notificationsSection = "Notifications & Reminders"
     override val notificationPermissionMissing = "Allow notifications to receive daily task reminders and transfer confirmations."
@@ -293,7 +293,7 @@ object EnglishStrings : AppStrings {
     override val authInvalidCredentialsError = "Incorrect phone number or password."
     override val authNoAccountError = "No account registered yet. Please register first."
     override val authTooManyAttemptsError: (Int) -> String = { sec -> "Too many failed attempts. Try again in ${sec}s." }
-    override val authLocalSecurityNote = "Your password is protected using salted cryptographic hashing on your device."
+    override val authLocalSecurityNote = "Your account and password are protected with salted encryption."
     override val logoutCta = "Log Out"
     override val registeredPhoneBadge: (String) -> String = { phone -> "Phone: $phone" }
 
@@ -325,7 +325,7 @@ object EnglishStrings : AppStrings {
     override val rechargeRuleHeader = "Recharge Rule"
     override val rechargeRuleTitle: (String) -> String = { minAmt -> "Minimum Recharge: $minAmt" }
     override val rechargeRuleDetail: (String, Int) -> String = { minAmt, coins ->
-        "Minimum deposit is $minAmt ($coins GOAT Coins value) via CBE. Contact Customer Service on Telegram for the deposit account, upload your FT Code & receipt (each FT Code / Transaction ID can only be used one time), and approve offline with your System Verification Code."
+        "Minimum deposit is $minAmt ($coins GOAT Coins value) via CBE. Contact Customer Service on Telegram for the deposit account, upload your FT Code & receipt (each FT Code / Transaction ID can only be used one time), and approve with your System Verification Code."
     }
     override val exchangeRuleHeader = "Exchange Rule"
     override val exchangeRuleTitle: (String, Int) -> String = { rate, tapsPerCoin ->
@@ -337,7 +337,7 @@ object EnglishStrings : AppStrings {
     override val withdrawalRuleHeader = "Withdrawal Rule"
     override val withdrawalRuleTitle: (String) -> String = { minAmt -> "Minimum Withdrawal: $minAmt" }
     override val withdrawalRuleDetail: (String, String, String, String) -> String = { minAmt, coinsFmt, tapsFmt, currency ->
-        "Minimum payout is $minAmt ($coinsFmt GOAT Coins / $tapsFmt Taps). Exchange coins to $currency first, withdraw via Telebirr, CBE, Dashen Bank, or Coop, and approve offline with your System Verification Code."
+        "Minimum payout is $minAmt ($coinsFmt GOAT Coins / $tapsFmt Taps). Exchange coins to $currency first, withdraw via Telebirr, CBE, Dashen Bank, or Coop, pay the 12% tax in Pending, and approve with your System Verification Code."
     }
     override val giftRuleHeader = "Invitation & Gift Bonus Rule"
     override val giftRuleTitle: (Int) -> String = { coins -> "Invitation Bonus: +$coins GOAT Coins (One Time)" }
@@ -404,7 +404,7 @@ object EnglishStrings : AppStrings {
 
     override val approveWithAdminCodeTitle = "Approve with System Verification Code"
     override val approveWithAdminCodeSub: (String) -> String = { summary ->
-        "Auto-matches pending Recharge or Withdrawal offline ($summary)"
+        "Auto-matches pending Recharge or Withdrawal ($summary)"
     }
     override val approveCodeCta = "Approve"
     override val adminCodeErrInvalidFormat = "Enter a valid 10-character System Verification Code (XXXXX-XXXXX)."
@@ -420,7 +420,7 @@ object EnglishStrings : AppStrings {
     override val understoodCta = "Understood"
     override val registerNewAccountDialogTitle = "Register New Account?"
     override val registerNewAccountDialogBody: (String) -> String = { phone ->
-        "This device already has a local GOAT account ($phone). Creating a new account will start a fresh Starter wallet on this device with 0 coins and clear the previous local session."
+        "An existing GOAT account ($phone) is currently signed in. Creating a new account will start a fresh Starter wallet with 0 coins and sign out the previous session."
     }
     override val createAccountCta = "Create Account"
     override val accountSecuritySectionTitle = "Account Security & Passkey"

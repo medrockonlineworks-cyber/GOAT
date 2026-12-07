@@ -56,13 +56,21 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -83,8 +91,10 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.example.R
 import com.example.localization.LocalStrings
+import com.example.network.InternetConnectionMonitor
 import com.example.notifications.GoatNotificationHelper
 import com.example.notifications.GoatWorkScheduler
+import com.example.ui.components.InternetRequiredOverlay
 import com.example.ui.components.LanguageTogglePill
 import com.example.ui.components.TelegramSupportFloatingButton
 import androidx.compose.foundation.background
@@ -110,6 +120,7 @@ import com.example.update.AppUpdateStatus
 import com.example.update.InAppUpdateDownloadState
 import com.example.update.InAppUpdateInstaller
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 object BirrTapRoutes {
     const val TAP = "tap_arena"
@@ -137,8 +148,32 @@ fun BirrTapApp(
     onConsumedNavRoute: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
-    val strings = LocalStrings.current
-    val extended = LocalBirrTapColors.current
+    val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val scope = rememberCoroutineScope()
+
+    var isInternetConnected by remember {
+        mutableStateOf(InternetConnectionMonitor.hasInternetTransport(context))
+    }
+    var isCheckingInternet by remember { mutableStateOf(false) }
+
+    LaunchedEffect(Unit) {
+        InternetConnectionMonitor.observeConnectivity(context).collect { connected ->
+            isInternetConnected = connected
+        }
+    }
+
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                scope.launch {
+                    isInternetConnected = InternetConnectionMonitor.verifyInternetReachable(context)
+                }
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
     var minSplashElapsed by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
@@ -146,7 +181,7 @@ fun BirrTapApp(
         minSplashElapsed = true
     }
 
-    // Animated running-goat loading screen while local storage initializes (and for one full left-to-right sprint)
+    // Animated running-goat loading screen during initial startup
     if (!uiState.isLoaded || !minSplashElapsed) {
         RunningGoatSplashScreen(
             language = uiState.preferences.language,
@@ -155,31 +190,54 @@ fun BirrTapApp(
         return
     }
 
-    if (!uiState.isAuthenticated) {
-        AuthScreen(
-            hasRegisteredAccount = uiState.preferences.hasRegisteredAccount,
-            savedPhone = uiState.preferences.registeredPhone,
-            activeCountryIso = uiState.activeCountry.isoCode,
-            rememberMeEnabled = uiState.preferences.rememberMeEnabled,
-            rememberedPassword = uiState.rememberedPassword,
-            language = uiState.preferences.language,
-            onSelectLanguage = viewModel::setLanguage,
-            onRegister = viewModel::registerWithPhone,
-            onLogin = viewModel::loginWithPhone,
-            onCheckRecoveryEligibility = viewModel::checkPasskeyRecoveryEligibility,
-            onIssueRecoveryPassword = viewModel::issueShortTimeRecoveryPassword,
-            modifier = modifier,
-        )
-        return
-    }
+    Box(modifier = modifier.fillMaxSize()) {
+        if (!uiState.isAuthenticated) {
+            AuthScreen(
+                hasRegisteredAccount = uiState.preferences.hasRegisteredAccount,
+                savedPhone = uiState.preferences.registeredPhone,
+                activeCountryIso = uiState.activeCountry.isoCode,
+                rememberMeEnabled = uiState.preferences.rememberMeEnabled,
+                rememberedPassword = uiState.rememberedPassword,
+                language = uiState.preferences.language,
+                onSelectLanguage = viewModel::setLanguage,
+                onRegister = viewModel::registerWithPhone,
+                onLogin = viewModel::loginWithPhone,
+                onCheckRecoveryEligibility = viewModel::checkPasskeyRecoveryEligibility,
+                onIssueRecoveryPassword = viewModel::issueShortTimeRecoveryPassword,
+                modifier = Modifier.fillMaxSize(),
+            )
+        } else {
+            AuthenticatedBirrTapShell(
+                uiState = uiState,
+                viewModel = viewModel,
+                pendingNavRoute = pendingNavRoute,
+                onConsumedNavRoute = onConsumedNavRoute,
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
 
-    AuthenticatedBirrTapShell(
-        uiState = uiState,
-        viewModel = viewModel,
-        pendingNavRoute = pendingNavRoute,
-        onConsumedNavRoute = onConsumedNavRoute,
-        modifier = modifier,
-    )
+        AnimatedVisibility(
+            visible = !isInternetConnected,
+            enter = fadeIn(),
+            exit = fadeOut(),
+            modifier = Modifier.fillMaxSize(),
+        ) {
+            InternetRequiredOverlay(
+                language = uiState.preferences.language,
+                isChecking = isCheckingInternet,
+                onRetry = {
+                    if (isCheckingInternet) return@InternetRequiredOverlay
+                    scope.launch {
+                        isCheckingInternet = true
+                        val reachable = InternetConnectionMonitor.verifyInternetReachable(context)
+                        delay(350L)
+                        isInternetConnected = reachable
+                        isCheckingInternet = false
+                    }
+                },
+            )
+        }
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

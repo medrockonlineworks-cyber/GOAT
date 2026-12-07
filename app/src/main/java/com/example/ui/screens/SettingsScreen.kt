@@ -757,7 +757,7 @@ fun SettingsScreen(
                                         color = MaterialTheme.colorScheme.onSurface,
                                     )
                                     Text(
-                                        text = "Access cryptographic code generator and pending transaction review queue",
+                                        text = "Access approval code generator and pending transaction review queue",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )

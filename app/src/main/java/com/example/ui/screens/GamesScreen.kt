@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AccountBalanceWallet
 import androidx.compose.material.icons.rounded.AutoAwesome
@@ -44,6 +45,8 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -69,9 +72,12 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.domain.LevelCatalog
+import com.example.localization.AppLanguage
 import com.example.localization.LocalStrings
 import com.example.ui.BirrTapUiState
 import com.example.ui.audio.rememberSharedTapSoundEngine
@@ -101,6 +107,20 @@ private data class SpinBetOutcome(
 
 private val StakePresets = listOf(1, 5, 10, 25, 50)
 
+internal fun applyStakePresetClick(
+    currentStake: Int,
+    lastSelectedPreset: Int?,
+    clickedPreset: Int,
+    maxAllowed: Int = 999_999,
+): Pair<Int, Int> {
+    val nextStake = if (lastSelectedPreset == clickedPreset) {
+        (currentStake.coerceAtLeast(0) + clickedPreset).coerceAtMost(maxAllowed)
+    } else {
+        clickedPreset.coerceAtMost(maxAllowed)
+    }
+    return nextStake to clickedPreset
+}
+
 @Composable
 fun GamesScreen(
     uiState: BirrTapUiState,
@@ -118,9 +138,11 @@ fun GamesScreen(
     val vipWinBoost = uiState.profile.currentLevel * 0.1
 
     var selectedStake by remember { mutableIntStateOf(5) }
+    var stakeInputText by remember { mutableStateOf("5") }
+    var lastSelectedPreset by remember { mutableStateOf<Int?>(5) }
     var activeRoundLocked by remember { mutableStateOf(false) }
 
-    val canAffordStake = coinBalance >= selectedStake
+    val canAffordStake = selectedStake > 0 && coinBalance >= selectedStake
 
     Box(
         modifier = modifier
@@ -211,7 +233,9 @@ fun GamesScreen(
                                 style = MaterialTheme.typography.labelLarge,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.weight(1f),
                             )
+                            Spacer(modifier = Modifier.width(8.dp))
                             val maxMult = 5.0 + vipWinBoost
                             val maxWin = (selectedStake * maxMult).roundToInt()
                             Surface(
@@ -228,56 +252,163 @@ fun GamesScreen(
                             }
                         }
 
+                        // Custom bet amount text input (any positive integer amount)
+                        val isAmharic = uiState.preferences.language == AppLanguage.AMHARIC
+                        OutlinedTextField(
+                            value = stakeInputText,
+                            onValueChange = { raw ->
+                                if (activeRoundLocked) return@OutlinedTextField
+                                val digits = raw.filter { it.isDigit() }.take(6)
+                                val normalized = digits.trimStart('0')
+                                stakeInputText = normalized
+                                selectedStake = normalized.toIntOrNull() ?: 0
+                                lastSelectedPreset = null
+                            },
+                            enabled = !activeRoundLocked,
+                            singleLine = true,
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = Icons.Rounded.MonetizationOn,
+                                    contentDescription = null,
+                                    tint = extended.gold,
+                                    modifier = Modifier.size(20.dp),
+                                )
+                            },
+                            placeholder = {
+                                Text(
+                                    text = if (isAmharic) "የውርርድ መጠን ያስገቡ" else "Enter any bet amount",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                )
+                            },
+                            trailingIcon = {
+                                if (coinBalance > 0) {
+                                    Surface(
+                                        shape = RoundedCornerShape(8.dp),
+                                        color = extended.gold.copy(alpha = 0.18f),
+                                        border = BorderStroke(1.dp, extended.gold.copy(alpha = 0.5f)),
+                                        modifier = Modifier
+                                            .padding(end = 6.dp)
+                                            .clip(RoundedCornerShape(8.dp))
+                                            .clickable(enabled = !activeRoundLocked) {
+                                                val maxStake = coinBalance.coerceAtMost(999_999)
+                                                selectedStake = maxStake
+                                                stakeInputText = maxStake.toString()
+                                                lastSelectedPreset = null
+                                                if (uiState.preferences.soundEnabled) {
+                                                    soundEngine.playWheelTick(speedFraction = 0.9f)
+                                                }
+                                            }
+                                            .testTag("game_stake_max_button"),
+                                    ) {
+                                        Text(
+                                            text = "MAX",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            color = extended.goldText,
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                                        )
+                                    }
+                                }
+                            },
+                            textStyle = MaterialTheme.typography.titleMedium.copy(
+                                fontWeight = FontWeight.ExtraBold,
+                            ),
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            shape = RoundedCornerShape(14.dp),
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedBorderColor = extended.gold,
+                                unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
+                                focusedContainerColor = MaterialTheme.colorScheme.surface,
+                                unfocusedContainerColor = MaterialTheme.colorScheme.surface,
+                            ),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("game_custom_stake_input"),
+                        )
+
+                        // Quick preset buttons: click another to switch amount, click same again to add that amount
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
                             StakePresets.forEach { preset ->
-                                val isSelected = selectedStake == preset
+                                val isActivePreset = lastSelectedPreset == preset
                                 val affordable = coinBalance >= preset
                                 Surface(
                                     shape = RoundedCornerShape(12.dp),
                                     color = when {
-                                        isSelected -> extended.gold
+                                        isActivePreset -> extended.gold
                                         else -> MaterialTheme.colorScheme.surface
                                     },
                                     border = BorderStroke(
-                                        width = if (isSelected) 1.5.dp else 1.dp,
+                                        width = if (isActivePreset) 1.5.dp else 1.dp,
                                         color = when {
-                                            isSelected -> extended.gold
+                                            isActivePreset -> extended.gold
                                             affordable -> MaterialTheme.colorScheme.outlineVariant
                                             else -> MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
                                         },
                                     ),
                                     modifier = Modifier
                                         .weight(1f)
-                                        .defaultMinSize(minHeight = 48.dp)
+                                        .defaultMinSize(minHeight = 50.dp)
                                         .clip(RoundedCornerShape(12.dp))
                                         .clickable(enabled = !activeRoundLocked) {
-                                            selectedStake = preset
+                                            val (nextStake, nextPreset) = applyStakePresetClick(
+                                                currentStake = selectedStake,
+                                                lastSelectedPreset = lastSelectedPreset,
+                                                clickedPreset = preset,
+                                            )
+                                            selectedStake = nextStake
+                                            stakeInputText = nextStake.toString()
+                                            lastSelectedPreset = nextPreset
                                             if (uiState.preferences.soundEnabled) {
                                                 soundEngine.playWheelTick(speedFraction = 0.85f)
                                             }
                                         }
                                         .testTag("stake_chip_$preset"),
                                 ) {
-                                    Box(contentAlignment = Alignment.Center) {
-                                        Text(
-                                            text = "$preset",
-                                            style = MaterialTheme.typography.titleSmall,
-                                            fontWeight = FontWeight.ExtraBold,
-                                            color = when {
-                                                isSelected -> Color(0xFF1A1200)
-                                                affordable -> MaterialTheme.colorScheme.onSurface
-                                                else -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
-                                            },
-                                        )
+                                    Box(
+                                        contentAlignment = Alignment.Center,
+                                        modifier = Modifier.padding(vertical = 4.dp),
+                                    ) {
+                                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                            Text(
+                                                text = "$preset",
+                                                style = MaterialTheme.typography.titleSmall,
+                                                fontWeight = FontWeight.ExtraBold,
+                                                color = when {
+                                                    isActivePreset -> Color(0xFF1A1200)
+                                                    affordable -> MaterialTheme.colorScheme.onSurface
+                                                    else -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+                                                },
+                                            )
+                                            if (isActivePreset) {
+                                                Text(
+                                                    text = "+$preset",
+                                                    fontSize = 10.sp,
+                                                    lineHeight = 11.sp,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = Color(0xFF1A1200).copy(alpha = 0.78f),
+                                                )
+                                            }
+                                        }
                                     }
                                 }
                             }
                         }
 
-                        if (!canAffordStake) {
+                        if (selectedStake <= 0) {
+                            Text(
+                                text = if (isAmharic) {
+                                    "ለመጫወት ቢያንስ 1 የGOAT ሳንቲም ያስገቡ።"
+                                } else {
+                                    "Enter at least 1 GOAT Coin to place a bet."
+                                },
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = extended.crimson,
+                            )
+                        } else if (!canAffordStake) {
                             Surface(
                                 shape = RoundedCornerShape(12.dp),
                                 color = MaterialTheme.colorScheme.tertiaryContainer,

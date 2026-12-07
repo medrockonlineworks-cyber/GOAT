@@ -26,7 +26,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.EmojiEvents
 import androidx.compose.material.icons.rounded.MonetizationOn
-import androidx.compose.material.icons.rounded.OfflinePin
+import androidx.compose.material.icons.rounded.Verified
 import androidx.compose.material.icons.rounded.WorkspacePremium
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -112,7 +112,7 @@ fun LeaderboardScreen(
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
                             ) {
                                 Icon(
-                                    imageVector = Icons.Rounded.OfflinePin,
+                                    imageVector = Icons.Rounded.Verified,
                                     contentDescription = null,
                                     tint = extended.emerald,
                                     modifier = Modifier.size(14.dp),
