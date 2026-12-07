@@ -17,7 +17,7 @@ object EnglishStrings : AppStrings {
     override val currencyWalletLabel = "Cash Wallet"
     override val coinsUnit = "Coins"
     override val coinSingular = "Coin"
-    override val tapsRuleBadge: (Int) -> String = { coinsPer50 -> "50 Taps = $coinsPer50 ${if (coinsPer50 == 1) "Coin" else "Coins"}" }
+    override val tapsRuleBadge: (Int) -> String = { coinsPer50 -> "200 Taps = $coinsPer50 ${if (coinsPer50 == 1) "Coin" else "Coins"}" }
     override val tapToEarnHint = "TAP THE COIN"
     override val tapsToNextCoin: (Int) -> String = { remaining -> "$remaining taps to next coin" }
     override val coinEarnedBanner: (Int) -> String = { earned -> "+$earned ${if (earned == 1) "COIN" else "COINS"} EARNED!" }
@@ -237,9 +237,9 @@ object EnglishStrings : AppStrings {
     override val noSavedAccounts = "No saved payout accounts yet."
     override val deleteAccountDesc = "Delete saved account"
     override val ratesInfoSection = "GOAT Economy Rules"
-    override val rateTapsPerCoin = "Base Rate: 50 Taps = 1 Coin (Scales with VIP Level)"
+    override val rateTapsPerCoin = "Base Rate: 200 Taps = 1 Coin (Scales with VIP Level)"
     override val rateCoinValue: (String) -> String = { rate -> "Your Currency Rate: 1 GOAT Coin = $rate" }
-    override val ratePlatformEconomy = "Starter Level is free (50 Taps = 1 Coin) • Upgrade Levels 1–10 with Local Currency up to 100x Tap Boost"
+    override val ratePlatformEconomy = "Starter Level is free (200 Taps = 1 Coin) • Upgrade Levels 1–10 with Local Currency up to 100x Tap Boost"
     override val offlineStorageNote = "Your GOAT Coins, currency wallet, VIP level, country settings, and receipts are stored locally on your device."
     override val switchLanguageDesc = "Toggle language between English and Amharic"
     override val notificationsSection = "Notifications & Reminders"
@@ -277,7 +277,7 @@ object EnglishStrings : AppStrings {
     override val authTabLogin = "Log In"
     override val authFullNameOptionalLabel = "Full Name (Optional)"
     override val authPhoneLabel = "Phone Number"
-    override val authPhonePlaceholder = "e.g., 0911234567 or +251911234567"
+    override val authPhonePlaceholder = "e.g., 09... / 07... or +251..."
     override val authPasswordLabel = "Password"
     override val authPasswordPlaceholder = "At least 6 characters"
     override val authConfirmPasswordLabel = "Confirm Password"
@@ -287,7 +287,7 @@ object EnglishStrings : AppStrings {
     override val authSwitchToRegisterPrompt = "New user? Create an account"
     override val authShowPasswordDesc = "Show password"
     override val authHidePasswordDesc = "Hide password"
-    override val authInvalidPhoneError = "Enter a valid phone number (9–15 digits)."
+    override val authInvalidPhoneError = "Enter a valid phone number (e.g., 09... / 07... or +251...)."
     override val authWeakPasswordError = "Password must be at least 6 characters long."
     override val authPasswordMismatchError = "Passwords do not match."
     override val authInvalidCredentialsError = "Incorrect phone number or password."
@@ -302,7 +302,7 @@ object EnglishStrings : AppStrings {
     override val buyTapTapCta = "Buy Tap-Tap"
     override val buyTapTapModalTitle = "Purchase Tap-Tap Boost"
     override val buyTapTapLocalOnlyBadge: (String) -> String = { curr -> "Paid strictly in $curr (Local Currency Only)" }
-    override val buyTapTapRateSummary: (String, String, String) -> String = { minAmt, maxAmt, sample -> "Normal: 50 Taps = 1 Coin  •  Buy: $sample = 5,000 Taps  •  Range: $minAmt – $maxAmt" }
+    override val buyTapTapRateSummary: (String, String, String) -> String = { minAmt, maxAmt, sample -> "Normal: 200 Taps = 1 Coin  •  Buy: $sample = 5,000 Taps  •  Range: $minAmt – $maxAmt" }
     override val buyTapTapAmountLabel: (String) -> String = { curr -> "Amount to Spend ($curr)" }
     override val buyTapTapPreviewTapsLabel = "Tap-Taps Added"
     override val buyTapTapPreviewCoinsLabel = "GOAT Coins Minted"
@@ -317,7 +317,7 @@ object EnglishStrings : AppStrings {
     override val availableNowBadge = "Available"
     override val rechargeOnlyCbeNotice = "Coming Soon — Only Commercial Bank of Ethiopia (CBE) is available for recharge right now."
     override val withdrawMinRequirementTitle = "Minimum Withdrawal Requirement"
-    override val withdrawMinRequirementBody: (String) -> String = { minAmt -> "Minimum withdrawal is $minAmt (5,000 GOAT Coins / 250,000 Tap-Taps)." }
+    override val withdrawMinRequirementBody: (String) -> String = { minAmt -> "Minimum withdrawal is $minAmt (5,000 GOAT Coins / 1,000,000 Tap-Taps)." }
     override val withdrawSupportedBanksNote = "Payout channels: Telebirr, CBE, Dashen Bank, and Coop"
 
     override val walletTabGift = "Gift"

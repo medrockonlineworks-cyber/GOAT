@@ -28,16 +28,36 @@ object PasswordSecurity {
     }
 
     /**
-     * Canonical digit-only form used when comparing login vs registered phone numbers,
-     * allowing users to omit/include spaces or leading '+' seamlessly.
+     * Canonical normalized form used when comparing login vs registered phone numbers,
+     * allowing users to switch seamlessly between local (09.../07...) and international (+2519.../+2517...) forms.
      */
     fun phoneMatchKey(rawPhone: String): String {
-        return rawPhone.filter { it.isDigit() }
+        val canonical = VerificationCodeEngine.normalizePhone(rawPhone)
+        return canonical.ifBlank { rawPhone.filter { it.isDigit() } }
     }
 
-    fun isValidPhone(rawPhone: String): Boolean {
+    /**
+     * Validates a phone number for registration/login.
+     * In Ethiopia (`ET`), accepts both Ethio Telecom (`09...`, `+2519...`, `2519...`, `9...`)
+     * and Safaricom Ethiopia (`07...`, `+2517...`, `2517...`, `7...`) mobile numbers.
+     */
+    fun isValidPhone(rawPhone: String, countryIso: String? = null): Boolean {
+        if (isReservedAdminPhone(rawPhone)) return true
         val digits = rawPhone.filter { it.isDigit() }
+        if (countryIso.equals("ET", ignoreCase = true)) {
+            return isValidEthiopiaMobileDigits(digits)
+        }
         return digits.length in 9..15
+    }
+
+    private fun isValidEthiopiaMobileDigits(digits: String): Boolean {
+        return when {
+            digits.length == 10 && (digits.startsWith("09") || digits.startsWith("07")) -> true
+            digits.length == 9 && (digits.startsWith("9") || digits.startsWith("7")) -> true
+            digits.length == 12 && (digits.startsWith("2519") || digits.startsWith("2517")) -> true
+            digits.length == 13 && (digits.startsWith("25109") || digits.startsWith("25107")) -> true
+            else -> false
+        }
     }
 
     fun isValidPassword(rawPassword: String): Boolean {

@@ -592,7 +592,7 @@ interface BirrTapDao {
             currencyCode = country.currencyCode,
             usdEquivalent = usdCost,
             status = "COMPLETED",
-            description = "Upgraded account to ${spec.accountTitle} (${spec.tapMultiplierLabel}: 50 Taps = ${spec.coinsPer50Taps} Coins) via Purchase Wallet",
+            description = "Upgraded account to ${spec.accountTitle} (${spec.tapMultiplierLabel}: ${BirrTapConfig.TAPS_PER_COIN} Taps = ${spec.coinsPer50Taps} Coins) via Purchase Wallet",
         )
         val insertedId = insertWalletTransaction(tx)
         return tx.copy(id = insertedId.toInt())

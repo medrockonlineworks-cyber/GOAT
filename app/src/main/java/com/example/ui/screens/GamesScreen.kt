@@ -75,6 +75,7 @@ import com.example.localization.LocalStrings
 import com.example.ui.BirrTapUiState
 import com.example.ui.components.formatWholeNumber
 import com.example.ui.theme.LocalBirrTapColors
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.PI
 import kotlin.math.cos
@@ -384,6 +385,7 @@ private fun FortuneBetWheelCard(
 
     val rotation = remember { Animatable(0f) }
     var isSpinning by remember { mutableStateOf(false) }
+    var spinRemainingSeconds by remember { mutableIntStateOf(0) }
     var lastOutcome by remember { mutableStateOf<SpinBetOutcome?>(null) }
 
     val sliceTextPaint = remember {
@@ -666,17 +668,26 @@ private fun FortuneBetWheelCard(
                             val desiredMod = (360f - targetSliceCenter) % 360f
                             val currentMod = ((rotation.value % 360f) + 360f) % 360f
                             val deltaToTarget = (desiredMod - currentMod + 360f) % 360f
-                            val extraSpins = 360f * Random.nextInt(5, 7)
+                            val extraSpins = 360f * Random.nextInt(22, 28)
                             val targetDegrees = rotation.value + extraSpins + deltaToTarget
 
                             scope.launch {
+                                val countdownJob = launch {
+                                    for (sec in 15 downTo 1) {
+                                        spinRemainingSeconds = sec
+                                        delay(1_000L)
+                                    }
+                                    spinRemainingSeconds = 0
+                                }
                                 rotation.animateTo(
                                     targetValue = targetDegrees,
                                     animationSpec = tween(
-                                        durationMillis = 3200,
-                                        easing = CubicBezierEasing(0.12f, 0.85f, 0.22f, 1f),
+                                        durationMillis = 15_000,
+                                        easing = CubicBezierEasing(0.08f, 0.88f, 0.18f, 1f),
                                     ),
                                 )
+                                countdownJob.cancel()
+                                spinRemainingSeconds = 0
                                 val landed = slices[winningIndex]
                                 val effectiveMultiplier = if (landed.baseMultiplier >= 1.5) {
                                     landed.baseMultiplier + vipWinBoost
@@ -721,7 +732,15 @@ private fun FortuneBetWheelCard(
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
-                    text = if (isSpinning) strings.spinningLabel else strings.spinBetCta(stakeCoins),
+                    text = if (isSpinning) {
+                        if (spinRemainingSeconds > 0) {
+                            "${strings.spinningLabel} (${spinRemainingSeconds}s)"
+                        } else {
+                            strings.spinningLabel
+                        }
+                    } else {
+                        strings.spinBetCta(stakeCoins)
+                    },
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.ExtraBold,
                 )

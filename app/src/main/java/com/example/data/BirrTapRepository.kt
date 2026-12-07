@@ -148,7 +148,8 @@ class BirrTapRepository(
         rawPassword: String,
         rememberMe: Boolean = false,
     ): Result<AuthSessionRole> {
-        if (!PasswordSecurity.isValidPhone(rawPhone)) {
+        val existingPrefs = preferencesRepository.preferencesFlow.first()
+        if (!PasswordSecurity.isValidPhone(rawPhone, existingPrefs.countryIso)) {
             return Result.failure(IllegalArgumentException("INVALID_PHONE"))
         }
         if (!PasswordSecurity.isValidPassword(rawPassword)) {
@@ -164,7 +165,6 @@ class BirrTapRepository(
                 Result.failure(IllegalArgumentException("INVALID_CREDENTIALS"))
             }
         }
-        val existingPrefs = preferencesRepository.preferencesFlow.first()
         val replacingExistingAccount = existingPrefs.hasRegisteredAccount
         if (replacingExistingAccount) {
             val inputKey = PasswordSecurity.phoneMatchKey(rawPhone)
@@ -207,7 +207,8 @@ class BirrTapRepository(
         rawPassword: String,
         rememberMe: Boolean = false,
     ): Result<AuthLoginOutcome> {
-        if (!PasswordSecurity.isValidPhone(rawPhone)) {
+        val prefs = preferencesRepository.preferencesFlow.first()
+        if (!PasswordSecurity.isValidPhone(rawPhone, prefs.countryIso)) {
             return Result.failure(IllegalArgumentException("INVALID_PHONE"))
         }
         if (rawPassword.isEmpty()) {
@@ -223,7 +224,6 @@ class BirrTapRepository(
                 Result.failure(IllegalArgumentException("INVALID_CREDENTIALS"))
             }
         }
-        val prefs = preferencesRepository.preferencesFlow.first()
         if (!prefs.hasRegisteredAccount) {
             return Result.failure(IllegalStateException("NO_ACCOUNT"))
         }
@@ -289,13 +289,13 @@ class BirrTapRepository(
     }
 
     suspend fun checkPasskeyRecoveryEligibility(rawPhone: String): PasskeyRecoveryEligibility {
-        if (!PasswordSecurity.isValidPhone(rawPhone)) {
+        val prefs = preferencesRepository.preferencesFlow.first()
+        if (!PasswordSecurity.isValidPhone(rawPhone, prefs.countryIso)) {
             return PasskeyRecoveryEligibility.INVALID_PHONE
         }
         if (PasswordSecurity.isReservedAdminPhone(rawPhone)) {
             return PasskeyRecoveryEligibility.ADMIN_NOT_SUPPORTED
         }
-        val prefs = preferencesRepository.preferencesFlow.first()
         if (!prefs.hasRegisteredAccount) {
             return PasskeyRecoveryEligibility.NO_ACCOUNT
         }

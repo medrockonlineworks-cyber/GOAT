@@ -20,7 +20,7 @@ object AfanOromoStrings : AppStrings by EnglishStrings {
     override val currencyWalletLabel = "Boorsaa Maallaqaa"
     override val coinsUnit = "Saantima"
     override val coinSingular = "Saantima"
-    override val tapsRuleBadge: (Int) -> String = { coinsPer50 -> "Tuqaatii 50 = Saantima $coinsPer50" }
+    override val tapsRuleBadge: (Int) -> String = { coinsPer50 -> "Tuqaatii 200 = Saantima $coinsPer50" }
     override val tapToEarnHint = "SAANTIMA GOAT TUQI"
     override val tapsToNextCoin: (Int) -> String = { rem -> "Saantima itti aanuuf tuqaatii $rem hafe" }
     override val coinEarnedBanner: (Int) -> String = { c -> "+$c Saantima Argatte!" }
@@ -243,7 +243,7 @@ object TigrinyaStrings : AppStrings by EnglishStrings {
     override val currencyWalletLabel = "ቦርሳ ገንዘብ"
     override val coinsUnit = "ሳንቲም"
     override val coinSingular = "ሳንቲም"
-    override val tapsRuleBadge: (Int) -> String = { coinsPer50 -> "50 ጠውቕ = $coinsPer50 ሳንቲም" }
+    override val tapsRuleBadge: (Int) -> String = { coinsPer50 -> "200 ጠውቕ = $coinsPer50 ሳንቲም" }
     override val tapToEarnHint = "ሳንቲም GOAT ጠውቕ"
     override val tapsToNextCoin: (Int) -> String = { rem -> "ናብ ቀጻሊ ሳንቲም $rem ጠውቕ ተሪፉ" }
     override val coinEarnedBanner: (Int) -> String = { c -> "+$c ሳንቲም ረኺብካ!" }
@@ -466,7 +466,7 @@ object SomaliStrings : AppStrings by EnglishStrings {
     override val currencyWalletLabel = "Boorsada Lacagta"
     override val coinsUnit = "Qadaadiic"
     override val coinSingular = "Qadaadiic"
-    override val tapsRuleBadge: (Int) -> String = { coinsPer50 -> "50 Taabasho = $coinsPer50 Qadaadiic" }
+    override val tapsRuleBadge: (Int) -> String = { coinsPer50 -> "200 Taabasho = $coinsPer50 Qadaadiic" }
     override val tapToEarnHint = "TAABO SI AAD U KASBATO GOAT"
     override val tapsToNextCoin: (Int) -> String = { rem -> "$rem taabasho ayaa ka hadhay" }
     override val coinEarnedBanner: (Int) -> String = { c -> "+$c Qadaadiic ayaad heshay!" }

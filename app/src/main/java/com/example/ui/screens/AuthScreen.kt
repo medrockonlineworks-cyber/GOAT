@@ -105,6 +105,7 @@ private const val LOCKOUT_DURATION_SECONDS = 30
 fun AuthScreen(
     hasRegisteredAccount: Boolean,
     savedPhone: String,
+    activeCountryIso: String = "ET",
     rememberMeEnabled: Boolean,
     rememberedPassword: String,
     language: AppLanguage,
@@ -270,7 +271,7 @@ fun AuthScreen(
         focusManager.clearFocus()
         errorMessage = null
 
-        if (!PasswordSecurity.isValidPhone(phone)) {
+        if (!PasswordSecurity.isValidPhone(phone, activeCountryIso)) {
             errorMessage = strings.authInvalidPhoneError
             return
         }

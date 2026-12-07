@@ -17,7 +17,7 @@ object AmharicStrings : AppStrings {
     override val currencyWalletLabel = "የገንዘብ ቦርሳ"
     override val coinsUnit = "ሳንቲም"
     override val coinSingular = "ሳንቲም"
-    override val tapsRuleBadge: (Int) -> String = { coinsPer50 -> "50 ንክኪ = $coinsPer50 ሳንቲም" }
+    override val tapsRuleBadge: (Int) -> String = { coinsPer50 -> "200 ንክኪ = $coinsPer50 ሳንቲም" }
     override val tapToEarnHint = "ሳንቲሙን ይንኩ"
     override val tapsToNextCoin: (Int) -> String = { remaining -> "ለቀጣዩ ሳንቲም $remaining ንክኪ ቀርቷል" }
     override val coinEarnedBanner: (Int) -> String = { earned -> "+$earned ሳንቲም አግኝተዋል!" }
@@ -237,9 +237,9 @@ object AmharicStrings : AppStrings {
     override val noSavedAccounts = "እስካሁን የተቀመጠ ሂሳብ የለም።"
     override val deleteAccountDesc = "የተቀመጠ ሂሳብ ሰርዝ"
     override val ratesInfoSection = "የGOAT ኢኮኖሚ ሕጎች"
-    override val rateTapsPerCoin = "መሠረታዊ ሕግ፡ 50 ንክኪ = 1 ሳንቲም (በደረጃ ይጨምራል)"
+    override val rateTapsPerCoin = "መሠረታዊ ሕግ፡ 200 ንክኪ = 1 ሳንቲም (በደረጃ ይጨምራል)"
     override val rateCoinValue: (String) -> String = { rate -> "የአካባቢዎ ምንዛሪ፡ 1 GOAT ሳንቲም = $rate" }
-    override val ratePlatformEconomy = "ጀማሪ ደረጃ ነፃ (50 ንክኪ = 1 ሳንቲም) • ደረጃ 1–10 በሀገርዎ ገንዘብ እስከ 100x ድረስ ይግዙ"
+    override val ratePlatformEconomy = "ጀማሪ ደረጃ ነፃ (200 ንክኪ = 1 ሳንቲም) • ደረጃ 1–10 በሀገርዎ ገንዘብ እስከ 100x ድረስ ይግዙ"
     override val offlineStorageNote = "የGOAT ሳንቲሞችዎ፣ የገንዘብ ቦርሳዎ፣ ደረጃዎ፣ የሀገር ቅንብርዎ እና ደረሰኞችዎ በስልክዎ ላይ ተቀምጠዋል።"
     override val switchLanguageDesc = "ቋንቋ በአማርኛ እና በእንግሊዝኛ ቀይር"
     override val notificationsSection = "ማሳወቂያዎች እና አስታዋሾች"
@@ -277,7 +277,7 @@ object AmharicStrings : AppStrings {
     override val authTabLogin = "ግባ"
     override val authFullNameOptionalLabel = "ሙሉ ስም (አማራጭ)"
     override val authPhoneLabel = "ስልክ ቁጥር"
-    override val authPhonePlaceholder = "ለምሳሌ፡ 0911234567 ወይም +251911234567"
+    override val authPhonePlaceholder = "ለምሳሌ፡ 09... / 07... ወይም +251..."
     override val authPasswordLabel = "የይለፍ ቃል (Password)"
     override val authPasswordPlaceholder = "ቢያንስ 6 ፊደላት ወይም ቁጥሮች"
     override val authConfirmPasswordLabel = "የይለፍ ቃል ያረጋግጡ"
@@ -287,7 +287,7 @@ object AmharicStrings : AppStrings {
     override val authSwitchToRegisterPrompt = "አዲስ ተጠቃሚ ነዎት? ይመዝገቡ"
     override val authShowPasswordDesc = "የይለፍ ቃል አሳይ"
     override val authHidePasswordDesc = "የይለፍ ቃል ደብቅ"
-    override val authInvalidPhoneError = "ትክክለኛ ስልክ ቁጥር ያስገቡ (9–15 አሃዝ)።"
+    override val authInvalidPhoneError = "ትክክለኛ ስልክ ቁጥር ያስገቡ (ለምሳሌ፡ 09... / 07... ወይም +251...)።"
     override val authWeakPasswordError = "የይለፍ ቃል ቢያንስ 6 ፊደላት ወይም ቁጥሮች መሆን አለበት።"
     override val authPasswordMismatchError = "የይለፍ ቃሎቹ አይመሳሰሉም።"
     override val authInvalidCredentialsError = "ስልክ ቁጥሩ ወይም የይለፍ ቃሉ ትክክል አይደለም።"
@@ -302,7 +302,7 @@ object AmharicStrings : AppStrings {
     override val buyTapTapCta = "ታፕ-ታፕ ግዛ"
     override val buyTapTapModalTitle = "ታፕ-ታፕ መጨመሪያ ግዛ"
     override val buyTapTapLocalOnlyBadge: (String) -> String = { curr -> "ክፍያው በ$curr (የሀገር ውስጥ ገንዘብ) ብቻ ነው" }
-    override val buyTapTapRateSummary: (String, String, String) -> String = { minAmt, maxAmt, sample -> "መደበኛ፡ 50 ታፕ = 1 ሳንቲም  •  ግዢ፡ $sample = 5,000 ታፕ  •  ገደብ፡ $minAmt – $maxAmt" }
+    override val buyTapTapRateSummary: (String, String, String) -> String = { minAmt, maxAmt, sample -> "መደበኛ፡ 200 ታፕ = 1 ሳንቲም  •  ግዢ፡ $sample = 5,000 ታፕ  •  ገደብ፡ $minAmt – $maxAmt" }
     override val buyTapTapAmountLabel: (String) -> String = { curr -> "የሚከፈል መጠን ($curr)" }
     override val buyTapTapPreviewTapsLabel = "የሚጨመሩ ታፕ-ታፖች"
     override val buyTapTapPreviewCoinsLabel = "የሚገኙ GOAT ሳንቲሞች"
@@ -317,7 +317,7 @@ object AmharicStrings : AppStrings {
     override val availableNowBadge = "ዝግጁ"
     override val rechargeOnlyCbeNotice = "በቅርቡ ይመጣል — ለአሁን ገንዘብ መጨመር የሚቻለው በኢትዮጵያ ንግድ ባንክ (CBE) ብቻ ነው።"
     override val withdrawMinRequirementTitle = "ዝቅተኛ የማውጫ መስፈርት"
-    override val withdrawMinRequirementBody: (String) -> String = { minAmt -> "ዝቅተኛው የማውጫ መጠን $minAmt (5,000 GOAT ሳንቲም / 250,000 ታፕ-ታፕ) ነው።" }
+    override val withdrawMinRequirementBody: (String) -> String = { minAmt -> "ዝቅተኛው የማውጫ መጠን $minAmt (5,000 GOAT ሳንቲም / 1,000,000 ታፕ-ታፕ) ነው።" }
     override val withdrawSupportedBanksNote = "የማውጫ ዘዴዎች፡ ቴሌብር፣ CBE፣ ዳሽን ባንክ እና ኮኦፕ (Coop)"
 
     override val walletTabGift = "ስጦታ"

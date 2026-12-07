@@ -449,9 +449,11 @@ class VipTransferSystemTest {
         assertNull(validErr)
         assertEquals(30, availableCoins())
 
-        // Tamper signature -> must be rejected
-        val last = valid!!.transferCode.last()
-        val tampered = valid.transferCode.dropLast(1) + (if (last == 'A') 'B' else 'A')
+        // Tamper signature -> must be rejected (flip a non-padding Base64 character inside the signature)
+        val tamperIdx = valid!!.transferCode.length - 3
+        val origChar = valid.transferCode[tamperIdx]
+        val flippedChar = if (origChar == 'A') 'Z' else 'A'
+        val tampered = valid.transferCode.substring(0, tamperIdx) + flippedChar + valid.transferCode.substring(tamperIdx + 1)
         assertTrue(VipTransferCodeEngine.decodeTransferCode(tampered) is TransferCodeDecodeResult.TamperedSignature)
 
         // Share formatting wraps strictly the code in backticks & extracts cleanly

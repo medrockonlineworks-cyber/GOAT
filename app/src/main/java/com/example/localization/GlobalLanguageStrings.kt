@@ -20,7 +20,7 @@ object ArabicStrings : AppStrings by EnglishStrings {
     override val currencyWalletLabel = "محفظة النقد"
     override val coinsUnit = "عملة"
     override val coinSingular = "عملة"
-    override val tapsRuleBadge: (Int) -> String = { coinsPer50 -> "50 نقرة = $coinsPer50 عملات" }
+    override val tapsRuleBadge: (Int) -> String = { coinsPer50 -> "200 نقرة = $coinsPer50 عملات" }
     override val tapToEarnHint = "انقر لربح عملات GOAT"
     override val tapsToNextCoin: (Int) -> String = { rem -> "متبقي $rem نقرة للعملة التالية" }
     override val coinEarnedBanner: (Int) -> String = { c -> "+$c عملة جديدة!" }
@@ -243,7 +243,7 @@ object FrenchStrings : AppStrings by EnglishStrings {
     override val currencyWalletLabel = "Portefeuille Cash"
     override val coinsUnit = "Pièces"
     override val coinSingular = "Pièce"
-    override val tapsRuleBadge: (Int) -> String = { coinsPer50 -> "50 Taps = $coinsPer50 ${if (coinsPer50 == 1) "Pièce" else "Pièces"}" }
+    override val tapsRuleBadge: (Int) -> String = { coinsPer50 -> "200 Taps = $coinsPer50 ${if (coinsPer50 == 1) "Pièce" else "Pièces"}" }
     override val tapToEarnHint = "TAPEZ LA PIÈCE"
     override val tapsToNextCoin: (Int) -> String = { rem -> "$rem taps avant la prochaine pièce" }
     override val coinEarnedBanner: (Int) -> String = { c -> "+$c Pièces Gagnées !" }
@@ -466,7 +466,7 @@ object SwahiliStrings : AppStrings by EnglishStrings {
     override val currencyWalletLabel = "Pochi ya Fedha"
     override val coinsUnit = "Sarafu"
     override val coinSingular = "Sarafu"
-    override val tapsRuleBadge: (Int) -> String = { coinsPer50 -> "Gonga 50 = Sarafu $coinsPer50" }
+    override val tapsRuleBadge: (Int) -> String = { coinsPer50 -> "Gonga 200 = Sarafu $coinsPer50" }
     override val tapToEarnHint = "GONGA SARAFU YA GOAT"
     override val tapsToNextCoin: (Int) -> String = { rem -> "Bado gonga $rem kupata sarafu" }
     override val coinEarnedBanner: (Int) -> String = { c -> "+$c Sarafu Umepata!" }

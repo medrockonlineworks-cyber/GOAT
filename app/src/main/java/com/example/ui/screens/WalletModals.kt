@@ -510,7 +510,7 @@ fun WithdrawModalSheet(
             )
 
             Text(
-                text = "Min: ${country.formatAmount(minLocal)} (5,000 Coins / 250,000 Taps)  •  Daily Limit: ${country.formatAmount(dailyLimitLocal)}  •  Payout: 0–72 hrs",
+                text = "Min: ${country.formatAmount(minLocal)} (5,000 Coins / 1,000,000 Taps)  •  Daily Limit: ${country.formatAmount(dailyLimitLocal)}  •  Payout: 0–72 hrs",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

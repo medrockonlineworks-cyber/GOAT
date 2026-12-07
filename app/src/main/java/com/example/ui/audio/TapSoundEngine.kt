@@ -3,6 +3,8 @@ package com.example.ui.audio
 import android.content.Context
 import android.media.AudioAttributes
 import android.media.SoundPool
+import android.os.Bundle
+import android.speech.tts.TextToSpeech
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
@@ -11,6 +13,8 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import java.util.Locale
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.math.PI
 import kotlin.math.exp
 import kotlin.math.max
@@ -26,14 +30,19 @@ class TapSoundEngine(context: Context) {
 
     private val appContext = context.applicationContext
     private var soundPool: SoundPool? = null
+    private var textToSpeech: TextToSpeech? = null
     private var shieldTapSoundId: Int = 0
     private var coinMintSoundId: Int = 0
+    private val voicePhraseCounter = AtomicInteger(0)
 
     @Volatile
     private var isTapLoaded: Boolean = false
 
     @Volatile
     private var isCoinLoaded: Boolean = false
+
+    @Volatile
+    private var isTtsReady: Boolean = false
 
     @Volatile
     private var isReleased: Boolean = false
@@ -72,11 +81,46 @@ class TapSoundEngine(context: Context) {
             coinMintSoundId = pool.load(coinFile.absolutePath, 1)
             soundPool = pool
         }
+
+        runCatching {
+            var ttsInstance: TextToSpeech? = null
+            ttsInstance = TextToSpeech(appContext) { status ->
+                if (status == TextToSpeech.SUCCESS && !isReleased) {
+                    runCatching {
+                        val tts = ttsInstance ?: return@runCatching
+                        val langResult = tts.setLanguage(Locale.US)
+                        if (
+                            langResult != TextToSpeech.LANG_MISSING_DATA &&
+                            langResult != TextToSpeech.LANG_NOT_SUPPORTED
+                        ) {
+                            tts.setAudioAttributes(
+                                AudioAttributes.Builder()
+                                    .setUsage(AudioAttributes.USAGE_GAME)
+                                    .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                                    .build()
+                            )
+                            val preferredVoice = tts.voices
+                                ?.firstOrNull { voice ->
+                                    !voice.isNetworkConnectionRequired &&
+                                        voice.locale?.language.equals("en", ignoreCase = true)
+                                }
+                            if (preferredVoice != null) {
+                                tts.voice = preferredVoice
+                            }
+                            tts.setSpeechRate(1.14f)
+                            tts.setPitch(1.06f)
+                            isTtsReady = true
+                        }
+                    }
+                }
+            }
+            textToSpeech = ttsInstance
+        }
     }
 
     /**
      * Plays a crisp golden-shield tap clink. Slightly climbs in musical pitch as the
-     * 50-tap ring fills toward minting a GOAT Coin.
+     * 200-tap ring fills toward minting a GOAT Coin.
      */
     fun playShieldTap(progressFraction: Float = 0f) {
         if (isReleased) return
@@ -90,14 +134,30 @@ class TapSoundEngine(context: Context) {
     }
 
     /**
-     * Plays a bright 2-note golden chime when completing 50 taps and minting GOAT Coins.
+     * Plays a bright 2-note golden chime and speaks an energetic voice line
+     * ("Hit me hard!", "Harder!", etc.) when completing 200 taps and minting GOAT Coins.
      */
     fun playCoinMint() {
         if (isReleased) return
-        val pool = soundPool ?: return
-        if (!isCoinLoaded || coinMintSoundId == 0) return
+        val pool = soundPool
+        if (pool != null && isCoinLoaded && coinMintSoundId != 0) {
+            runCatching {
+                pool.play(coinMintSoundId, 0.92f, 0.92f, 2, 0, 1.0f)
+            }
+        }
+        speakMilestoneVoice()
+    }
+
+    private fun speakMilestoneVoice() {
+        if (isReleased || !isTtsReady) return
+        val tts = textToSpeech ?: return
+        val index = voicePhraseCounter.getAndIncrement()
+        val phrase = MILESTONE_VOICE_PHRASES[index % MILESTONE_VOICE_PHRASES.size]
+        val params = Bundle().apply {
+            putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, 1.0f)
+        }
         runCatching {
-            pool.play(coinMintSoundId, 0.92f, 0.92f, 2, 0, 1.0f)
+            tts.speak(phrase, TextToSpeech.QUEUE_FLUSH, params, "goat_tap_voice_$index")
         }
     }
 
@@ -105,8 +165,14 @@ class TapSoundEngine(context: Context) {
         isReleased = true
         isTapLoaded = false
         isCoinLoaded = false
+        isTtsReady = false
         runCatching { soundPool?.release() }
         soundPool = null
+        runCatching {
+            textToSpeech?.stop()
+            textToSpeech?.shutdown()
+        }
+        textToSpeech = null
     }
 
     private fun ensureWavFile(name: String, pcmBuilder: () -> ShortArray): File {
@@ -120,6 +186,13 @@ class TapSoundEngine(context: Context) {
 
     companion object {
         private const val SAMPLE_RATE = 44_100
+        internal val MILESTONE_VOICE_PHRASES = listOf(
+            "Hit me hard!",
+            "Harder! Hit me harder!",
+            "Yes! Hit me hard!",
+            "Harder! Keep going!",
+            "Hit me harder!",
+        )
 
         internal fun synthesizeShieldTapPcm(): ShortArray {
             val durationSec = 0.080

@@ -145,7 +145,7 @@ class ExampleUnitTest {
     @Test
     fun tapTapPurchaseAndMinimumWithdrawal_matchExactBirrRules() {
         val et = CountryRegistry.byIso("ET")
-        assertEquals(50, BirrTapConfig.TAPS_PER_COIN)
+        assertEquals(200, BirrTapConfig.TAPS_PER_COIN)
         assertEquals(500.0, et.minTapPurchaseLocal, 0.001)
         assertEquals(50_000.0, et.maxTapPurchaseLocal, 0.001)
         assertEquals(5_000L, et.calculatePurchasedTaps(500.0))
@@ -158,8 +158,8 @@ class ExampleUnitTest {
             assertTrue(c.rechargePresetsLocal.first() + 0.001 >= c.minRechargeLocal)
         }
 
-        // Minimum withdrawal = 50,000 ETB = 5,000 coins = 250,000 taps
-        assertEquals(250_000L, BirrTapConfig.MIN_WITHDRAWAL_TAPS)
+        // Minimum withdrawal = 50,000 ETB = 5,000 coins = 1,000,000 taps
+        assertEquals(1_000_000L, BirrTapConfig.MIN_WITHDRAWAL_TAPS)
         assertEquals(5_000, BirrTapConfig.MIN_WITHDRAWAL_COINS)
         assertEquals(50_000.0, et.minWithdrawalLocal, 0.001)
     }
@@ -521,5 +521,57 @@ class ExampleUnitTest {
         val decodedClamped = InviteGiftCodeEngine.decodeInviterCode(clampedCode, "0966778899") as InviterCodeDecodeResult.Valid
         assertEquals(201, decodedClamped.info.inviterRank)
         assertEquals(203, decodedClamped.info.assignedInviteeRank)
+    }
+
+    @Test
+    fun ethiopiaPhoneValidation_supportsEthioTelecom09AndSafaricom07() {
+        // Ethio Telecom (09) formats
+        assertTrue(PasswordSecurity.isValidPhone("0911234567", "ET"))
+        assertTrue(PasswordSecurity.isValidPhone("+251911234567", "ET"))
+        assertTrue(PasswordSecurity.isValidPhone("251911234567", "ET"))
+        assertTrue(PasswordSecurity.isValidPhone("911234567", "ET"))
+        assertTrue(PasswordSecurity.isValidPhone("+251 0911 234 567", "ET"))
+
+        // Safaricom Ethiopia (07) formats
+        assertTrue(PasswordSecurity.isValidPhone("0712345678", "ET"))
+        assertTrue(PasswordSecurity.isValidPhone("+251712345678", "ET"))
+        assertTrue(PasswordSecurity.isValidPhone("251712345678", "ET"))
+        assertTrue(PasswordSecurity.isValidPhone("712345678", "ET"))
+        assertTrue(PasswordSecurity.isValidPhone("+251 0712 345 678", "ET"))
+
+        // Invalid Ethiopia prefixes / lengths rejected
+        assertFalse(PasswordSecurity.isValidPhone("0812345678", "ET"))
+        assertFalse(PasswordSecurity.isValidPhone("0112345678", "ET"))
+        assertFalse(PasswordSecurity.isValidPhone("07123456", "ET"))
+        assertFalse(PasswordSecurity.isValidPhone("07123456789", "ET"))
+
+        // Cross-format login matching works seamlessly for Safaricom 07 and Ethio Telecom 09
+        assertEquals(
+            PasswordSecurity.phoneMatchKey("0712345678"),
+            PasswordSecurity.phoneMatchKey("+251712345678"),
+        )
+        assertEquals(
+            PasswordSecurity.phoneMatchKey("0911234567"),
+            PasswordSecurity.phoneMatchKey("+251911234567"),
+        )
+
+        // Verification code generated for +2517... verifies cleanly against local 07...
+        val now = 1_800_000_000L
+        val safaricomCode = VerificationCodeEngine.generateCode(
+            phone = "+251 712 345 678",
+            amount = "500",
+            reference = "FT26119SAF01",
+            expiryMinutesFromNow = 60,
+            nowSeconds = now,
+        )
+        val verified = VerificationCodeEngine.verifyCode(
+            enteredCode = safaricomCode.code,
+            userPhone = "0712345678",
+            amount = 500.0,
+            reference = "FT26119SAF01",
+            usedCodes = emptySet(),
+            nowSeconds = now + 60,
+        )
+        assertTrue(verified is VerificationResult.Valid)
     }
 }

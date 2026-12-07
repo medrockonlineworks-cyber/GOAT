@@ -300,7 +300,7 @@ fun AdminConsoleScreen(
                                         formError = null
                                     },
                                     label = { Text("User Phone Number (or ALL)") },
-                                    placeholder = { Text("e.g., 0911234567 or +251911234567") },
+                                    placeholder = { Text("e.g., 09... / 07... or +251...") },
                                     singleLine = true,
                                     shape = RoundedCornerShape(12.dp),
                                     modifier = Modifier

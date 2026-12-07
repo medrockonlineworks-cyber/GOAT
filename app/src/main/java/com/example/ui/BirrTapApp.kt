@@ -156,6 +156,7 @@ fun BirrTapApp(
         AuthScreen(
             hasRegisteredAccount = uiState.preferences.hasRegisteredAccount,
             savedPhone = uiState.preferences.registeredPhone,
+            activeCountryIso = uiState.activeCountry.isoCode,
             rememberMeEnabled = uiState.preferences.rememberMeEnabled,
             rememberedPassword = uiState.rememberedPassword,
             language = uiState.preferences.language,
