@@ -97,7 +97,7 @@ import com.example.domain.BirrTapConfig
 import com.example.domain.LevelCatalog
 import com.example.localization.LocalStrings
 import com.example.ui.BirrTapUiState
-import com.example.ui.audio.rememberTapSoundEngine
+import com.example.ui.audio.rememberSharedTapSoundEngine
 import com.example.ui.components.formatWholeNumber
 import com.example.ui.theme.LocalBirrTapColors
 import kotlinx.coroutines.delay
@@ -132,7 +132,7 @@ fun TapArenaScreen(
     var showTapPurchaseModal by remember { mutableStateOf(false) }
     val haptic = LocalHapticFeedback.current
     val density = LocalDensity.current
-    val soundEngine = rememberTapSoundEngine()
+    val soundEngine = rememberSharedTapSoundEngine()
 
     val profile = uiState.profile
     val levelSpec = LevelCatalog.forLevel(profile.currentLevel)

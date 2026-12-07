@@ -574,4 +574,27 @@ class ExampleUnitTest {
         )
         assertTrue(verified is VerificationResult.Valid)
     }
+
+    @Test
+    fun soundEngineSynthesizers_produceValidNonSilentWavBuffers() {
+        val effects = listOf(
+            com.example.ui.audio.TapSoundEngine.synthesizeShieldTapPcm(),
+            com.example.ui.audio.TapSoundEngine.synthesizeCoinMintPcm(),
+            com.example.ui.audio.TapSoundEngine.synthesizeWheelTickPcm(),
+            com.example.ui.audio.TapSoundEngine.synthesizeGameStartPcm(),
+            com.example.ui.audio.TapSoundEngine.synthesizeGameWinPcm(),
+            com.example.ui.audio.TapSoundEngine.synthesizeGameLossPcm(),
+            com.example.ui.audio.TapSoundEngine.synthesizeTaskClaimPcm(),
+        )
+        effects.forEach { pcm ->
+            assertTrue("PCM buffer must be non-empty", pcm.isNotEmpty())
+            assertTrue("PCM buffer must not be silent", pcm.any { it != 0.toShort() })
+            val wav = com.example.ui.audio.TapSoundEngine.encodePcm16MonoWav(pcm, 44_100)
+            assertEquals(44 + pcm.size * 2, wav.size)
+            assertEquals('R'.code.toByte(), wav[0])
+            assertEquals('I'.code.toByte(), wav[1])
+            assertEquals('F'.code.toByte(), wav[2])
+            assertEquals('F'.code.toByte(), wav[3])
+        }
+    }
 }

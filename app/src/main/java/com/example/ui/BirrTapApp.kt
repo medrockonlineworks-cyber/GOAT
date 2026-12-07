@@ -57,6 +57,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -101,6 +102,8 @@ import com.example.ui.screens.RunningGoatSplashScreen
 import com.example.ui.screens.SettingsScreen
 import com.example.ui.screens.TapArenaScreen
 import com.example.ui.screens.TasksLevelsScreen
+import com.example.ui.audio.LocalTapSoundEngine
+import com.example.ui.audio.rememberTapSoundEngine
 import com.example.ui.screens.WalletScreen
 import com.example.ui.theme.LocalBirrTapColors
 import com.example.update.AppUpdateStatus
@@ -192,6 +195,7 @@ private fun AuthenticatedBirrTapShell(
     val context = LocalContext.current
     val strings = LocalStrings.current
     val extended = LocalBirrTapColors.current
+    val sharedSoundEngine = rememberTapSoundEngine()
 
     var hasNotificationPermission by remember {
         mutableStateOf(GoatNotificationHelper.hasNotificationPermission(context))
@@ -358,7 +362,8 @@ private fun AuthenticatedBirrTapShell(
         }
     }
 
-    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
+    CompositionLocalProvider(LocalTapSoundEngine provides sharedSoundEngine) {
+        BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         val useNavRail = maxWidth >= 600.dp
 
         Scaffold(
@@ -793,6 +798,7 @@ private fun AuthenticatedBirrTapShell(
                 onInstallDownloaded = viewModel::installDownloadedUpdate,
                 onOpenInstallPermissionSettings = openInstallPermissionSettings,
             )
+        }
         }
     }
 }

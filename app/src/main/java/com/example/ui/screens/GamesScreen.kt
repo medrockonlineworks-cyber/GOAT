@@ -2,6 +2,7 @@ package com.example.ui.screens
 
 import android.graphics.Paint
 import android.graphics.Typeface
+import android.os.SystemClock
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
@@ -73,6 +74,7 @@ import androidx.compose.ui.unit.dp
 import com.example.domain.LevelCatalog
 import com.example.localization.LocalStrings
 import com.example.ui.BirrTapUiState
+import com.example.ui.audio.rememberSharedTapSoundEngine
 import com.example.ui.components.formatWholeNumber
 import com.example.ui.theme.LocalBirrTapColors
 import kotlinx.coroutines.delay
@@ -109,6 +111,7 @@ fun GamesScreen(
 ) {
     val strings = LocalStrings.current
     val extended = LocalBirrTapColors.current
+    val soundEngine = rememberSharedTapSoundEngine()
     val coinBalance = uiState.profile.coinBalance
     val levelSpec = LevelCatalog.forLevel(uiState.profile.currentLevel)
     // VIP levels add a small bonus on winning multipliers (0x lose slices ALWAYS remain 0x!)
@@ -252,6 +255,9 @@ fun GamesScreen(
                                         .clip(RoundedCornerShape(12.dp))
                                         .clickable(enabled = !activeRoundLocked) {
                                             selectedStake = preset
+                                            if (uiState.preferences.soundEnabled) {
+                                                soundEngine.playWheelTick(speedFraction = 0.85f)
+                                            }
                                         }
                                         .testTag("stake_chip_$preset"),
                                 ) {
@@ -367,6 +373,7 @@ private fun FortuneBetWheelCard(
     val strings = LocalStrings.current
     val extended = LocalBirrTapColors.current
     val haptic = LocalHapticFeedback.current
+    val soundEngine = rememberSharedTapSoundEngine()
     val scope = rememberCoroutineScope()
 
     // 8 slices: 3 full-loss (0x) slices, 1 partial-loss (0.5x), 4 winning multipliers (1.5x, 2x, 3x, 5x)
@@ -662,6 +669,9 @@ private fun FortuneBetWheelCard(
                             if (uiState.preferences.hapticsEnabled) {
                                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                             }
+                            if (uiState.preferences.soundEnabled) {
+                                soundEngine.playGameStart()
+                            }
                             val winningIndex = Random.nextInt(slices.size)
                             val sliceAngle = 360f / slices.size
                             val targetSliceCenter = winningIndex * sliceAngle + sliceAngle / 2f
@@ -669,7 +679,11 @@ private fun FortuneBetWheelCard(
                             val currentMod = ((rotation.value % 360f) + 360f) % 360f
                             val deltaToTarget = (desiredMod - currentMod + 360f) % 360f
                             val extraSpins = 360f * Random.nextInt(22, 28)
-                            val targetDegrees = rotation.value + extraSpins + deltaToTarget
+                            val startDegrees = rotation.value
+                            val targetDegrees = startDegrees + extraSpins + deltaToTarget
+                            val totalTravel = (targetDegrees - startDegrees).coerceAtLeast(1f)
+                            var lastSliceIndex = floor(startDegrees / sliceAngle).toInt()
+                            var lastTickAtMs = 0L
 
                             scope.launch {
                                 val countdownJob = launch {
@@ -685,7 +699,18 @@ private fun FortuneBetWheelCard(
                                         durationMillis = 15_000,
                                         easing = CubicBezierEasing(0.08f, 0.88f, 0.18f, 1f),
                                     ),
-                                )
+                                ) {
+                                    val currentSliceIndex = floor(value / sliceAngle).toInt()
+                                    if (currentSliceIndex != lastSliceIndex) {
+                                        lastSliceIndex = currentSliceIndex
+                                        val nowMs = SystemClock.elapsedRealtime()
+                                        if (uiState.preferences.soundEnabled && nowMs - lastTickAtMs >= 42L) {
+                                            val remainingFrac = ((targetDegrees - value) / totalTravel).coerceIn(0f, 1f)
+                                            soundEngine.playWheelTick(speedFraction = remainingFrac)
+                                            lastTickAtMs = nowMs
+                                        }
+                                    }
+                                }
                                 countdownJob.cancel()
                                 spinRemainingSeconds = 0
                                 val landed = slices[winningIndex]
@@ -702,6 +727,13 @@ private fun FortuneBetWheelCard(
                                 onSettleBet(txId.toInt(), activeStake, payoutCoins)
                                 if (uiState.preferences.hapticsEnabled) {
                                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                }
+                                if (uiState.preferences.soundEnabled) {
+                                    when {
+                                        payoutCoins > activeStake -> soundEngine.playGameWin(isBigWin = landed.baseMultiplier >= 3.0)
+                                        payoutCoins == 0 -> soundEngine.playGameLoss(isPartial = false)
+                                        else -> soundEngine.playGameLoss(isPartial = true)
+                                    }
                                 }
                                 lastOutcome = SpinBetOutcome(
                                     stake = activeStake,

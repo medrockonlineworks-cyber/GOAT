@@ -8,6 +8,7 @@ import android.speech.tts.TextToSpeech
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.platform.LocalContext
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -16,23 +17,34 @@ import java.nio.ByteOrder
 import java.util.Locale
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.exp
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sin
 
+val LocalTapSoundEngine = staticCompositionLocalOf<TapSoundEngine?> { null }
+
 /**
- * Ultra-low-latency polyphonic audio synthesizer for the GOAT Tap-Tap Shield.
- * Generates clean 16-bit PCM WAV effects on device and mixes them via Android SoundPool
- * so rapid multi-tap streaks remain crisp, tactile, and responsive with zero external assets.
+ * Ultra-low-latency polyphonic audio synthesizer for GOAT:
+ * - Tap-Tap Shield clinks, 200-tap coin chime + energetic TTS milestone voice
+ * - Fortune Bet Wheel spin start, live slice-peg ticks, win fanfare, and bust/loss cues
+ * - Task & Daily Check-In claim reward cascade chime
  */
 class TapSoundEngine(context: Context) {
 
     private val appContext = context.applicationContext
     private var soundPool: SoundPool? = null
     private var textToSpeech: TextToSpeech? = null
+
     private var shieldTapSoundId: Int = 0
     private var coinMintSoundId: Int = 0
+    private var wheelTickSoundId: Int = 0
+    private var gameStartSoundId: Int = 0
+    private var gameWinSoundId: Int = 0
+    private var gameLossSoundId: Int = 0
+    private var taskClaimSoundId: Int = 0
+
     private val voicePhraseCounter = AtomicInteger(0)
 
     @Volatile
@@ -40,6 +52,21 @@ class TapSoundEngine(context: Context) {
 
     @Volatile
     private var isCoinLoaded: Boolean = false
+
+    @Volatile
+    private var isWheelTickLoaded: Boolean = false
+
+    @Volatile
+    private var isGameStartLoaded: Boolean = false
+
+    @Volatile
+    private var isGameWinLoaded: Boolean = false
+
+    @Volatile
+    private var isGameLossLoaded: Boolean = false
+
+    @Volatile
+    private var isTaskClaimLoaded: Boolean = false
 
     @Volatile
     private var isTtsReady: Boolean = false
@@ -55,7 +82,7 @@ class TapSoundEngine(context: Context) {
                 .build()
 
             val pool = SoundPool.Builder()
-                .setMaxStreams(8)
+                .setMaxStreams(10)
                 .setAudioAttributes(attrs)
                 .build()
 
@@ -64,6 +91,11 @@ class TapSoundEngine(context: Context) {
                     when (sampleId) {
                         shieldTapSoundId -> isTapLoaded = true
                         coinMintSoundId -> isCoinLoaded = true
+                        wheelTickSoundId -> isWheelTickLoaded = true
+                        gameStartSoundId -> isGameStartLoaded = true
+                        gameWinSoundId -> isGameWinLoaded = true
+                        gameLossSoundId -> isGameLossLoaded = true
+                        taskClaimSoundId -> isTaskClaimLoaded = true
                     }
                 }
             }
@@ -76,9 +108,34 @@ class TapSoundEngine(context: Context) {
                 name = "goat_sfx_coin_mint_v1.wav",
                 pcmBuilder = ::synthesizeCoinMintPcm,
             )
+            val wheelTickFile = ensureWavFile(
+                name = "goat_sfx_wheel_tick_v1.wav",
+                pcmBuilder = ::synthesizeWheelTickPcm,
+            )
+            val gameStartFile = ensureWavFile(
+                name = "goat_sfx_game_start_v1.wav",
+                pcmBuilder = ::synthesizeGameStartPcm,
+            )
+            val gameWinFile = ensureWavFile(
+                name = "goat_sfx_game_win_v1.wav",
+                pcmBuilder = ::synthesizeGameWinPcm,
+            )
+            val gameLossFile = ensureWavFile(
+                name = "goat_sfx_game_loss_v1.wav",
+                pcmBuilder = ::synthesizeGameLossPcm,
+            )
+            val taskClaimFile = ensureWavFile(
+                name = "goat_sfx_task_claim_v1.wav",
+                pcmBuilder = ::synthesizeTaskClaimPcm,
+            )
 
             shieldTapSoundId = pool.load(tapFile.absolutePath, 1)
             coinMintSoundId = pool.load(coinFile.absolutePath, 1)
+            wheelTickSoundId = pool.load(wheelTickFile.absolutePath, 1)
+            gameStartSoundId = pool.load(gameStartFile.absolutePath, 1)
+            gameWinSoundId = pool.load(gameWinFile.absolutePath, 1)
+            gameLossSoundId = pool.load(gameLossFile.absolutePath, 1)
+            taskClaimSoundId = pool.load(taskClaimFile.absolutePath, 1)
             soundPool = pool
         }
 
@@ -148,6 +205,73 @@ class TapSoundEngine(context: Context) {
         speakMilestoneVoice()
     }
 
+    /**
+     * Plays a crisp fortune-wheel peg click whenever a wedge crosses the top pointer.
+     * Pitch subtly rises when spinning fast and deepens during final slow suspense ticks.
+     */
+    fun playWheelTick(speedFraction: Float = 0.5f) {
+        if (isReleased) return
+        val pool = soundPool ?: return
+        if (!isWheelTickLoaded || wheelTickSoundId == 0) return
+        val clamped = speedFraction.coerceIn(0f, 1f)
+        val rate = (0.88f + clamped * 0.30f).coerceIn(0.85f, 1.25f)
+        val volume = (0.58f + (1f - clamped) * 0.26f).coerceIn(0.55f, 0.86f)
+        runCatching {
+            pool.play(wheelTickSoundId, volume, volume, 1, 0, rate)
+        }
+    }
+
+    /**
+     * Plays an energetic launch chime when starting a Fortune Bet Wheel spin.
+     */
+    fun playGameStart() {
+        if (isReleased) return
+        val pool = soundPool ?: return
+        if (!isGameStartLoaded || gameStartSoundId == 0) return
+        runCatching {
+            pool.play(gameStartSoundId, 0.88f, 0.88f, 2, 0, 1.0f)
+        }
+    }
+
+    /**
+     * Plays a bright celebratory ascending fanfare when winning coins in a game.
+     */
+    fun playGameWin(isBigWin: Boolean = false) {
+        if (isReleased) return
+        val pool = soundPool ?: return
+        if (!isGameWinLoaded || gameWinSoundId == 0) return
+        val rate = if (isBigWin) 1.08f else 1.0f
+        runCatching {
+            pool.play(gameWinSoundId, 0.96f, 0.96f, 3, 0, rate)
+        }
+    }
+
+    /**
+     * Plays a descending bust sound when losing a bet (or a softer cue on 0.5x partial return).
+     */
+    fun playGameLoss(isPartial: Boolean = false) {
+        if (isReleased) return
+        val pool = soundPool ?: return
+        if (!isGameLossLoaded || gameLossSoundId == 0) return
+        val rate = if (isPartial) 1.18f else 0.96f
+        val vol = if (isPartial) 0.72f else 0.90f
+        runCatching {
+            pool.play(gameLossSoundId, vol, vol, 2, 0, rate)
+        }
+    }
+
+    /**
+     * Plays a sparkling reward-cascade chime whenever a Daily Task or Daily Check-In is claimed.
+     */
+    fun playTaskClaimed() {
+        if (isReleased) return
+        val pool = soundPool ?: return
+        if (!isTaskClaimLoaded || taskClaimSoundId == 0) return
+        runCatching {
+            pool.play(taskClaimSoundId, 0.94f, 0.94f, 3, 0, 1.0f)
+        }
+    }
+
     private fun speakMilestoneVoice() {
         if (isReleased || !isTtsReady) return
         val tts = textToSpeech ?: return
@@ -165,6 +289,11 @@ class TapSoundEngine(context: Context) {
         isReleased = true
         isTapLoaded = false
         isCoinLoaded = false
+        isWheelTickLoaded = false
+        isGameStartLoaded = false
+        isGameWinLoaded = false
+        isGameLossLoaded = false
+        isTaskClaimLoaded = false
         isTtsReady = false
         runCatching { soundPool?.release() }
         soundPool = null
@@ -224,13 +353,10 @@ class TapSoundEngine(context: Context) {
 
                 val v = (strike + body) * attack * fadeOut
                 samples[i] = v
-                peak = max(peak, kotlin.math.abs(v))
+                peak = max(peak, abs(v))
             }
 
-            val scale = (0.86 * Short.MAX_VALUE) / peak
-            return ShortArray(totalSamples) { i ->
-                (samples[i] * scale).toInt().coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort()
-            }
+            return normalizeToPcm16(samples, peak, 0.86)
         }
 
         internal fun synthesizeCoinMintPcm(): ShortArray {
@@ -271,12 +397,213 @@ class TapSoundEngine(context: Context) {
 
                 val v = (note1 * 0.65 + note2 * 0.85) * fadeOut
                 samples[i] = v
-                peak = max(peak, kotlin.math.abs(v))
+                peak = max(peak, abs(v))
             }
 
-            val scale = (0.90 * Short.MAX_VALUE) / peak
-            return ShortArray(totalSamples) { i ->
-                (samples[i] * scale).toInt().coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort()
+            return normalizeToPcm16(samples, peak, 0.90)
+        }
+
+        internal fun synthesizeWheelTickPcm(): ShortArray {
+            val durationSec = 0.038
+            val totalSamples = (SAMPLE_RATE * durationSec).toInt()
+            val samples = DoubleArray(totalSamples)
+            var peak = 0.0001
+
+            for (i in 0 until totalSamples) {
+                val t = i.toDouble() / SAMPLE_RATE
+                val attack = min(1.0, t / 0.0012)
+                val fadeOut = if (i > totalSamples - 80) {
+                    (totalSamples - i).toDouble() / 80.0
+                } else {
+                    1.0
+                }
+
+                // Tight woody-metallic wheel peg click
+                val clickEnv = exp(-t * 195.0)
+                val click = (
+                    1.00 * sin(2.0 * PI * 1680.0 * t) +
+                    0.55 * sin(2.0 * PI * 2920.0 * t) +
+                    0.35 * sin(2.0 * PI * 760.0 * t)
+                ) * clickEnv
+
+                val v = click * attack * fadeOut
+                samples[i] = v
+                peak = max(peak, abs(v))
+            }
+
+            return normalizeToPcm16(samples, peak, 0.84)
+        }
+
+        internal fun synthesizeGameStartPcm(): ShortArray {
+            val durationSec = 0.280
+            val totalSamples = (SAMPLE_RATE * durationSec).toInt()
+            val samples = DoubleArray(totalSamples)
+            var peak = 0.0001
+
+            for (i in 0 until totalSamples) {
+                val t = i.toDouble() / SAMPLE_RATE
+                val attack = min(1.0, t / 0.005)
+                val fadeOut = if (i > totalSamples - 260) {
+                    (totalSamples - i).toDouble() / 260.0
+                } else {
+                    1.0
+                }
+
+                // Rising casino spin launch sweep (440 Hz -> 1320 Hz) + bright bell ping
+                val env = exp(-t * 8.5) * attack
+                val sweepFreq = 440.0 + 3100.0 * t
+                val sweep = sin(2.0 * PI * (440.0 * t + 1550.0 * t * t)) * env * 0.65
+                val sparkle = sin(2.0 * PI * (sweepFreq * 1.5) * t) * exp(-t * 14.0) * 0.25
+
+                val v = (sweep + sparkle) * fadeOut
+                samples[i] = v
+                peak = max(peak, abs(v))
+            }
+
+            return normalizeToPcm16(samples, peak, 0.86)
+        }
+
+        internal fun synthesizeGameWinPcm(): ShortArray {
+            val durationSec = 0.680
+            val totalSamples = (SAMPLE_RATE * durationSec).toInt()
+            val samples = DoubleArray(totalSamples)
+            var peak = 0.0001
+
+            // Ascending triumphant major arpeggio: C6, E6, G6, C7
+            val notes = listOf(
+                Triple(0.000, 1046.50, 11.0),
+                Triple(0.095, 1318.51, 11.0),
+                Triple(0.190, 1567.98, 10.0),
+                Triple(0.285, 2093.00, 6.5),
+            )
+
+            for (i in 0 until totalSamples) {
+                val t = i.toDouble() / SAMPLE_RATE
+                val fadeOut = if (i > totalSamples - 480) {
+                    (totalSamples - i).toDouble() / 480.0
+                } else {
+                    1.0
+                }
+
+                var sum = 0.0
+                for ((start, freq, decay) in notes) {
+                    val dt = t - start
+                    if (dt > 0.0) {
+                        val att = min(1.0, dt / 0.004)
+                        val env = exp(-dt * decay) * att
+                        sum += (
+                            1.00 * sin(2.0 * PI * freq * dt) +
+                            0.42 * sin(2.0 * PI * freq * 2.0 * dt) +
+                            0.18 * sin(2.0 * PI * freq * 3.0 * dt)
+                        ) * env
+                    }
+                }
+
+                val v = sum * fadeOut
+                samples[i] = v
+                peak = max(peak, abs(v))
+            }
+
+            return normalizeToPcm16(samples, peak, 0.92)
+        }
+
+        internal fun synthesizeGameLossPcm(): ShortArray {
+            val durationSec = 0.480
+            val totalSamples = (SAMPLE_RATE * durationSec).toInt()
+            val samples = DoubleArray(totalSamples)
+            var peak = 0.0001
+
+            for (i in 0 until totalSamples) {
+                val t = i.toDouble() / SAMPLE_RATE
+                val fadeOut = if (i > totalSamples - 400) {
+                    (totalSamples - i).toDouble() / 400.0
+                } else {
+                    1.0
+                }
+
+                // Step 1: F4 -> Eb4 descending buzz (0ms..190ms)
+                val env1 = exp(-t * 11.0) * min(1.0, t / 0.006)
+                val step1 = (
+                    1.00 * sin(2.0 * PI * 349.23 * t) +
+                    0.35 * sin(2.0 * PI * 698.46 * t)
+                ) * env1 * 0.65
+
+                // Step 2: Deeper Bb3 bust drop (170ms..480ms)
+                val t2 = t - 0.170
+                val step2 = if (t2 > 0.0) {
+                    val env2 = exp(-t2 * 7.5) * min(1.0, t2 / 0.008)
+                    val dropPhase = 2.0 * PI * (246.94 * t2 - 140.0 * t2 * t2).coerceAtLeast(0.0)
+                    (
+                        1.00 * sin(dropPhase) +
+                        0.40 * sin(dropPhase * 2.0)
+                    ) * env2 * 0.85
+                } else {
+                    0.0
+                }
+
+                val v = (step1 + step2) * fadeOut
+                samples[i] = v
+                peak = max(peak, abs(v))
+            }
+
+            return normalizeToPcm16(samples, peak, 0.88)
+        }
+
+        internal fun synthesizeTaskClaimPcm(): ShortArray {
+            val durationSec = 0.520
+            val totalSamples = (SAMPLE_RATE * durationSec).toInt()
+            val samples = DoubleArray(totalSamples)
+            var peak = 0.0001
+
+            // Rewarding golden coin-claim cascade: A5 -> C#6 -> E6 -> A6
+            val notes = listOf(
+                Triple(0.000, 880.00, 14.0),
+                Triple(0.070, 1108.73, 13.0),
+                Triple(0.140, 1318.51, 11.5),
+                Triple(0.215, 1760.00, 7.2),
+            )
+
+            for (i in 0 until totalSamples) {
+                val t = i.toDouble() / SAMPLE_RATE
+                val fadeOut = if (i > totalSamples - 420) {
+                    (totalSamples - i).toDouble() / 420.0
+                } else {
+                    1.0
+                }
+
+                var sum = 0.0
+                for ((start, freq, decay) in notes) {
+                    val dt = t - start
+                    if (dt > 0.0) {
+                        val att = min(1.0, dt / 0.003)
+                        val env = exp(-dt * decay) * att
+                        sum += (
+                            1.00 * sin(2.0 * PI * freq * dt) +
+                            0.36 * sin(2.0 * PI * freq * 2.0 * dt) +
+                            0.16 * sin(2.0 * PI * freq * 3.0 * dt)
+                        ) * env
+                    }
+                }
+
+                val v = sum * fadeOut
+                samples[i] = v
+                peak = max(peak, abs(v))
+            }
+
+            return normalizeToPcm16(samples, peak, 0.92)
+        }
+
+        private fun normalizeToPcm16(
+            samples: DoubleArray,
+            peak: Double,
+            headroom: Double,
+        ): ShortArray {
+            val scale = (headroom * Short.MAX_VALUE) / peak
+            return ShortArray(samples.size) { i ->
+                (samples[i] * scale)
+                    .toInt()
+                    .coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt())
+                    .toShort()
             }
         }
 
@@ -335,4 +662,9 @@ fun rememberTapSoundEngine(): TapSoundEngine {
         }
     }
     return engine
+}
+
+@Composable
+fun rememberSharedTapSoundEngine(): TapSoundEngine {
+    return LocalTapSoundEngine.current ?: rememberTapSoundEngine()
 }

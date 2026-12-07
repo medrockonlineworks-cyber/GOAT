@@ -40,6 +40,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -48,6 +49,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -57,6 +60,7 @@ import com.example.domain.LevelCatalog
 import com.example.domain.VipLevelSpec
 import com.example.localization.LocalStrings
 import com.example.ui.BirrTapUiState
+import com.example.ui.audio.rememberSharedTapSoundEngine
 import com.example.ui.components.formatWholeNumber
 import com.example.ui.theme.LocalBirrTapColors
 
@@ -76,6 +80,8 @@ fun TasksLevelsScreen(
 ) {
     val strings = LocalStrings.current
     val extended = LocalBirrTapColors.current
+    val soundEngine = rememberSharedTapSoundEngine()
+    val haptic = LocalHapticFeedback.current
     val language = uiState.preferences.language
     val profile = uiState.profile
     val country = uiState.activeCountry
@@ -217,6 +223,12 @@ fun TasksLevelsScreen(
                             uiState = uiState,
                             onClaimCheckIn = { rewardCoins ->
                                 onClaimTask("daily_checkin", rewardCoins, true, "Daily Check-In Streak")
+                                if (uiState.preferences.soundEnabled) {
+                                    soundEngine.playTaskClaimed()
+                                }
+                                if (uiState.preferences.hapticsEnabled) {
+                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                }
                                 feedbackBanner = strings.correctRewardToast(rewardCoins)
                             },
                         )
@@ -237,6 +249,12 @@ fun TasksLevelsScreen(
                             uiState = uiState,
                             onClaim = { rewardCoins ->
                                 onClaimTask(task.id, rewardCoins, false, task.titleEn)
+                                if (uiState.preferences.soundEnabled) {
+                                    soundEngine.playTaskClaimed()
+                                }
+                                if (uiState.preferences.hapticsEnabled) {
+                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                }
                                 feedbackBanner = strings.correctRewardToast(rewardCoins)
                             },
                         )
@@ -333,6 +351,11 @@ fun TasksLevelsScreen(
 
     // Level Upgrade Confirmation Receipt
     uiState.latestTransactionReceipt?.takeIf { it.type == "LEVEL_PURCHASE" }?.let { receipt ->
+        LaunchedEffect(receipt.id) {
+            if (uiState.preferences.soundEnabled) {
+                soundEngine.playGameWin(isBigWin = true)
+            }
+        }
         WalletReceiptDialog(
             receipt = receipt,
             language = language,
