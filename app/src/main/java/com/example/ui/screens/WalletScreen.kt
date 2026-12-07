@@ -1067,12 +1067,17 @@ fun WalletScreen(
                                     }
                                 } else {
                                     if (pendingWithdrawals.isNotEmpty()) {
-                                        item(key = "withdraw_universal_code_card") {
-                                            UniversalOfflineCodeVerifyCard(
-                                                pendingRechargeCount = 0,
-                                                pendingWithdrawalCount = pendingWithdrawals.size,
-                                                onVerifyAnyCode = handleVerifyAnyWithdrawalCode,
-                                            )
+                                        val taxSubmittedCount = pendingWithdrawals.count {
+                                            it.status == "TAX_SUBMITTED" && it.taxRef.isNotBlank()
+                                        }
+                                        if (taxSubmittedCount > 0) {
+                                            item(key = "withdraw_universal_code_card") {
+                                                UniversalOfflineCodeVerifyCard(
+                                                    pendingRechargeCount = 0,
+                                                    pendingWithdrawalCount = taxSubmittedCount,
+                                                    onVerifyAnyCode = handleVerifyAnyWithdrawalCode,
+                                                )
+                                            }
                                         }
                                         item(key = "pending_withdrawals_review_section") {
                                             PendingWithdrawalsReviewSection(
@@ -1246,6 +1251,9 @@ fun WalletScreen(
     taxModalTx?.let { tx ->
         WithdrawalTaxSubmissionModal(
             tx = tx,
+            country = country,
+            availableTaxProviders = allRechargeProviders,
+            language = language,
             onDismiss = { taxModalTx = null },
             onSubmitTax = { txId, taxRef, taxScreenshot, onOk, onErr ->
                 onSubmitWithdrawalTaxProof(
@@ -1253,7 +1261,7 @@ fun WalletScreen(
                     taxRef,
                     taxScreenshot,
                     {
-                        operatorFeedbackBanner = "Tax proof submitted! Enter System Verification Code to approve." to true
+                        operatorFeedbackBanner = "12% tax FT Code submitted! Your withdrawal is now in Verification Step — enter the Admin Verification Code." to true
                         onOk()
                     },
                     onErr,
@@ -2272,7 +2280,11 @@ private fun PendingWithdrawalsReviewSection(
             }
 
             Text(
-                text = "Share your Phone, Amount, and Transaction Number (or Tax FT Code) to receive your offline System Verification Code.",
+                text = if (language == AppLanguage.AMHARIC) {
+                    "ደረጃ 1፡ የ12% ታክስ ክፍያ ዘዴ ለማየት እና FT ኮድ ለማስገባት ያዘዙትን ወጪ ይንኩ። ደረጃ 2፡ FT ኮድ ከላኩ በኋላ የአድሚን ማረጋገጫ ኮድ ያስገቡ።"
+                } else {
+                    "Step 1: Tap your pending withdrawal order to view the 12% tax payment method and submit your FT Code / Transaction ID. Step 2: Once submitted, enter the Admin Verification Code to approve."
+                },
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -2285,16 +2297,71 @@ private fun PendingWithdrawalsReviewSection(
                 val formattedDate = remember(tx.createdAt) {
                     SimpleDateFormat("MMM d, HH:mm", Locale.US).format(Date(tx.createdAt))
                 }
+                val orderAmount = abs(tx.localAmountDelta)
+                val taxAmount = BirrTapConfig.calculateWithdrawalTax(orderAmount)
+                val isAwaitingTax = tx.status == "PENDING"
+                val isVerificationStep = tx.status == "TAX_SUBMITTED" && tx.taxRef.isNotBlank()
+
                 Surface(
                     shape = RoundedCornerShape(14.dp),
                     color = MaterialTheme.colorScheme.surface,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                    modifier = Modifier.fillMaxWidth(),
+                    border = BorderStroke(
+                        width = if (isVerificationStep) 1.5.dp else 1.25.dp,
+                        color = if (isVerificationStep) extended.emerald.copy(alpha = 0.7f) else extended.gold.copy(alpha = 0.65f),
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(14.dp))
+                        .then(
+                            if (isAwaitingTax) {
+                                Modifier.clickable { onOpenTaxModal(tx) }
+                            } else {
+                                Modifier
+                            }
+                        )
+                        .testTag("pending_withdrawal_order_card_${tx.id}"),
                 ) {
                     Column(
                         modifier = Modifier.padding(12.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
+                        // Step Badge Row
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Surface(
+                                shape = RoundedCornerShape(50),
+                                color = if (isVerificationStep) {
+                                    extended.emeraldContainer
+                                } else {
+                                    extended.gold.copy(alpha = 0.18f)
+                                },
+                                border = BorderStroke(
+                                    1.dp,
+                                    if (isVerificationStep) extended.emerald else extended.gold,
+                                ),
+                            ) {
+                                Text(
+                                    text = if (isVerificationStep) {
+                                        if (language == AppLanguage.AMHARIC) "ደረጃ 2 • ማረጋገጫ" else "STEP 2 • VERIFICATION"
+                                    } else {
+                                        if (language == AppLanguage.AMHARIC) "ደረጃ 1 • 12% ታክስ ይክፈሉ" else "STEP 1 • PAY 12% TAX"
+                                    },
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = if (isVerificationStep) extended.emeraldText else extended.goldText,
+                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp),
+                                )
+                            }
+                            Text(
+                                text = formattedDate,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
@@ -2321,7 +2388,7 @@ private fun PendingWithdrawalsReviewSection(
                                         overflow = TextOverflow.Ellipsis,
                                     )
                                     Text(
-                                        text = "${tx.accountHolderName} • $formattedDate",
+                                        text = tx.accountHolderName,
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         maxLines = 1,
@@ -2331,14 +2398,14 @@ private fun PendingWithdrawalsReviewSection(
                             }
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
-                                text = "-${formatRecordedCurrency(abs(tx.localAmountDelta), tx.currencyCode)}",
+                                text = "-${formatRecordedCurrency(orderAmount, tx.currencyCode)}",
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.ExtraBold,
                                 color = extended.goldText,
                             )
                         }
 
-                        // Transaction Number (and Tax FT Code if submitted)
+                        // Order Details + 12% Tax Amount + Submitted Tax FT Code
                         Surface(
                             shape = RoundedCornerShape(10.dp),
                             color = extended.gold.copy(alpha = 0.12f),
@@ -2356,7 +2423,7 @@ private fun PendingWithdrawalsReviewSection(
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
                                     Text(
-                                        text = "Transaction No.",
+                                        text = "Order No.",
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
@@ -2366,6 +2433,23 @@ private fun PendingWithdrawalsReviewSection(
                                         fontFamily = FontFamily.Monospace,
                                         fontWeight = FontWeight.ExtraBold,
                                         color = MaterialTheme.colorScheme.onSurface,
+                                    )
+                                }
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text(
+                                        text = if (isVerificationStep) "12% Tax Paid" else "12% Tax Required",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                    Text(
+                                        text = formatRecordedCurrency(taxAmount, tx.currencyCode),
+                                        style = MaterialTheme.typography.labelLarge,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = if (isVerificationStep) extended.emeraldText else extended.goldText,
                                     )
                                 }
                                 if (tx.taxRef.isNotBlank()) {
@@ -2384,37 +2468,47 @@ private fun PendingWithdrawalsReviewSection(
                                             style = MaterialTheme.typography.labelLarge,
                                             fontFamily = FontFamily.Monospace,
                                             fontWeight = FontWeight.ExtraBold,
-                                            color = extended.goldText,
+                                            color = extended.emeraldText,
                                         )
                                     }
                                 }
                             }
                         }
 
-                        if (tx.status == "PENDING") {
-                            OutlinedButton(
+                        if (isAwaitingTax) {
+                            Button(
                                 onClick = { onOpenTaxModal(tx) },
                                 shape = RoundedCornerShape(12.dp),
-                                border = BorderStroke(1.dp, extended.gold),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = extended.gold,
+                                    contentColor = extended.onGold,
+                                ),
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .defaultMinSize(minHeight = 48.dp)
                                     .testTag("withdraw_tab_submit_tax_${tx.id}"),
                             ) {
                                 Text(
-                                    text = "Submit Tax Reference & Receipt",
+                                    text = if (language == AppLanguage.AMHARIC) {
+                                        "12% ታክስ ይክፈሉ እና FT ኮድ ያስገቡ"
+                                    } else {
+                                        "Pay 12% Tax & Submit FT Code"
+                                    },
                                     style = MaterialTheme.typography.labelLarge,
-                                    fontWeight = FontWeight.Bold,
-                                    color = extended.goldText,
+                                    fontWeight = FontWeight.ExtraBold,
                                 )
                             }
+                        } else if (isVerificationStep) {
+                            InlineVerificationCodeBar(
+                                txId = tx.id,
+                                onVerifyCode = onVerifyCode,
+                                title = if (language == AppLanguage.AMHARIC) {
+                                    "ደረጃ 2 • የአድሚን ማረጋገጫ ኮድ ያስገቡ"
+                                } else {
+                                    "Step 2 • Enter Admin Verification Code"
+                                },
+                            )
                         }
-
-                        InlineVerificationCodeBar(
-                            txId = tx.id,
-                            onVerifyCode = onVerifyCode,
-                            title = "System Verification Code (Approve Withdrawal)",
-                        )
                     }
                 }
             }
@@ -3000,40 +3094,50 @@ private fun WalletTransactionRowCard(
                 }
             }
 
-            // Withdrawal Tax Submission + Offline Admin Verification Code Flow
+            // Withdrawal 12% Tax Submission (Step 1) -> Offline Admin Verification Code Flow (Step 2)
             if (isPendingWithdrawal) {
+                val taxAmount = BirrTapConfig.calculateWithdrawalTax(abs(tx.localAmountDelta))
+                Text(
+                    text = "12% Withdrawal Tax: ${formatRecordedCurrency(taxAmount, tx.currencyCode)}",
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = extended.goldText,
+                )
                 if (tx.taxRef.isNotBlank()) {
                     Text(
-                        text = "Tax Reference: ${tx.taxRef}",
+                        text = "Tax FT Code: ${tx.taxRef}",
                         style = MaterialTheme.typography.labelMedium,
                         fontFamily = FontFamily.Monospace,
                         fontWeight = FontWeight.Bold,
-                        color = extended.goldText,
+                        color = extended.emeraldText,
                     )
                 }
                 if (tx.status == "PENDING") {
-                    OutlinedButton(
+                    Button(
                         onClick = onOpenTaxModal,
                         shape = RoundedCornerShape(12.dp),
-                        border = BorderStroke(1.dp, extended.gold),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = extended.gold,
+                            contentColor = extended.onGold,
+                        ),
                         modifier = Modifier
                             .fillMaxWidth()
                             .defaultMinSize(minHeight = 48.dp)
                             .testTag("submit_tax_for_withdrawal_${tx.id}"),
                     ) {
                         Text(
-                            text = "Submit Tax Reference & Receipt",
+                            text = "Pay 12% Tax & Submit FT Code",
                             style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.Bold,
-                            color = extended.goldText,
+                            fontWeight = FontWeight.ExtraBold,
                         )
                     }
+                } else if (tx.status == "TAX_SUBMITTED" && tx.taxRef.isNotBlank()) {
+                    InlineVerificationCodeBar(
+                        txId = tx.id,
+                        onVerifyCode = onVerifyCode,
+                        title = "Step 2 • Verify Withdrawal Code (Offline)",
+                    )
                 }
-                InlineVerificationCodeBar(
-                    txId = tx.id,
-                    onVerifyCode = onVerifyCode,
-                    title = "Verify Withdrawal / Tax Code (Offline)",
-                )
             }
         }
     }

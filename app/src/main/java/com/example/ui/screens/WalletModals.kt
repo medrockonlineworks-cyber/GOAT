@@ -64,6 +64,7 @@ import androidx.compose.ui.unit.dp
 import com.example.data.BirrTapRepository
 import com.example.data.SavedPayoutAccountEntity
 import com.example.data.WalletTransactionEntity
+import com.example.domain.BirrTapConfig
 import com.example.domain.CountryRegistry
 import com.example.domain.PaymentCatalog
 import com.example.domain.PaymentProvider
@@ -642,39 +643,68 @@ fun WithdrawModalSheet(
                 }
             }
 
-            // Payout Preview
+            // Payout Preview + 12% Tax Notice
+            val previewTaxLocal = BirrTapConfig.calculateWithdrawalTax(parsedAmount)
             Surface(
                 shape = RoundedCornerShape(16.dp),
                 color = extended.emeraldContainer,
                 border = BorderStroke(1.dp, extended.emerald.copy(alpha = 0.45f)),
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                Row(
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp, vertical = 14.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Text(
-                        text = strings.youWillReceiveLabel,
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onSecondaryContainer,
-                    )
-                    Column(horizontalAlignment = Alignment.End) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
                         Text(
-                            text = country.formatAmount(parsedAmount),
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = extended.emerald,
+                            text = strings.youWillReceiveLabel,
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onSecondaryContainer,
                         )
-                        if (country.currencyCode != "USD") {
+                        Column(horizontalAlignment = Alignment.End) {
                             Text(
-                                text = "≈ ${formatUsd(previewUsd)}",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                text = country.formatAmount(parsedAmount),
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = extended.emerald,
                             )
+                            if (country.currencyCode != "USD") {
+                                Text(
+                                    text = "≈ ${formatUsd(previewUsd)}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                )
+                            }
                         }
+                    }
+                    HorizontalDivider(color = extended.emerald.copy(alpha = 0.28f))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = if (language == AppLanguage.AMHARIC) {
+                                "የ12% ታክስ (በመጠባበቅ ገጽ ይከፈላል)"
+                            } else {
+                                "12% Tax (Paid in Pending Tab)"
+                            },
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSecondaryContainer,
+                        )
+                        Text(
+                            text = country.formatAmount(previewTaxLocal),
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = extended.goldText,
+                        )
                     }
                 }
             }

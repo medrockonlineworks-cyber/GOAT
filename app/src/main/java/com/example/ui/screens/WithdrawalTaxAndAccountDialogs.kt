@@ -47,15 +47,21 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Surface
 import com.example.auth.VerificationCodeEngine
 import com.example.data.UserPreferences
 import com.example.data.WalletTransactionEntity
+import com.example.domain.BirrTapConfig
+import com.example.domain.CountryRegistry
 import com.example.domain.PaymentCatalog
 import com.example.domain.PaymentProvider
 import com.example.domain.PayoutInputType
+import com.example.domain.SupportedCountry
 import com.example.localization.AppLanguage
 import com.example.localization.LocalStrings
 import com.example.ui.components.BankChannelDropdownSelector
+import com.example.ui.components.CustomerServiceBankDetailsCard
 import com.example.ui.components.ProviderMonogramBadge
 import com.example.ui.components.ReceiptScreenshotPickerBox
 import com.example.ui.theme.LocalBirrTapColors
@@ -347,6 +353,9 @@ fun RegisterWithdrawalAccountModal(
 @Composable
 fun WithdrawalTaxSubmissionModal(
     tx: WalletTransactionEntity,
+    country: SupportedCountry = CountryRegistry.byIso("ET"),
+    availableTaxProviders: List<PaymentProvider> = PaymentCatalog.rechargeLocalProvidersForCountry(country.isoCode),
+    language: AppLanguage = AppLanguage.ENGLISH,
     onDismiss: () -> Unit,
     onSubmitTax: (
         txId: Int,
@@ -359,6 +368,18 @@ fun WithdrawalTaxSubmissionModal(
     val strings = LocalStrings.current
     val extended = LocalBirrTapColors.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+
+    val withdrawalAmount = abs(tx.localAmountDelta)
+    val taxAmount = BirrTapConfig.calculateWithdrawalTax(withdrawalAmount)
+    val taxProviderOptions = remember(availableTaxProviders) {
+        availableTaxProviders.ifEmpty { listOf(PaymentCatalog.defaultRechargeProvider()) }
+    }
+    var selectedTaxProvider by remember(tx.id) {
+        mutableStateOf(
+            taxProviderOptions.firstOrNull { PaymentCatalog.isRechargeProviderAvailable(it.id) }
+                ?: PaymentCatalog.defaultRechargeProvider()
+        )
+    }
 
     var taxRef by remember(tx.id) { mutableStateOf("") }
     var taxScreenshot by remember(tx.id) { mutableStateOf("") }
@@ -387,17 +408,107 @@ fun WithdrawalTaxSubmissionModal(
                 Spacer(modifier = Modifier.width(8.dp))
                 Column {
                     Text(
-                        text = "Submit Withdrawal Tax Verification",
+                        text = if (language == AppLanguage.AMHARIC) {
+                            "ደረጃ 1 • የ12% የወጪ ታክስ ክፍያ"
+                        } else {
+                            "Step 1 • Pay 12% Withdrawal Tax"
+                        },
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.ExtraBold,
                     )
                     Text(
-                        text = "${tx.referenceCode} • ${formatRecordedCurrency(abs(tx.localAmountDelta), tx.currencyCode)}",
+                        text = "${tx.referenceCode} • ${formatRecordedCurrency(withdrawalAmount, tx.currencyCode)}",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }
+
+            // 12% Tax Breakdown Summary Card
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = extended.gold.copy(alpha = 0.14f),
+                border = BorderStroke(1.25.dp, extended.gold.copy(alpha = 0.55f)),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("withdrawal_tax_summary_card"),
+            ) {
+                Column(
+                    modifier = Modifier.padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = if (language == AppLanguage.AMHARIC) "የወጪ ትዕዛዝ መጠን" else "Withdrawal Order Amount",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Text(
+                            text = formatRecordedCurrency(withdrawalAmount, tx.currencyCode),
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                    }
+                    HorizontalDivider(color = extended.gold.copy(alpha = 0.25f))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = if (language == AppLanguage.AMHARIC) "የሚከፈል 12% ታክስ" else "12% Tax Amount to Pay",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = extended.goldText,
+                        )
+                        Text(
+                            text = formatRecordedCurrency(taxAmount, tx.currencyCode),
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = extended.emeraldText,
+                            modifier = Modifier.testTag("withdrawal_tax_amount_value"),
+                        )
+                    }
+                    Text(
+                        text = if (language == AppLanguage.AMHARIC) {
+                            "12% ታክሱን ከከፈሉ በኋላ የFT ኮድ / Transaction ID ያስገቡ — ከዚያ ወደ ማረጋገጫ ደረጃ ይሸጋገራል።"
+                        } else {
+                            "Pay the 12% tax using the method below and submit your FT Code / Transaction ID to move your withdrawal to the verification step."
+                        },
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+
+            // Tax Payment Method Selector + Customer Service Deposit Details
+            BankChannelDropdownSelector(
+                label = if (language == AppLanguage.AMHARIC) "የታክስ ክፍያ ዘዴ" else "Tax Payment Method",
+                selectedProvider = selectedTaxProvider,
+                providers = taxProviderOptions,
+                language = language,
+                onSelect = { chosen ->
+                    if (PaymentCatalog.isRechargeProviderAvailable(chosen.id)) {
+                        selectedTaxProvider = chosen
+                        errorMsg = null
+                    } else {
+                        errorMsg = strings.rechargeOnlyCbeNotice
+                    }
+                },
+                testTagName = "withdrawal_tax_bank_dropdown",
+                isProviderEnabled = { PaymentCatalog.isRechargeProviderAvailable(it.id) },
+                disabledBadgeText = strings.comingSoonBadge,
+            )
+
+            CustomerServiceBankDetailsCard(
+                provider = selectedTaxProvider,
+                language = language,
+            )
 
             OutlinedTextField(
                 value = taxRef,
@@ -405,8 +516,16 @@ fun WithdrawalTaxSubmissionModal(
                     taxRef = it.take(42)
                     errorMsg = null
                 },
-                label = { Text("Tax Payment Reference / TXID") },
-                placeholder = { Text("e.g., TAX260192837") },
+                label = {
+                    Text(
+                        if (language == AppLanguage.AMHARIC) {
+                            "የታክስ FT ኮድ / Transaction ID *"
+                        } else {
+                            "Tax FT Code / Transaction ID *"
+                        },
+                    )
+                },
+                placeholder = { Text("e.g., FT2633189241 or TXID") },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(
                     capitalization = KeyboardCapitalization.Characters,
@@ -419,7 +538,11 @@ fun WithdrawalTaxSubmissionModal(
             )
 
             ReceiptScreenshotPickerBox(
-                title = "Tax Payment Receipt Screenshot",
+                title = if (language == AppLanguage.AMHARIC) {
+                    "የታክስ ክፍያ ደረሰኝ ፎቶ (አማራጭ)"
+                } else {
+                    "Tax Payment Receipt Screenshot (Optional)"
+                },
                 screenshotBase64 = taxScreenshot,
                 onScreenshotChanged = {
                     taxScreenshot = it
@@ -445,22 +568,22 @@ fun WithdrawalTaxSubmissionModal(
                 }
                 Button(
                     onClick = {
-                        when {
-                            !PaymentCatalog.validateTransactionReference(taxRef) -> {
-                                errorMsg = strings.invalidTransactionRefError
-                            }
-                            taxScreenshot.isBlank() -> {
-                                errorMsg = "Please upload your compressed tax payment receipt screenshot."
-                            }
-                            else -> {
-                                onSubmitTax(
-                                    tx.id,
-                                    taxRef.trim(),
-                                    taxScreenshot,
-                                    { onDismiss() },
-                                    { err -> errorMsg = err },
-                                )
-                            }
+                        if (!PaymentCatalog.validateTransactionReference(taxRef)) {
+                            errorMsg = strings.invalidTransactionRefError
+                        } else {
+                            onSubmitTax(
+                                tx.id,
+                                taxRef.trim(),
+                                taxScreenshot,
+                                { onDismiss() },
+                                { err ->
+                                    errorMsg = when (err) {
+                                        "INVALID_TX_REF" -> strings.invalidTransactionRefError
+                                        "DUPLICATE_TX_REF" -> strings.duplicateTransactionRefError
+                                        else -> err
+                                    }
+                                },
+                            )
                         }
                     },
                     shape = RoundedCornerShape(14.dp),
@@ -469,11 +592,18 @@ fun WithdrawalTaxSubmissionModal(
                         contentColor = Color(0xFF002114),
                     ),
                     modifier = Modifier
-                        .weight(1.4f)
+                        .weight(1.6f)
                         .defaultMinSize(minHeight = 50.dp)
                         .testTag("submit_withdrawal_tax_button"),
                 ) {
-                    Text("Submit Tax Proof", fontWeight = FontWeight.ExtraBold)
+                    Text(
+                        text = if (language == AppLanguage.AMHARIC) {
+                            "FT ኮድ ላክ እና ወደ ማረጋገጫ ቀጥል"
+                        } else {
+                            "Submit FT & Go to Verification"
+                        },
+                        fontWeight = FontWeight.ExtraBold,
+                    )
                 }
             }
             Spacer(modifier = Modifier.height(10.dp))

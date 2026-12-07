@@ -608,6 +608,7 @@ fun InlineVerificationCodeBar(
         "CODE_INVALID_FORMAT" -> "Enter a 10-character code (format XXXXX-XXXXX)."
         "CODE_ALREADY_USED" -> "This verification code has already been used."
         "CODE_EXPIRED" -> "This verification code has expired. Request a new code."
+        "TAX_NOT_SUBMITTED" -> "Pay the 12% withdrawal tax and submit your FT Code first."
         "CODE_MISMATCH" -> "Invalid verification code for this transaction."
         else -> code
     }
@@ -777,6 +778,7 @@ fun UniversalOfflineCodeVerifyCard(
         "CODE_ALREADY_USED" -> strings.adminCodeErrAlreadyUsed
         "CODE_EXPIRED" -> strings.adminCodeErrExpired
         "NO_PENDING_TRANSACTIONS" -> strings.adminCodeErrNoPending
+        "TAX_NOT_SUBMITTED" -> "Tap your pending withdrawal order to pay the 12% tax and submit your FT Code first."
         "CODE_MISMATCH" -> strings.adminCodeErrMismatch
         else -> code
     }

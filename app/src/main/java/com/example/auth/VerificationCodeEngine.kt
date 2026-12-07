@@ -102,6 +102,11 @@ object VerificationCodeEngine {
         return if (norm.isEmpty()) "" else "RECHARGE_FT_REF:$norm"
     }
 
+    fun withdrawalTaxReferenceLockKey(rawRef: String): String {
+        val norm = normalizeReference(rawRef)
+        return if (norm.isEmpty()) "" else "WITHDRAW_TAX_FT_REF:$norm"
+    }
+
     fun maskAccountNumber(rawAccount: String): String {
         val clean = rawAccount.trim()
         if (clean.length <= 4) return clean
@@ -183,11 +188,35 @@ object VerificationCodeEngine {
         usedCodes: Set<String>,
         nowSeconds: Long = System.currentTimeMillis() / 1_000L,
     ): VerificationResult {
+        return verifyCodeForCandidates(
+            enteredCode = enteredCode,
+            candidatePhones = candidatePhones,
+            candidateAmounts = listOf(amount),
+            candidateReferences = candidateReferences,
+            usedCodes = usedCodes,
+            nowSeconds = nowSeconds,
+        )
+    }
+
+    /**
+     * Verifies an offline admin-generated code against one or more candidate phone representations,
+     * one or more candidate amounts (e.g., withdrawal amount or 12% tax amount),
+     * and one or more candidate FT codes / transaction numbers.
+     */
+    fun verifyCodeForCandidates(
+        enteredCode: String,
+        candidatePhones: Collection<String>,
+        candidateAmounts: Collection<Double>,
+        candidateReferences: Collection<String>,
+        usedCodes: Set<String>,
+        nowSeconds: Long = System.currentTimeMillis() / 1_000L,
+    ): VerificationResult {
         val rawClean = enteredCode.trim().uppercase(Locale.US).replace("-", "").replace(" ", "")
         if (rawClean.length != 10 || !rawClean.all { it.isLetterOrDigit() }) {
             return VerificationResult.InvalidFormat
         }
-        if (amount <= 0.0) {
+        val positiveAmounts = candidateAmounts.filter { it > 0.0 }
+        if (positiveAmounts.isEmpty()) {
             return VerificationResult.Mismatch
         }
         val enteredExpiry = rawClean.substring(0, 5)
@@ -197,7 +226,9 @@ object VerificationCodeEngine {
             candidatePhones.forEach { addAll(buildPhoneVariants(it)) }
             add("ALL")
         }.toList()
-        val amountVariants = buildAmountVariants(amount)
+        val amountVariants = linkedSetOf<String>().apply {
+            positiveAmounts.forEach { addAll(buildAmountVariants(it)) }
+        }.toList()
         val refVariants = linkedSetOf<String>().apply {
             candidateReferences.forEach { addAll(buildRefVariants(it)) }
         }.toList()

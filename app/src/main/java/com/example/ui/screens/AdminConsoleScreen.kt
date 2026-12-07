@@ -68,6 +68,7 @@ import androidx.compose.ui.unit.dp
 import com.example.auth.VerificationCodeEngine
 import com.example.data.GeneratedCodeEntity
 import com.example.data.WalletTransactionEntity
+import com.example.domain.BirrTapConfig
 import com.example.domain.PaymentCatalog
 import com.example.ui.BirrTapUiState
 import com.example.ui.components.ProviderMonogramBadge
@@ -288,7 +289,7 @@ fun AdminConsoleScreen(
                                     fontWeight = FontWeight.ExtraBold,
                                 )
                                 Text(
-                                    text = "Works locally on any user's phone without internet. Enter the user's Phone Number + exact Amount + FT Code or Transaction Number — GOAT automatically detects & approves their Recharge or Withdrawal.",
+                                    text = "Works locally on any user's phone without internet. For Recharge, enter Phone + Recharge Amount + FT Code. For Withdrawal (12% Tax), enter Phone + Withdrawal Amount (or 12% Tax Amount) + Tax FT Code.",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
@@ -338,8 +339,8 @@ fun AdminConsoleScreen(
                                             formError = null
                                         }
                                     },
-                                    label = { Text("Exact Amount — Recharge or Withdrawal (${uiState.activeCountry.currencyCode})") },
-                                    placeholder = { Text("e.g., 500 or 50000") },
+                                    label = { Text("Exact Amount — Withdrawal / 12% Tax / Recharge (${uiState.activeCountry.currencyCode})") },
+                                    placeholder = { Text("e.g., 50000, 6000, or 500") },
                                     singleLine = true,
                                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                                     shape = RoundedCornerShape(12.dp),
@@ -354,8 +355,8 @@ fun AdminConsoleScreen(
                                         refInput = it.take(42)
                                         formError = null
                                     },
-                                    label = { Text("FT Code or Transaction Number") },
-                                    placeholder = { Text("e.g., FT26119ABC12 or WD-CBE-123456") },
+                                    label = { Text("FT Code / Transaction ID (Recharge or 12% Tax)") },
+                                    placeholder = { Text("e.g., FT26119ABC12") },
                                     singleLine = true,
                                     keyboardOptions = KeyboardOptions(
                                         capitalization = KeyboardCapitalization.Characters,
@@ -842,18 +843,33 @@ private fun AdminPendingTxCard(
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     Text(
-                        text = if (isRecharge) "Bank TXID: ${tx.accountIdentifier}" else "Payout Acc: ${tx.accountIdentifier} (Ref: ${tx.referenceCode})",
+                        text = if (isRecharge) "Bank TXID: ${tx.accountIdentifier}" else "Payout Acc: ${tx.accountIdentifier} (Order: ${tx.referenceCode})",
                         style = MaterialTheme.typography.bodySmall,
                         fontFamily = FontFamily.Monospace,
                         fontWeight = FontWeight.Bold,
                     )
+                    if (!isRecharge) {
+                        val taxAmt = BirrTapConfig.calculateWithdrawalTax(abs(tx.localAmountDelta))
+                        Text(
+                            text = "12% Tax Amount: ${formatRecordedCurrency(taxAmt, tx.currencyCode)}",
+                            style = MaterialTheme.typography.bodySmall,
+                            fontWeight = FontWeight.Bold,
+                            color = extended.goldText,
+                        )
+                    }
                     if (tx.taxRef.isNotBlank()) {
                         Text(
-                            text = "Tax Ref: ${tx.taxRef}",
+                            text = "12% Tax FT Code: ${tx.taxRef}",
                             style = MaterialTheme.typography.bodySmall,
                             fontFamily = FontFamily.Monospace,
                             fontWeight = FontWeight.Bold,
-                            color = extended.goldText,
+                            color = extended.emeraldText,
+                        )
+                    } else if (!isRecharge) {
+                        Text(
+                            text = "Awaiting user's 12% Tax FT Code submission",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                 }

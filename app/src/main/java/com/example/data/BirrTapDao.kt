@@ -362,22 +362,34 @@ interface BirrTapDao {
     }
 
     /**
-     * Submits tax reference and compressed screenshot for a pending withdrawal,
-     * transitioning status from PENDING to TAX_SUBMITTED.
+     * Submits 12% tax FT Code / Transaction ID and optional receipt screenshot for a pending withdrawal,
+     * permanently locking the FT code against reuse and transitioning status from PENDING to TAX_SUBMITTED.
      */
     @Transaction
     suspend fun submitWithdrawalTaxTransaction(
         txId: Int,
         taxRef: String,
         taxScreenshotBase64: String,
+        canonicalTaxRefLockKey: String = "",
+        rechargeRefLockKey: String = "",
     ): WalletTransactionEntity? {
         val existing = getTransactionById(txId) ?: return null
         if (existing.type != "WITHDRAWAL" || existing.status != "PENDING") return null
+        if (canonicalTaxRefLockKey.isNotBlank() && countUsedCode(canonicalTaxRefLockKey) > 0) return null
+        if (rechargeRefLockKey.isNotBlank() && countUsedCode(rechargeRefLockKey) > 0) return null
         updateWithdrawalTaxProof(
             txId = txId,
             taxRef = taxRef,
             taxScreenshotBase64 = taxScreenshotBase64,
         )
+        if (canonicalTaxRefLockKey.isNotBlank()) {
+            insertUsedCode(
+                UsedVerificationCodeEntity(
+                    code = canonicalTaxRefLockKey,
+                    txId = txId,
+                )
+            )
+        }
         return existing.copy(
             taxRef = taxRef,
             taxScreenshotBase64 = taxScreenshotBase64,
@@ -387,7 +399,7 @@ interface BirrTapDao {
 
     /**
      * Offline cryptographic withdrawal / tax approval:
-     * Atomically verifies code is unused and withdrawal is PENDING or TAX_SUBMITTED,
+     * Atomically verifies code is unused and withdrawal has completed 12% tax submission (TAX_SUBMITTED),
      * marks code used, and sets status APPROVED.
      */
     @Transaction
@@ -397,7 +409,7 @@ interface BirrTapDao {
     ): WalletTransactionEntity? {
         if (countUsedCode(canonicalCode) > 0) return null
         val existing = getTransactionById(txId) ?: return null
-        if (existing.type != "WITHDRAWAL" || existing.status !in listOf("PENDING", "TAX_SUBMITTED")) return null
+        if (existing.type != "WITHDRAWAL" || existing.status != "TAX_SUBMITTED" || existing.taxRef.isBlank()) return null
         insertUsedCode(UsedVerificationCodeEntity(code = canonicalCode, txId = txId))
         updateTransactionStatus(txId = txId, status = "APPROVED")
         return existing.copy(status = "APPROVED")

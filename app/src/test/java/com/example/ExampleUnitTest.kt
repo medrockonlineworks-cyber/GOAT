@@ -597,4 +597,87 @@ class ExampleUnitTest {
             assertEquals('F'.code.toByte(), wav[3])
         }
     }
+
+    @Test
+    fun withdrawal12PercentTaxAndVerificationFlow_verifiesWithAmountAndFtCode() {
+        assertEquals(0.12, BirrTapConfig.WITHDRAWAL_TAX_RATE, 0.0001)
+        val withdrawalAmount = 50_000.0
+        val taxAmount = BirrTapConfig.calculateWithdrawalTax(withdrawalAmount)
+        assertEquals(6_000.0, taxAmount, 0.001)
+
+        val now = 1_800_000_000L
+        val taxFtCode = "FT2633189241"
+        val candidateAmounts = listOf(withdrawalAmount, taxAmount)
+
+        // Case 1: Admin generates code using Withdrawal Amount (50,000) + Tax FT Code
+        val codeWithWithdrawalAmt = VerificationCodeEngine.generateCode(
+            phone = "+251 911 223 344",
+            amount = "50000",
+            reference = taxFtCode,
+            expiryMinutesFromNow = 60,
+            nowSeconds = now,
+        )
+        val res1 = VerificationCodeEngine.verifyCodeForCandidates(
+            enteredCode = codeWithWithdrawalAmt.code,
+            candidatePhones = listOf("0911223344"),
+            candidateAmounts = candidateAmounts,
+            candidateReferences = listOf(taxFtCode),
+            usedCodes = emptySet(),
+            nowSeconds = now + 90,
+        )
+        assertTrue(res1 is VerificationResult.Valid)
+
+        // Case 2: Admin generates code using 12% Tax Amount (6,000) + Tax FT Code
+        val codeWithTaxAmt = VerificationCodeEngine.generateCode(
+            phone = "0911223344",
+            amount = "6000",
+            reference = "FT-26331-89241",
+            expiryMinutesFromNow = 60,
+            nowSeconds = now,
+        )
+        val res2 = VerificationCodeEngine.verifyCodeForCandidates(
+            enteredCode = codeWithTaxAmt.code,
+            candidatePhones = listOf("+251911223344"),
+            candidateAmounts = candidateAmounts,
+            candidateReferences = listOf(taxFtCode),
+            usedCodes = emptySet(),
+            nowSeconds = now + 90,
+        )
+        assertTrue(res2 is VerificationResult.Valid)
+
+        // Case 3: Wrong amount or wrong FT code must fail
+        val wrongAmountCode = VerificationCodeEngine.generateCode(
+            phone = "0911223344",
+            amount = "4500",
+            reference = taxFtCode,
+            expiryMinutesFromNow = 60,
+            nowSeconds = now,
+        )
+        val resWrongAmt = VerificationCodeEngine.verifyCodeForCandidates(
+            enteredCode = wrongAmountCode.code,
+            candidatePhones = listOf("0911223344"),
+            candidateAmounts = candidateAmounts,
+            candidateReferences = listOf(taxFtCode),
+            usedCodes = emptySet(),
+            nowSeconds = now + 90,
+        )
+        assertEquals(VerificationResult.Mismatch, resWrongAmt)
+
+        val wrongFtCode = VerificationCodeEngine.generateCode(
+            phone = "0911223344",
+            amount = "50000",
+            reference = "FT9999999999",
+            expiryMinutesFromNow = 60,
+            nowSeconds = now,
+        )
+        val resWrongFt = VerificationCodeEngine.verifyCodeForCandidates(
+            enteredCode = wrongFtCode.code,
+            candidatePhones = listOf("0911223344"),
+            candidateAmounts = candidateAmounts,
+            candidateReferences = listOf(taxFtCode),
+            usedCodes = emptySet(),
+            nowSeconds = now + 90,
+        )
+        assertEquals(VerificationResult.Mismatch, resWrongFt)
+    }
 }

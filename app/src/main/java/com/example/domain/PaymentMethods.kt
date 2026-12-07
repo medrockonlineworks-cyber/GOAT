@@ -15,6 +15,10 @@ object BirrTapConfig {
     const val MIN_TAP_PURCHASE_COIN_UNITS: Int = 50 // 500 ETB minimum Tap-Tap purchase
     const val MAX_TAP_PURCHASE_COIN_UNITS: Int = 5_000 // 50,000 ETB maximum Tap-Tap purchase
     const val DAILY_TAP_GOAL: Int = 250
+    const val WITHDRAWAL_TAX_RATE: Double = 0.12 // 12% withdrawal tax paid before admin code verification
+
+    fun calculateWithdrawalTax(withdrawalLocalAmount: Double): Double =
+        kotlin.math.round(kotlin.math.abs(withdrawalLocalAmount) * WITHDRAWAL_TAX_RATE * 100.0) / 100.0
 }
 
 enum class PaymentCategory {

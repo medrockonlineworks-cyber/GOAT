@@ -10,6 +10,7 @@ import com.example.auth.TransferCodeDecodeResult
 import com.example.auth.VerificationCodeEngine
 import com.example.auth.VerificationResult
 import com.example.auth.VipTransferCodeEngine
+import com.example.domain.BirrTapConfig
 import com.example.domain.CountryRegistry
 import com.example.domain.PaymentCatalog
 import com.example.domain.PaymentProvider
@@ -652,11 +653,22 @@ class BirrTapRepository(
         if (!PaymentCatalog.validateTransactionReference(cleanRef)) {
             return Result.failure(IllegalArgumentException("INVALID_TX_REF"))
         }
+        val taxLockKey = VerificationCodeEngine.withdrawalTaxReferenceLockKey(cleanRef)
+        val rechargeLockKey = VerificationCodeEngine.rechargeReferenceLockKey(cleanRef)
+        if (
+            taxLockKey.isBlank() ||
+            dao.countUsedCode(taxLockKey) > 0 ||
+            (rechargeLockKey.isNotBlank() && dao.countUsedCode(rechargeLockKey) > 0)
+        ) {
+            return Result.failure(IllegalArgumentException("DUPLICATE_TX_REF"))
+        }
         val updated = dao.submitWithdrawalTaxTransaction(
             txId = txId,
             taxRef = cleanRef,
             taxScreenshotBase64 = taxScreenshotBase64,
-        ) ?: return Result.failure(IllegalStateException("Withdrawal is not awaiting tax submission"))
+            canonicalTaxRefLockKey = taxLockKey,
+            rechargeRefLockKey = rechargeLockKey,
+        ) ?: return Result.failure(IllegalStateException("Withdrawal is not awaiting 12% tax submission"))
         return Result.success(updated)
     }
 
@@ -670,12 +682,21 @@ class BirrTapRepository(
 
     private fun candidateRefsForTransaction(tx: WalletTransactionEntity): List<String> = buildList {
         if (tx.type == "WITHDRAWAL") {
+            // Withdrawals MUST verify against the submitted 12% tax FT Code / Transaction ID
             if (tx.taxRef.isNotBlank()) add(tx.taxRef)
-            if (tx.referenceCode.isNotBlank()) add(tx.referenceCode)
-            if (tx.accountIdentifier.isNotBlank()) add(tx.accountIdentifier)
         } else {
             if (tx.accountIdentifier.isNotBlank()) add(tx.accountIdentifier)
             if (tx.referenceCode.isNotBlank()) add(tx.referenceCode)
+        }
+    }
+
+    private fun candidateAmountsForTransaction(tx: WalletTransactionEntity): List<Double> {
+        val baseAmount = abs(tx.localAmountDelta)
+        return if (tx.type == "WITHDRAWAL") {
+            // Accept admin code generated with either the Withdrawal Amount or the 12% Tax Amount
+            listOf(baseAmount, BirrTapConfig.calculateWithdrawalTax(baseAmount))
+        } else {
+            listOf(baseAmount)
         }
     }
 
@@ -731,17 +752,20 @@ class BirrTapRepository(
     ): Result<WalletTransactionEntity> {
         val tx = dao.getTransactionById(txId)
             ?: return Result.failure(IllegalStateException("Transaction not found"))
+        if (tx.type == "WITHDRAWAL" && (tx.status != "TAX_SUBMITTED" || tx.taxRef.isBlank())) {
+            return Result.failure(IllegalStateException("TAX_NOT_SUBMITTED"))
+        }
         val prefs = preferencesRepository.preferencesFlow.first()
         val usedSet = dao.getUsedVerificationCodesOnce().toSet()
         val candidatePhones = candidatePhonesForTransaction(tx, prefs)
+        val candidateAmounts = candidateAmountsForTransaction(tx)
         val candidateRefs = candidateRefsForTransaction(tx)
-        val amountAbs = abs(tx.localAmountDelta)
 
         val verification = withContext(Dispatchers.Default) {
             VerificationCodeEngine.verifyCodeForCandidates(
                 enteredCode = enteredCode,
                 candidatePhones = candidatePhones,
-                amount = amountAbs,
+                candidateAmounts = candidateAmounts,
                 candidateReferences = candidateRefs,
                 usedCodes = usedSet,
             )
@@ -757,8 +781,8 @@ class BirrTapRepository(
     }
 
     /**
-     * Automatically matches an Admin-generated offline code (bound to Phone + Amount + FT Code / Transaction Number)
-     * against ALL pending local Recharges and Withdrawals on this device and approves the matching transaction.
+     * Automatically matches an Admin-generated offline code (bound to Phone + Amount + FT Code / Transaction ID)
+     * against ALL verification-ready local Recharges and Withdrawals on this device and approves the matching transaction.
      */
     suspend fun verifyAnyPendingTransactionWithCode(
         enteredCode: String,
@@ -769,24 +793,34 @@ class BirrTapRepository(
             return Result.failure(IllegalArgumentException("CODE_INVALID_FORMAT"))
         }
         val allPending = dao.getPendingApprovableTransactionsOnce()
-        val pendingList = if (allowedType != null) {
+        val scopedPending = if (allowedType != null) {
             allPending.filter { it.type == allowedType }
         } else {
             allPending
         }
-        if (pendingList.isEmpty()) {
+        if (scopedPending.isEmpty()) {
             return Result.failure(IllegalStateException("NO_PENDING_TRANSACTIONS"))
+        }
+        val verifiableList = scopedPending.filter { tx ->
+            if (tx.type == "WITHDRAWAL") {
+                tx.status == "TAX_SUBMITTED" && tx.taxRef.isNotBlank()
+            } else {
+                true
+            }
+        }
+        if (verifiableList.isEmpty()) {
+            return Result.failure(IllegalStateException("TAX_NOT_SUBMITTED"))
         }
         val prefs = preferencesRepository.preferencesFlow.first()
         val usedSet = dao.getUsedVerificationCodesOnce().toSet()
 
         val matchOutcome: Pair<WalletTransactionEntity?, VerificationResult> = withContext(Dispatchers.Default) {
             var bestError: VerificationResult = VerificationResult.Mismatch
-            for (tx in pendingList) {
+            for (tx in verifiableList) {
                 val res = VerificationCodeEngine.verifyCodeForCandidates(
                     enteredCode = enteredCode,
                     candidatePhones = candidatePhonesForTransaction(tx, prefs),
-                    amount = abs(tx.localAmountDelta),
+                    candidateAmounts = candidateAmountsForTransaction(tx),
                     candidateReferences = candidateRefsForTransaction(tx),
                     usedCodes = usedSet,
                 )
