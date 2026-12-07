@@ -106,7 +106,7 @@ object ArabicStrings : AppStrings by EnglishStrings {
     }
 
     override val inviteShareCardTitle = "ادعُ أصدقاءك وشارك رابط APK"
-    override val inviteShareCardSubtitle = "اسمك ورقم هاتفك مدمجان داخل رمز الدعوة الخاص بك"
+    override val inviteShareCardSubtitle = "شارك رمز الدعوة الخاص بك واربح +5 عملات GOAT لكل صديق"
     override val inviteBonusCoinsBadge: (Int) -> String = { coins -> "+$coins عملات" }
     override val personalInviterCodeLabel = "رمز الدعوة الشخصي الخاص بك"
     override val encodedInviterSummary: (String, String) -> String = { name, phone -> "البيانات: $name • $phone" }
@@ -329,7 +329,7 @@ object FrenchStrings : AppStrings by EnglishStrings {
     }
 
     override val inviteShareCardTitle = "Inviter des Amis & Partager l'APK"
-    override val inviteShareCardSubtitle = "Votre Nom et Téléphone sont encodés dans votre Code Parrain"
+    override val inviteShareCardSubtitle = "Partagez votre Code Parrain et gagnez +5 GOAT Coins par ami"
     override val inviteBonusCoinsBadge: (Int) -> String = { coins -> "+$coins Pièces" }
     override val personalInviterCodeLabel = "VOTRE CODE PARRAIN PERSONNEL"
     override val encodedInviterSummary: (String, String) -> String = { name, phone -> "Encodé : $name • $phone" }
@@ -552,7 +552,7 @@ object SwahiliStrings : AppStrings by EnglishStrings {
     }
 
     override val inviteShareCardTitle = "Alika Marafiki & Shiriki APK"
-    override val inviteShareCardSubtitle = "Jina na Nambari yako ya Simu ziko ndani ya Kodi ya Mwaliko"
+    override val inviteShareCardSubtitle = "Shiriki Kodi yako ya Mwaliko na upate +5 GOAT Coins kwa kila rafiki"
     override val inviteBonusCoinsBadge: (Int) -> String = { coins -> "+$coins Sarafu" }
     override val personalInviterCodeLabel = "KODI YAKO YA MWALIKO"
     override val encodedInviterSummary: (String, String) -> String = { name, phone -> "Ndani: $name • $phone" }

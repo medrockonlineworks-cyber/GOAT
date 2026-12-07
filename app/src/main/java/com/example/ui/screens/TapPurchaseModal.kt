@@ -45,6 +45,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -53,6 +54,8 @@ import com.example.domain.BirrTapConfig
 import com.example.domain.LevelCatalog
 import com.example.domain.SupportedCountry
 import com.example.localization.LocalStrings
+import com.example.notifications.GoatNotificationHelper
+import com.example.ui.BirrTapRoutes
 import com.example.ui.components.formatWholeNumber
 import com.example.ui.theme.LocalBirrTapColors
 
@@ -75,6 +78,7 @@ fun TapPurchaseModalSheet(
         onError: (String) -> Unit,
     ) -> Unit,
 ) {
+    val context = LocalContext.current
     val strings = LocalStrings.current
     val extended = LocalBirrTapColors.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -401,19 +405,35 @@ fun TapPurchaseModalSheet(
                                 errorMsg = strings.buyTapTapMaxError(country.formatAmount(maxLocal))
                             }
                             parsedAmount > purchaseWalletLocalBalance + 0.001 -> {
-                                errorMsg = strings.insufficientPurchaseWalletError(country.formatAmount(purchaseWalletLocalBalance))
+                                val msg = strings.insufficientPurchaseWalletError(country.formatAmount(purchaseWalletLocalBalance))
+                                errorMsg = msg
+                                GoatNotificationHelper.showInstantAlertNotification(
+                                    context = context,
+                                    title = "GOAT • Purchase Wallet Alert",
+                                    message = msg,
+                                    targetRoute = BirrTapRoutes.WALLET,
+                                )
                             }
                             else -> {
                                 onConfirmPurchase(
                                     parsedAmount,
                                     onDismiss,
                                 ) { err ->
-                                    errorMsg = when {
+                                    val msg = when {
                                         err.startsWith("MIN_TAP_PURCHASE:") -> strings.buyTapTapMinError(err.removePrefix("MIN_TAP_PURCHASE:"))
                                         err.startsWith("MAX_TAP_PURCHASE:") -> strings.buyTapTapMaxError(err.removePrefix("MAX_TAP_PURCHASE:"))
                                         err.startsWith("INSUFFICIENT_PURCHASE_WALLET:") || err.startsWith("INSUFFICIENT_LOCAL_BALANCE:") ->
                                             strings.insufficientPurchaseWalletError(country.formatAmount(purchaseWalletLocalBalance))
                                         else -> err
+                                    }
+                                    errorMsg = msg
+                                    if (err.startsWith("INSUFFICIENT_PURCHASE_WALLET:") || err.startsWith("INSUFFICIENT_LOCAL_BALANCE:")) {
+                                        GoatNotificationHelper.showInstantAlertNotification(
+                                            context = context,
+                                            title = "GOAT • Purchase Wallet Alert",
+                                            message = msg,
+                                            targetRoute = BirrTapRoutes.WALLET,
+                                        )
                                     }
                                 }
                             }

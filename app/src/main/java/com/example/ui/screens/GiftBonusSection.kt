@@ -649,11 +649,6 @@ fun WalletGiftBonusPanel(
                                 modifier = Modifier.testTag("my_inviter_code_text"),
                             )
                             Text(
-                                text = strings.encodedInviterSummary(displayName, preferences.registeredPhone),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                            Text(
                                 text = strings.officialApkDownloadReadyNote,
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.SemiBold,

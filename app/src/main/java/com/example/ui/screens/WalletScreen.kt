@@ -72,6 +72,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontFamily
@@ -94,6 +95,8 @@ import com.example.domain.PaymentProvider
 import com.example.domain.SupportedCountry
 import com.example.localization.AppLanguage
 import com.example.localization.LocalStrings
+import com.example.notifications.GoatNotificationHelper
+import com.example.ui.BirrTapRoutes
 import com.example.ui.BirrTapUiState
 import com.example.ui.components.InlineVerificationCodeBar
 import com.example.ui.components.ProviderMonogramBadge
@@ -203,6 +206,7 @@ fun WalletScreen(
     onDismissReceipt: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val context = LocalContext.current
     val strings = LocalStrings.current
     val extended = LocalBirrTapColors.current
     val language = uiState.preferences.language
@@ -225,7 +229,16 @@ fun WalletScreen(
     var operatorFeedbackBanner by remember { mutableStateOf<Pair<String, Boolean>?>(null) }
 
     LaunchedEffect(operatorFeedbackBanner) {
-        if (operatorFeedbackBanner != null) {
+        val currentBanner = operatorFeedbackBanner
+        if (currentBanner != null) {
+            val (msg, _) = currentBanner
+            val title = if (language == AppLanguage.AMHARIC) "GOAT • የቦርሳ ማሳወቂያ" else "GOAT • Wallet Alert"
+            GoatNotificationHelper.showInstantAlertNotification(
+                context = context,
+                title = title,
+                message = msg,
+                targetRoute = BirrTapRoutes.WALLET,
+            )
             delay(3_500L)
             operatorFeedbackBanner = null
         }

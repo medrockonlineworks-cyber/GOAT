@@ -106,7 +106,7 @@ object AfanOromoStrings : AppStrings by EnglishStrings {
     }
 
     override val inviteShareCardTitle = "Hiriyoota Afeeri & Liinkii APK Qoodi"
-    override val inviteShareCardSubtitle = "Maqaa fi Bilbilli kee Koodii Afeerraa kee keessatti galmaa'eera"
+    override val inviteShareCardSubtitle = "Koodii Afeerraa kee qoodi, hiriyaa tokkoon +5 Saantima GOAT argadhu"
     override val inviteBonusCoinsBadge: (Int) -> String = { coins -> "+$coins Saantima" }
     override val personalInviterCodeLabel = "KOODII AFEERRAA KEE"
     override val encodedInviterSummary: (String, String) -> String = { name, phone -> "Galmaa'e: $name • $phone" }
@@ -329,7 +329,7 @@ object TigrinyaStrings : AppStrings by EnglishStrings {
     }
 
     override val inviteShareCardTitle = "ኣዕሩኽ ዓድም & ሊንክ APK ኣካፍል"
-    override val inviteShareCardSubtitle = "ስምካን ቁጽሪ ስልክኻን ኣብ ኮድ ዓዳሚኻ ተኻቲቱ ኣሎ"
+    override val inviteShareCardSubtitle = "ኮድ ዓዳሚኻ ኣካፍል ብነፍሲ ወከፍ ዓርኪ +5 GOAT ሳንቲም ረኸብ"
     override val inviteBonusCoinsBadge: (Int) -> String = { coins -> "+$coins ሳንቲም" }
     override val personalInviterCodeLabel = "ናይ ብሕቲ ኮድ ዓዳሚኻ"
     override val encodedInviterSummary: (String, String) -> String = { name, phone -> "ተኻቲቱ፡ $name • $phone" }
@@ -552,7 +552,7 @@ object SomaliStrings : AppStrings by EnglishStrings {
     }
 
     override val inviteShareCardTitle = "Casuun Saaxiibo & La Wadaag APK"
-    override val inviteShareCardSubtitle = "Magacaaga iyo Taleefankaaga waxay ku jiraan Koodka Casuumaadda"
+    override val inviteShareCardSubtitle = "La wadaag Koodkaaga Casuumaadda oo kasbo +5 GOAT Coins saaxiibkiiba"
     override val inviteBonusCoinsBadge: (Int) -> String = { coins -> "+$coins Qadaadiic" }
     override val personalInviterCodeLabel = "KOODKAAGA CASUUMAADDA"
     override val encodedInviterSummary: (String, String) -> String = { name, phone -> "Ku jira: $name • $phone" }

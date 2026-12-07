@@ -49,7 +49,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import android.Manifest
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -58,7 +63,10 @@ import com.example.domain.DailyMissionType
 import com.example.domain.DailyTaskSpec
 import com.example.domain.LevelCatalog
 import com.example.domain.VipLevelSpec
+import com.example.localization.AppLanguage
 import com.example.localization.LocalStrings
+import com.example.notifications.GoatNotificationHelper
+import com.example.ui.BirrTapRoutes
 import com.example.ui.BirrTapUiState
 import com.example.ui.audio.rememberSharedTapSoundEngine
 import com.example.ui.components.formatWholeNumber
@@ -78,17 +86,50 @@ fun TasksLevelsScreen(
     onDismissReceipt: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val context = LocalContext.current
     val strings = LocalStrings.current
     val extended = LocalBirrTapColors.current
     val soundEngine = rememberSharedTapSoundEngine()
     val haptic = LocalHapticFeedback.current
     val language = uiState.preferences.language
+    val isAmharic = language == AppLanguage.AMHARIC
     val profile = uiState.profile
     val country = uiState.activeCountry
     val currentLevelSpec = LevelCatalog.forLevel(profile.currentLevel)
 
     var selectedTab by remember { mutableStateOf(TasksHubTab.DAILY_TASKS) }
     var feedbackBanner by remember { mutableStateOf<String?>(null) }
+    var pendingPushAlert by remember { mutableStateOf<Triple<String, String, String>?>(null) }
+
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        val queued = pendingPushAlert
+        pendingPushAlert = null
+        if (granted && queued != null) {
+            if (GoatNotificationHelper.showInstantAlertNotification(context, queued.first, queued.second, queued.third)) {
+                feedbackBanner = null
+            }
+        }
+    }
+
+    fun sendPushOrBanner(title: String, message: String, targetRoute: String) {
+        val posted = GoatNotificationHelper.showInstantAlertNotification(
+            context = context,
+            title = title,
+            message = message,
+            targetRoute = targetRoute,
+        )
+        if (posted) {
+            feedbackBanner = null
+        } else {
+            feedbackBanner = message
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                pendingPushAlert = Triple(title, message, targetRoute)
+                runCatching { notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) }
+            }
+        }
+    }
 
     Box(
         modifier = modifier
@@ -229,7 +270,12 @@ fun TasksLevelsScreen(
                                 if (uiState.preferences.hapticsEnabled) {
                                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                 }
-                                feedbackBanner = strings.correctRewardToast(rewardCoins)
+                                val msg = strings.correctRewardToast(rewardCoins)
+                                sendPushOrBanner(
+                                    title = if (isAmharic) "GOAT • ሽልማት ተቀብለዋል" else "GOAT • Reward Claimed",
+                                    message = msg,
+                                    targetRoute = BirrTapRoutes.TASKS,
+                                )
                             },
                         )
                     }
@@ -255,7 +301,12 @@ fun TasksLevelsScreen(
                                 if (uiState.preferences.hapticsEnabled) {
                                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                 }
-                                feedbackBanner = strings.correctRewardToast(rewardCoins)
+                                val msg = strings.correctRewardToast(rewardCoins)
+                                sendPushOrBanner(
+                                    title = if (isAmharic) "GOAT • ሽልማት ተቀብለዋል" else "GOAT • Reward Claimed",
+                                    message = msg,
+                                    targetRoute = BirrTapRoutes.TASKS,
+                                )
                             },
                         )
                     }
@@ -327,7 +378,7 @@ fun TasksLevelsScreen(
                             uiState = uiState,
                             onBuyLevel = {
                                 onPurchaseLevel(levelSpec.level) { err ->
-                                    feedbackBanner = if (err.startsWith("INSUFFICIENT_PURCHASE_WALLET_LEVEL:")) {
+                                    val alertMsg = if (err.startsWith("INSUFFICIENT_PURCHASE_WALLET_LEVEL:")) {
                                         val needed = err.removePrefix("INSUFFICIENT_PURCHASE_WALLET_LEVEL:")
                                         strings.insufficientPurchaseWalletForLevelError(
                                             neededFormatted = needed,
@@ -336,6 +387,11 @@ fun TasksLevelsScreen(
                                     } else {
                                         err
                                     }
+                                    sendPushOrBanner(
+                                        title = if (isAmharic) "GOAT • የግዢ ቦርሳ ማሳወቂያ" else "GOAT • Purchase Wallet Alert",
+                                        message = alertMsg,
+                                        targetRoute = BirrTapRoutes.WALLET,
+                                    )
                                 }
                             },
                         )
@@ -355,6 +411,13 @@ fun TasksLevelsScreen(
             if (uiState.preferences.soundEnabled) {
                 soundEngine.playGameWin(isBigWin = true)
             }
+            GoatNotificationHelper.showInstantAlertNotification(
+                context = context,
+                title = if (isAmharic) "GOAT • አዲስ VIP ደረጃ ተከፍቷል!" else "GOAT • VIP Level Unlocked!",
+                message = strings.levelPurchasedSub,
+                targetRoute = BirrTapRoutes.TASKS,
+                notificationId = 4100 + (receipt.id % 1000),
+            )
         }
         WalletReceiptDialog(
             receipt = receipt,

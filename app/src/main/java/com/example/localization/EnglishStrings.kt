@@ -346,7 +346,7 @@ object EnglishStrings : AppStrings {
     }
 
     override val inviteShareCardTitle = "Invite Friends & Share APK Link"
-    override val inviteShareCardSubtitle = "Your Name & Phone are encoded inside your Inviter Code"
+    override val inviteShareCardSubtitle = "Share your Inviter Code and earn +5 GOAT Coins per friend"
     override val inviteBonusCoinsBadge: (Int) -> String = { coins -> "+$coins Coins" }
     override val personalInviterCodeLabel = "YOUR PERSONAL INVITER CODE"
     override val encodedInviterSummary: (String, String) -> String = { name, phone -> "Encoded: $name • $phone" }

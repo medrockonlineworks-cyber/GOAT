@@ -7,6 +7,9 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.media.AudioAttributes
+import android.media.RingtoneManager
+import android.net.Uri
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
@@ -17,58 +20,96 @@ import com.example.localization.AppLanguage
 import com.example.ui.BirrTapRoutes
 
 object GoatNotificationHelper {
-    const val CHANNEL_DAILY_TASKS = "goat_daily_tasks_channel"
-    const val CHANNEL_TRANSACTIONS = "goat_transactions_channel"
-    const val CHANNEL_APP_UPDATES = "goat_app_updates_channel"
-    const val CHANNEL_WELCOME = "goat_welcome_alerts_channel"
+    // Versioned channel IDs ensure all devices get IMPORTANCE_HIGH + device default notification sound
+    const val CHANNEL_DAILY_TASKS = "goat_daily_tasks_channel_v2"
+    const val CHANNEL_TRANSACTIONS = "goat_transactions_channel_v2"
+    const val CHANNEL_APP_UPDATES = "goat_app_updates_channel_v2"
+    const val CHANNEL_WELCOME = "goat_welcome_alerts_channel_v2"
+    const val CHANNEL_ALERTS = "goat_instant_alerts_channel_v2"
     const val EXTRA_NAV_ROUTE = "goat_nav_route"
+
+    private const val LEGACY_CHANNEL_DAILY_TASKS = "goat_daily_tasks_channel"
+    private const val LEGACY_CHANNEL_TRANSACTIONS = "goat_transactions_channel"
+    private const val LEGACY_CHANNEL_APP_UPDATES = "goat_app_updates_channel"
+    private const val LEGACY_CHANNEL_WELCOME = "goat_welcome_alerts_channel"
 
     private const val DAILY_REMINDER_NOTIFICATION_ID = 1001
     private const val APP_UPDATE_NOTIFICATION_ID = 1002
     private const val WELCOME_NOTIFICATION_ID = 1003
     private const val RECOVERY_PASSWORD_NOTIFICATION_ID = 1004
 
+    private fun defaultNotificationSoundUri(): Uri =
+        RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
+
     fun ensureChannels(context: Context) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
             ?: return
 
-        val tasksChannel = NotificationChannel(
-            CHANNEL_DAILY_TASKS,
-            "Daily Task Reminders",
-            NotificationManager.IMPORTANCE_DEFAULT,
-        ).apply {
-            description = "Daily reminders to claim your GOAT check-in streak and daily coin tasks."
+        // Clean up legacy v1 channels so system notification settings stay tidy
+        runCatching {
+            manager.deleteNotificationChannel(LEGACY_CHANNEL_DAILY_TASKS)
+            manager.deleteNotificationChannel(LEGACY_CHANNEL_TRANSACTIONS)
+            manager.deleteNotificationChannel(LEGACY_CHANNEL_APP_UPDATES)
+            manager.deleteNotificationChannel(LEGACY_CHANNEL_WELCOME)
         }
 
-        val transactionsChannel = NotificationChannel(
-            CHANNEL_TRANSACTIONS,
-            "Exchange & Transfer Alerts",
+        val soundUri = defaultNotificationSoundUri()
+        val soundAttributes = AudioAttributes.Builder()
+            .setUsage(AudioAttributes.USAGE_NOTIFICATION)
+            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+            .build()
+
+        fun buildHighPriorityChannel(
+            id: String,
+            name: String,
+            desc: String,
+        ): NotificationChannel = NotificationChannel(
+            id,
+            name,
             NotificationManager.IMPORTANCE_HIGH,
         ).apply {
-            description = "Instant updates when your GOAT Coin exchanges, recharges, or bank transfers are processed."
+            description = desc
+            setSound(soundUri, soundAttributes)
+            enableVibration(true)
+            enableLights(true)
         }
 
-        val updatesChannel = NotificationChannel(
-            CHANNEL_APP_UPDATES,
-            "App Updates",
-            NotificationManager.IMPORTANCE_HIGH,
-        ).apply {
-            description = "Alerts when a new version of GOAT is ready to install."
-        }
+        val tasksChannel = buildHighPriorityChannel(
+            id = CHANNEL_DAILY_TASKS,
+            name = "Daily Task Reminders",
+            desc = "Daily reminders to claim your GOAT check-in streak and daily coin tasks.",
+        )
 
-        val welcomeChannel = NotificationChannel(
-            CHANNEL_WELCOME,
-            "GOAT Welcome & Status Alerts",
-            NotificationManager.IMPORTANCE_HIGH,
-        ).apply {
-            description = "Instant confirmation alerts when GOAT push notifications are enabled."
-        }
+        val transactionsChannel = buildHighPriorityChannel(
+            id = CHANNEL_TRANSACTIONS,
+            name = "Exchange & Transfer Alerts",
+            desc = "Instant updates when your GOAT Coin exchanges, recharges, or bank transfers are processed.",
+        )
+
+        val updatesChannel = buildHighPriorityChannel(
+            id = CHANNEL_APP_UPDATES,
+            name = "App Updates",
+            desc = "Alerts when a new version of GOAT is ready to install.",
+        )
+
+        val welcomeChannel = buildHighPriorityChannel(
+            id = CHANNEL_WELCOME,
+            name = "GOAT Welcome & Status Alerts",
+            desc = "Instant confirmation alerts and recovery notifications from GOAT.",
+        )
+
+        val alertsChannel = buildHighPriorityChannel(
+            id = CHANNEL_ALERTS,
+            name = "Wallet & VIP Alerts",
+            desc = "Instant push alerts for Purchase Wallet balance, VIP level upgrades, and rewards.",
+        )
 
         manager.createNotificationChannel(tasksChannel)
         manager.createNotificationChannel(transactionsChannel)
         manager.createNotificationChannel(updatesChannel)
         manager.createNotificationChannel(welcomeChannel)
+        manager.createNotificationChannel(alertsChannel)
     }
 
     fun hasNotificationPermission(context: Context): Boolean {
@@ -81,6 +122,48 @@ object GoatNotificationHelper {
             true
         }
         return runtimeGranted && NotificationManagerCompat.from(context).areNotificationsEnabled()
+    }
+
+    /**
+     * Fires an immediate heads-up Android push notification using the device's default
+     * notification sound (e.g., insufficient Purchase Wallet balance, VIP upgrade alerts, rewards).
+     * Returns true if posted, or false if notification permission is not granted.
+     */
+    fun showInstantAlertNotification(
+        context: Context,
+        title: String,
+        message: String,
+        targetRoute: String = BirrTapRoutes.WALLET,
+        notificationId: Int = 4000 + ((System.currentTimeMillis() % 50_000L).toInt()),
+    ): Boolean {
+        if (!hasNotificationPermission(context)) return false
+        ensureChannels(context)
+
+        val pendingIntent = buildLaunchPendingIntent(
+            context = context,
+            route = targetRoute,
+            requestCode = notificationId,
+        )
+
+        val notification = NotificationCompat.Builder(context, CHANNEL_ALERTS)
+            .setSmallIcon(R.drawable.ic_notification_coin)
+            .setContentTitle(title)
+            .setContentText(message)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(message))
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setCategory(NotificationCompat.CATEGORY_MESSAGE)
+            .setSound(defaultNotificationSoundUri())
+            .setDefaults(NotificationCompat.DEFAULT_ALL)
+            .setAutoCancel(true)
+            .setContentIntent(pendingIntent)
+            .build()
+
+        return try {
+            NotificationManagerCompat.from(context).notify(notificationId, notification)
+            true
+        } catch (_: SecurityException) {
+            false
+        }
     }
 
     fun showNotificationsEnabledWelcome(
@@ -114,6 +197,7 @@ object GoatNotificationHelper {
             .setContentText(body)
             .setStyle(NotificationCompat.BigTextStyle().bigText(body))
             .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setSound(defaultNotificationSoundUri())
             .setDefaults(NotificationCompat.DEFAULT_ALL)
             .setAutoCancel(true)
             .setContentIntent(pendingIntent)
@@ -161,6 +245,7 @@ object GoatNotificationHelper {
             .setStyle(NotificationCompat.BigTextStyle().bigText(body))
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+            .setSound(defaultNotificationSoundUri())
             .setDefaults(NotificationCompat.DEFAULT_ALL)
             .setAutoCancel(true)
             .setContentIntent(pendingIntent)
@@ -214,7 +299,9 @@ object GoatNotificationHelper {
             .setContentTitle(title)
             .setContentText(body)
             .setStyle(NotificationCompat.BigTextStyle().bigText(body))
-            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setSound(defaultNotificationSoundUri())
+            .setDefaults(NotificationCompat.DEFAULT_ALL)
             .setAutoCancel(true)
             .setContentIntent(pendingIntent)
             .build()
@@ -337,6 +424,8 @@ object GoatNotificationHelper {
             .setContentText(body)
             .setStyle(NotificationCompat.BigTextStyle().bigText(body))
             .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setSound(defaultNotificationSoundUri())
+            .setDefaults(NotificationCompat.DEFAULT_ALL)
             .setAutoCancel(true)
             .setContentIntent(pendingIntent)
             .build()
@@ -380,6 +469,8 @@ object GoatNotificationHelper {
             .setContentText(body)
             .setStyle(NotificationCompat.BigTextStyle().bigText(body))
             .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setSound(defaultNotificationSoundUri())
+            .setDefaults(NotificationCompat.DEFAULT_ALL)
             .setAutoCancel(true)
             .setContentIntent(pendingIntent)
             .build()

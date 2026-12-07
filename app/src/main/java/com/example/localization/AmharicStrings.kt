@@ -346,7 +346,7 @@ object AmharicStrings : AppStrings {
     }
 
     override val inviteShareCardTitle = "ጓደኞችን ይጋብዙ እና የAPK ሊንክ ያጋሩ"
-    override val inviteShareCardSubtitle = "ስምዎ እና ስልክ ቁጥርዎ በጋባዥ ኮድዎ ውስጥ ተካቷል"
+    override val inviteShareCardSubtitle = "የጋባዥ ኮድዎን ያጋሩ እና በእያንዳንዱ ጓደኛ +5 GOAT ሳንቲም ያግኙ"
     override val inviteBonusCoinsBadge: (Int) -> String = { coins -> "+$coins ሳንቲም" }
     override val personalInviterCodeLabel = "የእርስዎ የግል ጋባዥ ኮድ"
     override val encodedInviterSummary: (String, String) -> String = { name, phone -> "የተካተተ፡ $name • $phone" }
