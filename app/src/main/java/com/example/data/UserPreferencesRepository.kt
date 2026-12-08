@@ -51,6 +51,7 @@ data class UserPreferences(
     val inviterGiftCodeGeneratedOnce: Boolean = false,
     val inviterCodeCopyCount: Int = 0,
     val assignedUserRank: Int = 0,
+    val leaderboardAnchorEpochDay: Long = 0L,
 ) {
     val hasRegisteredAccount: Boolean
         get() = registeredPhone.isNotBlank() && registeredPasswordHash.isNotBlank()
@@ -96,6 +97,7 @@ class UserPreferencesRepository(private val context: Context) {
         val INVITER_GIFT_CODE_GENERATED_ONCE = booleanPreferencesKey("inviter_gift_code_generated_once")
         val INVITER_CODE_COPY_COUNT = intPreferencesKey("inviter_code_copy_count")
         val ASSIGNED_USER_RANK = intPreferencesKey("assigned_user_rank")
+        val LEADERBOARD_ANCHOR_EPOCH_DAY = longPreferencesKey("leaderboard_anchor_epoch_day")
     }
 
     private val detectedIso: String by lazy {
@@ -138,6 +140,7 @@ class UserPreferencesRepository(private val context: Context) {
                 !prefs[Keys.GENERATED_GIFT_CODE_FOR_INVITER].isNullOrBlank(),
             inviterCodeCopyCount = (prefs[Keys.INVITER_CODE_COPY_COUNT] ?: 0).coerceAtLeast(0),
             assignedUserRank = (prefs[Keys.ASSIGNED_USER_RANK] ?: 0).coerceAtLeast(0),
+            leaderboardAnchorEpochDay = (prefs[Keys.LEADERBOARD_ANCHOR_EPOCH_DAY] ?: 0L).coerceAtLeast(0L),
         )
     }.catch {
         emit(UserPreferences())
@@ -255,6 +258,16 @@ class UserPreferencesRepository(private val context: Context) {
         context.goatDataStore.edit { prefs ->
             val current = (prefs[Keys.INVITER_CODE_COPY_COUNT] ?: 0).coerceAtLeast(minFloor.coerceAtLeast(0))
             prefs[Keys.INVITER_CODE_COPY_COUNT] = current + 1
+        }
+    }
+
+    suspend fun ensureLeaderboardAnchorEpochDay(todayEpochDay: Long) {
+        if (todayEpochDay <= 0L) return
+        context.goatDataStore.edit { prefs ->
+            val existing = prefs[Keys.LEADERBOARD_ANCHOR_EPOCH_DAY] ?: 0L
+            if (existing <= 0L) {
+                prefs[Keys.LEADERBOARD_ANCHOR_EPOCH_DAY] = todayEpochDay
+            }
         }
     }
 

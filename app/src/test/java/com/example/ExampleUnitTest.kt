@@ -430,76 +430,99 @@ class ExampleUnitTest {
     }
 
     @Test
-    fun leaderboardTop200Realistic_spans2000000To1000EtbWithSmoothTransition() {
+    fun leaderboardTop1000Realistic_spans2000000To1000EtbAndIncreasesDaily() {
         val et = CountryRegistry.byIso("ET")
         val peers = LeaderboardLeagueData.defaultElitePeers()
-        assertEquals(200, peers.size)
-        assertEquals(200, peers.map { it.displayName }.toSet().size)
+        assertEquals(1_000, peers.size)
+        assertEquals(1_000, peers.map { it.displayName }.toSet().size)
 
-        // #1 earns 2,000,000 ETB (200,000 coins) and #200 earns 1,000 ETB (100 coins)
+        // Day 0 baseline: #1 starts at 2,000,000 ETB (200,000 coins) and #1,000 starts at 1,000 ETB (100 coins)
         assertEquals(2_000_000.0, peers.first().allTimeCoins * et.currencyPerCoin, 0.001)
         assertEquals(1_000.0, peers.last().allTimeCoins * et.currencyPerCoin, 0.001)
 
-        // Smooth monotonic non-increasing transition from #1 down to #200 with no sudden cliff at #200
+        // Smooth monotonic non-increasing transition from #1 down to #1,000
         for (i in 0 until peers.size - 1) {
             assertTrue(
                 "All-time earnings must transition smoothly downward at index $i",
                 peers[i].allTimeCoins >= peers[i + 1].allTimeCoins,
             )
         }
-        // Top 56 All-Time still exceed 250,000 ETB (> 25,000 coins)
-        assertTrue(peers[55].allTimeCoins * et.currencyPerCoin > 250_000.0)
-        // Bottom transition (#199 -> #200) is realistic (close to 1,000 ETB, not jumping from 250,000 ETB)
-        assertTrue(peers[198].allTimeCoins * et.currencyPerCoin in 1_010.0..1_200.0)
+        // Bottom transition (#999 -> #1,000) is realistic (close to 1,000 ETB)
+        assertTrue(peers[998].allTimeCoins * et.currencyPerCoin in 1_005.0..1_100.0)
         // Weekly and Today also span down to 1,000 ETB (100 coins)
         assertEquals(100, peers.minOf { it.weeklyCoins })
         assertEquals(100, peers.minOf { it.todayCoins })
 
-        // Across two 15-minute buckets, peers remain within [1,000 ETB .. 2,000,000 ETB], #200 stays at 1,000 ETB,
-        // and nearby ranks shift naturally
-        val t1 = 1_800_000_000_000L
-        val t2 = t1 + 15L * 60L * 1000L
+        // Verify STRICT daily income growth across Day 0 -> Day 1 -> Day 2 -> Day 7 for sampled ranks
+        // (#1, #10, #250, #500, #1,000) across All-Time (1), Weekly (2), and Today (3)
+        val anchorEpochDay = 20_795L
+        val day0Millis = anchorEpochDay * LeaderboardLeagueData.MILLIS_PER_DAY + 6L * 3_600_000L
+        val day1Millis = day0Millis + LeaderboardLeagueData.MILLIS_PER_DAY
+        val day2Millis = day0Millis + 2L * LeaderboardLeagueData.MILLIS_PER_DAY
+        val day7Millis = day0Millis + 7L * LeaderboardLeagueData.MILLIS_PER_DAY
+
+        val sampleIndices = listOf(0, 9, 249, 499, 999)
+        for (filterSalt in listOf(1, 2, 3)) {
+            for (idx in sampleIndices) {
+                val p = peers[idx]
+                val base = when (filterSalt) {
+                    1 -> p.allTimeCoins
+                    2 -> p.weeklyCoins
+                    else -> p.todayCoins
+                }
+                val c0 = LeaderboardLeagueData.liveAdjustedEliteCoins(base, idx + 1, filterSalt, day0Millis, anchorEpochDay)
+                val c1 = LeaderboardLeagueData.liveAdjustedEliteCoins(base, idx + 1, filterSalt, day1Millis, anchorEpochDay)
+                val c2 = LeaderboardLeagueData.liveAdjustedEliteCoins(base, idx + 1, filterSalt, day2Millis, anchorEpochDay)
+                val c7 = LeaderboardLeagueData.liveAdjustedEliteCoins(base, idx + 1, filterSalt, day7Millis, anchorEpochDay)
+                assertTrue("Peer #$idx (filter $filterSalt) must increase Day 0 -> Day 1 ($c0 -> $c1)", c1 > c0)
+                assertTrue("Peer #$idx (filter $filterSalt) must increase Day 1 -> Day 2 ($c1 -> $c2)", c2 > c1)
+                assertTrue("Peer #$idx (filter $filterSalt) must increase Day 2 -> Day 7 ($c2 -> $c7)", c7 > c2)
+            }
+        }
+
+        // Across two 15-minute buckets, nearby ranks shift naturally while remaining >= floor
+        val t1 = day1Millis
+        val t2 = day1Millis + LeaderboardLeagueData.LIVE_BUCKET_MILLIS
         val orderAtT1 = peers.mapIndexed { idx, p ->
-            p.displayName to LeaderboardLeagueData.liveAdjustedEliteCoins(p.allTimeCoins, idx + 1, 1, t1)
+            p.displayName to LeaderboardLeagueData.liveAdjustedEliteCoins(p.allTimeCoins, idx + 1, 1, t1, anchorEpochDay)
         }.sortedByDescending { it.second }
         val orderAtT2 = peers.mapIndexed { idx, p ->
-            p.displayName to LeaderboardLeagueData.liveAdjustedEliteCoins(p.allTimeCoins, idx + 1, 1, t2)
+            p.displayName to LeaderboardLeagueData.liveAdjustedEliteCoins(p.allTimeCoins, idx + 1, 1, t2, anchorEpochDay)
         }.sortedByDescending { it.second }
 
-        assertEquals(100, orderAtT1.last().second)
-        assertEquals(100, orderAtT2.last().second)
-        assertTrue(orderAtT1.all { (_, coins) -> coins in 100..200_000 })
-        assertTrue(orderAtT2.all { (_, coins) -> coins in 100..200_000 })
-        assertFalse("Top 200 rankings should shift naturally over time", orderAtT1.map { it.first } == orderAtT2.map { it.first })
+        assertTrue(orderAtT1.all { (_, coins) -> coins >= 100 })
+        assertTrue(orderAtT2.all { (_, coins) -> coins >= 100 })
+        assertTrue("Top earner on Day 1 must exceed Day 0 baseline of 200,000 coins", orderAtT1.first().second > 200_000)
+        assertFalse("Top 1,000 rankings should shift naturally over time", orderAtT1.map { it.first } == orderAtT2.map { it.first })
     }
 
     @Test
     fun inviterCode_silentlyEncodesInviterRankAndCopyCountForRealisticRanking() {
-        // Inviter A is rank #201 (right after Top 200) and copies their code 1st time -> Invitee B gets #202
+        // Inviter A is rank #1,001 (right after Top 1,000) and copies their code 1st time -> Invitee B gets #1,002
         val codeCopy1 = InviteGiftCodeEngine.generateInviterCode(
             inviterName = "Abebe Kebede",
             inviterPhone = "0911223344",
-            inviterRank = 201,
+            inviterRank = 1_001,
             copyCount = 1,
         )
         val decodedB = InviteGiftCodeEngine.decodeInviterCode(codeCopy1, "0922334455") as InviterCodeDecodeResult.Valid
-        assertEquals(201, decodedB.info.inviterRank)
+        assertEquals(1_001, decodedB.info.inviterRank)
         assertEquals(1, decodedB.info.inviterCopyCount)
-        assertEquals(202, decodedB.info.assignedInviteeRank)
+        assertEquals(1_002, decodedB.info.assignedInviteeRank)
 
-        // Inviter A copies their code 5th time -> Invitee C gets #206 (201 + 5)
+        // Inviter A copies their code 5th time -> Invitee C gets #1,006 (1,001 + 5)
         val codeCopy5 = InviteGiftCodeEngine.generateInviterCode(
             inviterName = "Abebe Kebede",
             inviterPhone = "0911223344",
-            inviterRank = 201,
+            inviterRank = 1_001,
             copyCount = 5,
         )
         val decodedC = InviteGiftCodeEngine.decodeInviterCode(codeCopy5, "0933445566") as InviterCodeDecodeResult.Valid
-        assertEquals(201, decodedC.info.inviterRank)
+        assertEquals(1_001, decodedC.info.inviterRank)
         assertEquals(5, decodedC.info.inviterCopyCount)
-        assertEquals(206, decodedC.info.assignedInviteeRank)
+        assertEquals(1_006, decodedC.info.assignedInviteeRank)
 
-        // Multi-level referral: Invitee C (#206) copies their own code 3rd time -> Invitee D gets #209 (206 + 3)
+        // Multi-level referral: Invitee C (#1,006) copies their own code 3rd time -> Invitee D gets #1,009 (1,006 + 3)
         val codeFromC = InviteGiftCodeEngine.generateInviterCode(
             inviterName = "Sara Tesfaye",
             inviterPhone = "0933445566",
@@ -507,11 +530,11 @@ class ExampleUnitTest {
             copyCount = 3,
         )
         val decodedD = InviteGiftCodeEngine.decodeInviterCode(codeFromC, "0944556677") as InviterCodeDecodeResult.Valid
-        assertEquals(206, decodedD.info.inviterRank)
+        assertEquals(1_006, decodedD.info.inviterRank)
         assertEquals(3, decodedD.info.inviterCopyCount)
-        assertEquals(209, decodedD.info.assignedInviteeRank)
+        assertEquals(1_009, decodedD.info.assignedInviteeRank)
 
-        // Even if an invalid rank <= 200 is passed, invited users NEVER enter #1..#200
+        // Even if an invalid rank <= 1,000 is passed, invited users NEVER enter #1..#1,000
         val clampedCode = InviteGiftCodeEngine.generateInviterCode(
             inviterName = "Test User",
             inviterPhone = "0955667788",
@@ -519,8 +542,8 @@ class ExampleUnitTest {
             copyCount = 2,
         )
         val decodedClamped = InviteGiftCodeEngine.decodeInviterCode(clampedCode, "0966778899") as InviterCodeDecodeResult.Valid
-        assertEquals(201, decodedClamped.info.inviterRank)
-        assertEquals(203, decodedClamped.info.assignedInviteeRank)
+        assertEquals(1_001, decodedClamped.info.inviterRank)
+        assertEquals(1_003, decodedClamped.info.assignedInviteeRank)
     }
 
     @Test

@@ -115,13 +115,16 @@ class BirrTapRepository(
                 )
             )
         }
+        val todayEpochDay = System.currentTimeMillis() / com.example.domain.LeaderboardLeagueData.MILLIS_PER_DAY
+        preferencesRepository.ensureLeaderboardAnchorEpochDay(todayEpochDay)
+
         val peerCount = dao.countLeaderboardPeers()
         val minPeerCoins = dao.minLeaderboardAllTimeCoins()
         val maxPeerCoins = dao.maxLeaderboardAllTimeCoins()
         if (
             peerCount != com.example.domain.LeaderboardLeagueData.ELITE_TOP_COUNT ||
-            minPeerCoins != com.example.domain.LeaderboardLeagueData.TOP_200_FLOOR_COINS ||
-            maxPeerCoins < com.example.domain.LeaderboardLeagueData.TOP_200_CEILING_COINS - 5_000
+            minPeerCoins != com.example.domain.LeaderboardLeagueData.TOP_1000_FLOOR_COINS ||
+            maxPeerCoins < com.example.domain.LeaderboardLeagueData.TOP_1000_CEILING_COINS - 5_000
         ) {
             dao.replaceLeaderboardPeersTransaction(defaultLocalLeaguePeers())
         }

@@ -16,7 +16,9 @@ import com.example.data.UserProfileEntity
 import com.example.data.VipMoneyTransferEntity
 import com.example.data.VipTransferSettleOutcome
 import com.example.data.WalletTransactionEntity
+import com.example.domain.BirrTapConfig
 import com.example.domain.CountryRegistry
+import com.example.domain.LeaderboardLeagueData
 import com.example.domain.PaymentProvider
 import com.example.domain.SupportedCountry
 import com.example.BuildConfig
@@ -27,6 +29,7 @@ import com.example.update.InAppUpdateDownloadState
 import com.example.update.InstallLaunchResult
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -94,6 +97,9 @@ class BirrTapViewModel(
 ) : ViewModel() {
 
     private val leaderboardFilterFlow = MutableStateFlow(LeaderboardFilter.ALL_TIME)
+    private val leaderboardTimeBucketFlow = MutableStateFlow(
+        System.currentTimeMillis() / LeaderboardLeagueData.LIVE_BUCKET_MILLIS
+    )
     private val coinEarnedEventFlow = MutableStateFlow(0 to 1)
     private val latestReceiptFlow = MutableStateFlow<WalletTransactionEntity?>(null)
     private val updateStatusFlow = MutableStateFlow<AppUpdateStatus>(AppUpdateStatus.Idle)
@@ -151,7 +157,7 @@ class BirrTapViewModel(
 
     private val extrasFlow = combine(
         repository.observeClaimedTasksToday(),
-        leaderboardFilterFlow,
+        combine(leaderboardFilterFlow, leaderboardTimeBucketFlow) { filter, _ -> filter },
         coinEarnedEventFlow,
         latestReceiptFlow,
         combine(
@@ -199,6 +205,7 @@ class BirrTapViewModel(
             user = effectiveProfile,
             filter = extras.filter,
             assignedUserRank = core.preferences.assignedUserRank,
+            anchorEpochDay = core.preferences.leaderboardAnchorEpochDay,
         )
         val userIndex = ranked.indexOfFirst { it.isCurrentUser }
         val userEntry = ranked.getOrNull(userIndex)
@@ -273,6 +280,15 @@ class BirrTapViewModel(
                 if (coinsEarned > 0) {
                     val prev = coinEarnedEventFlow.value.first
                     coinEarnedEventFlow.value = (prev + 1) to coinsEarned
+                }
+            }
+        }
+        viewModelScope.launch {
+            while (true) {
+                delay(60_000L)
+                val bucket = System.currentTimeMillis() / LeaderboardLeagueData.LIVE_BUCKET_MILLIS
+                if (leaderboardTimeBucketFlow.value != bucket) {
+                    leaderboardTimeBucketFlow.value = bucket
                 }
             }
         }
@@ -1057,6 +1073,7 @@ class BirrTapViewModel(
         user: UserProfileEntity,
         filter: LeaderboardFilter,
         assignedUserRank: Int,
+        anchorEpochDay: Long,
     ): List<LeaderboardEntry> {
         val nowMillis = System.currentTimeMillis()
         val filterSalt = when (filter) {
@@ -1064,31 +1081,32 @@ class BirrTapViewModel(
             LeaderboardFilter.WEEKLY -> 2
             LeaderboardFilter.TODAY -> 3
         }
-        val eliteSource = if (peers.size >= com.example.domain.LeaderboardLeagueData.ELITE_TOP_COUNT) {
-            peers.take(com.example.domain.LeaderboardLeagueData.ELITE_TOP_COUNT)
+        val eliteSource = if (peers.size >= LeaderboardLeagueData.ELITE_TOP_COUNT) {
+            peers.take(LeaderboardLeagueData.ELITE_TOP_COUNT)
         } else {
-            com.example.domain.LeaderboardLeagueData.defaultElitePeers()
+            LeaderboardLeagueData.defaultElitePeers()
         }
 
-        // Build the 200 realistic peers spanning 2,000,000 ETB down to 1,000 ETB
+        // Build the 1,000 realistic peers whose incomes increase daily
         val livePeers = eliteSource.mapIndexed { idx, peer ->
             val baseCoins = when (filter) {
                 LeaderboardFilter.ALL_TIME -> peer.allTimeCoins
                 LeaderboardFilter.WEEKLY -> peer.weeklyCoins
                 LeaderboardFilter.TODAY -> peer.todayCoins
             }
-            val liveCoins = com.example.domain.LeaderboardLeagueData.liveAdjustedEliteCoins(
+            val liveCoins = LeaderboardLeagueData.liveAdjustedEliteCoins(
                 baseCoins = baseCoins,
                 peerSeed = (peer.id.takeIf { it > 0 } ?: (idx + 1)),
                 filterSalt = filterSalt,
                 nowMillis = nowMillis,
+                anchorEpochDay = anchorEpochDay,
             )
             LeaderboardEntry(
                 rank = 0,
                 displayName = peer.displayName,
                 avatarColorLong = peer.avatarColorLong,
                 coins = liveCoins,
-                totalTaps = maxOf(peer.totalTaps, liveCoins.toLong() * 50L),
+                totalTaps = maxOf(peer.totalTaps, liveCoins.toLong() * BirrTapConfig.TAPS_PER_COIN.toLong()),
                 isCurrentUser = false,
             )
         }
@@ -1099,8 +1117,10 @@ class BirrTapViewModel(
             LeaderboardFilter.TODAY -> user.dailyCoinsEarned
         }
 
-        // Any user earning strictly above 1,000 ETB (> 100 GOAT Coins) enters the Top 200 list
-        return if (userCoins > com.example.domain.LeaderboardLeagueData.TOP_200_FLOOR_COINS) {
+        val lowestEliteCoins = livePeers.minOfOrNull { it.coins } ?: LeaderboardLeagueData.TOP_1000_FLOOR_COINS
+
+        // Any user earning strictly above the #1,000 earner enters the Top 1,000 list at their real rank
+        return if (userCoins > lowestEliteCoins) {
             val currentUserRaw = LeaderboardEntry(
                 rank = 0,
                 displayName = user.displayName,
@@ -1115,18 +1135,18 @@ class BirrTapViewModel(
                         .thenByDescending { it.isCurrentUser }
                         .thenByDescending { it.totalTaps }
                 )
-                .take(com.example.domain.LeaderboardLeagueData.ELITE_TOP_COUNT)
+                .take(LeaderboardLeagueData.ELITE_TOP_COUNT)
                 .mapIndexed { index, entry -> entry.copy(rank = index + 1) }
         } else {
-            val top200 = livePeers
+            val top1000 = livePeers
                 .sortedWith(
                     compareByDescending<LeaderboardEntry> { it.coins }
                         .thenByDescending { it.totalTaps }
                 )
-                .take(com.example.domain.LeaderboardLeagueData.ELITE_TOP_COUNT)
+                .take(LeaderboardLeagueData.ELITE_TOP_COUNT)
                 .mapIndexed { index, entry -> entry.copy(rank = index + 1) }
 
-            val resolvedUserRank = maxOf(top200.size + 1, assignedUserRank)
+            val resolvedUserRank = maxOf(top1000.size + 1, assignedUserRank)
             val currentUserEntry = LeaderboardEntry(
                 rank = resolvedUserRank,
                 displayName = user.displayName,
@@ -1135,7 +1155,7 @@ class BirrTapViewModel(
                 totalTaps = user.totalTaps,
                 isCurrentUser = true,
             )
-            top200 + currentUserEntry
+            top1000 + currentUserEntry
         }
     }
 
