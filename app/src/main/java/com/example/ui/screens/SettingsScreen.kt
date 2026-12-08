@@ -675,31 +675,33 @@ fun SettingsScreen(
                             testTag = "transaction_alerts_switch",
                         )
 
-                        OutlinedButton(
-                            onClick = {
-                                onSendTestReminder()
-                                testReminderSent = true
-                            },
-                            shape = RoundedCornerShape(14.dp),
-                            border = BorderStroke(1.5.dp, extended.emeraldText),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .defaultMinSize(minHeight = 48.dp)
-                                .testTag("send_test_reminder_button"),
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.NotificationsActive,
-                                contentDescription = null,
-                                tint = extended.emeraldText,
-                                modifier = Modifier.size(18.dp),
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(
-                                text = if (testReminderSent) strings.testNotificationSentToast else strings.testNotificationCta,
-                                style = MaterialTheme.typography.labelLarge,
-                                fontWeight = FontWeight.Bold,
-                                color = extended.emeraldText,
-                            )
+                        if (uiState.isAdmin) {
+                            OutlinedButton(
+                                onClick = {
+                                    onSendTestReminder()
+                                    testReminderSent = true
+                                },
+                                shape = RoundedCornerShape(14.dp),
+                                border = BorderStroke(1.5.dp, extended.emeraldText),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .defaultMinSize(minHeight = 48.dp)
+                                    .testTag("send_test_reminder_button"),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.NotificationsActive,
+                                    contentDescription = null,
+                                    tint = extended.emeraldText,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    text = if (testReminderSent) strings.testNotificationSentToast else strings.testNotificationCta,
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.Bold,
+                                    color = extended.emeraldText,
+                                )
+                            }
                         }
                     }
                 }

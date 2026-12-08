@@ -984,10 +984,12 @@ private fun BirrTapNavHost(
                 },
                 onSelectReminderHour = viewModel::setReminderHour,
                 onSendTestReminder = {
-                    if (!hasNotificationPermission) {
-                        onRequestNotificationPermission()
+                    if (uiState.isAdmin) {
+                        if (!hasNotificationPermission) {
+                            onRequestNotificationPermission()
+                        }
+                        viewModel.sendTestDailyReminder()
                     }
-                    viewModel.sendTestDailyReminder()
                 },
                 onToggleAutoCheckUpdates = viewModel::setAutoCheckUpdates,
                 onCheckForUpdates = { viewModel.checkForAppUpdate(isAutoCheck = false) },
