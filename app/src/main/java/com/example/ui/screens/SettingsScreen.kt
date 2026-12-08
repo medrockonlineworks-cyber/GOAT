@@ -36,9 +36,11 @@ import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.NotificationsOff
+import androidx.compose.material.icons.rounded.PictureAsPdf
 import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.ReceiptLong
 import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Vibration
 import androidx.compose.material.icons.rounded.VolumeUp
 import androidx.compose.material3.AlertDialog
@@ -68,6 +70,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -77,6 +80,8 @@ import com.example.domain.PaymentCatalog
 import com.example.localization.AppLanguage
 import com.example.localization.LocalStrings
 import com.example.ui.BirrTapUiState
+import com.example.ui.components.GoatGuidePdfHelper
+import com.example.ui.components.GoatGuidePdfViewerDialog
 import com.example.ui.components.ProviderMonogramBadge
 import com.example.ui.components.UserAvatarCircle
 import com.example.ui.components.formatWholeNumber
@@ -119,6 +124,7 @@ fun SettingsScreen(
     onLogout: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val context = LocalContext.current
     val strings = LocalStrings.current
     val extended = LocalBirrTapColors.current
     val profile = uiState.profile
@@ -126,6 +132,7 @@ fun SettingsScreen(
     val country = uiState.activeCountry
 
     var showEditProfileDialog by remember { mutableStateOf(false) }
+    var showGuidePdfViewer by remember { mutableStateOf(false) }
     var testReminderSent by remember { mutableStateOf(false) }
 
     Box(
@@ -724,6 +731,114 @@ fun SettingsScreen(
                 )
             }
 
+            // Help & Complete App Guide (PDF) Card — accessible to all users
+            item(key = "app_guide_pdf_card") {
+                SectionHeader(title = "How GOAT Works (PDF Guide)")
+                Spacer(modifier = Modifier.height(8.dp))
+                Card(
+                    shape = RoundedCornerShape(22.dp),
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    ),
+                    border = BorderStroke(1.dp, extended.gold.copy(alpha = 0.35f)),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier
+                                    .size(44.dp)
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(extended.gold.copy(alpha = 0.16f)),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.PictureAsPdf,
+                                    contentDescription = null,
+                                    tint = extended.gold,
+                                    modifier = Modifier.size(24.dp),
+                                )
+                            }
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "GOAT Complete Guide (PDF)",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                )
+                                Text(
+                                    text = "Step-by-step manual covering Registration, Tap-Tap, Games, VIP Levels, Invitation & Gift Bonus, Wallet, and Withdrawal.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            Button(
+                                onClick = { showGuidePdfViewer = true },
+                                shape = RoundedCornerShape(14.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = extended.gold,
+                                    contentColor = extended.onGold,
+                                ),
+                                modifier = Modifier
+                                    .weight(1.25f)
+                                    .defaultMinSize(minHeight = 48.dp)
+                                    .testTag("settings_view_guide_pdf_button"),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.PictureAsPdf,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = "Read Guide PDF",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                            OutlinedButton(
+                                onClick = { GoatGuidePdfHelper.shareGuidePdf(context) },
+                                shape = RoundedCornerShape(14.dp),
+                                border = BorderStroke(1.5.dp, extended.emeraldText),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .defaultMinSize(minHeight = 48.dp)
+                                    .testTag("settings_share_guide_pdf_button"),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Share,
+                                    contentDescription = null,
+                                    tint = extended.emeraldText,
+                                    modifier = Modifier.size(17.dp),
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = "Share PDF",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.Bold,
+                                    color = extended.emeraldText,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
             // Admin Verification Console (exclusively visible to authenticated Admin account)
             if (uiState.isAdmin) {
                 item(key = "admin_console_card") {
@@ -938,6 +1053,12 @@ fun SettingsScreen(
                 onUpdateProfile(name, color)
                 showEditProfileDialog = false
             },
+        )
+    }
+
+    if (showGuidePdfViewer) {
+        GoatGuidePdfViewerDialog(
+            onDismiss = { showGuidePdfViewer = false },
         )
     }
 
