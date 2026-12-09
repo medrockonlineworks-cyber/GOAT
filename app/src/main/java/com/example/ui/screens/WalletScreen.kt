@@ -205,6 +205,7 @@ fun WalletScreen(
     onNavigateToLevels: () -> Unit = {},
     onDismissReceipt: () -> Unit,
     modifier: Modifier = Modifier,
+    initialWalletModeName: String = "RECHARGE",
 ) {
     val context = LocalContext.current
     val strings = LocalStrings.current
@@ -213,7 +214,11 @@ fun WalletScreen(
     val country = uiState.activeCountry
     val isAutoCountry = uiState.preferences.isAutoDetectedCountry
 
-    var walletMode by remember { mutableStateOf(WalletMode.RECHARGE) }
+    var walletMode by remember(initialWalletModeName) {
+        mutableStateOf(
+            WalletMode.entries.firstOrNull { it.name == initialWalletModeName } ?: WalletMode.RECHARGE,
+        )
+    }
     var rechargeSubTab by remember { mutableStateOf(RechargeWithdrawSubTab.NOW) }
     var withdrawSubTab by remember { mutableStateOf(RechargeWithdrawSubTab.NOW) }
     var selectedCategory by remember { mutableStateOf(PaymentCategory.LOCAL_COUNTRY) }

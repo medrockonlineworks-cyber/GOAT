@@ -81,6 +81,7 @@ import com.example.domain.PaymentCatalog
 import com.example.localization.AppLanguage
 import com.example.localization.LocalStrings
 import com.example.ui.BirrTapUiState
+import com.example.ui.audio.LocalTapSoundEngine
 import com.example.ui.components.GoatGuidePdfHelper
 import com.example.ui.components.GoatGuidePdfViewerDialog
 import com.example.ui.components.GoatGuideStrings
@@ -129,6 +130,7 @@ fun SettingsScreen(
 ) {
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
+    val sharedSoundEngine = LocalTapSoundEngine.current
     val strings = LocalStrings.current
     val extended = LocalBirrTapColors.current
     val profile = uiState.profile
@@ -817,7 +819,7 @@ fun SettingsScreen(
                             OutlinedButton(
                                 onClick = {
                                     coroutineScope.launch {
-                                        GoatGuidePdfHelper.shareGuidePdf(context, prefs.language)
+                                        GoatGuidePdfHelper.shareGuidePdf(context, prefs.language, sharedSoundEngine)
                                     }
                                 },
                                 shape = RoundedCornerShape(14.dp),

@@ -85,6 +85,7 @@ fun TasksLevelsScreen(
     onNavigateToWallet: () -> Unit,
     onDismissReceipt: () -> Unit,
     modifier: Modifier = Modifier,
+    initialShowVipLevels: Boolean = false,
 ) {
     val context = LocalContext.current
     val strings = LocalStrings.current
@@ -97,7 +98,9 @@ fun TasksLevelsScreen(
     val country = uiState.activeCountry
     val currentLevelSpec = LevelCatalog.forLevel(profile.currentLevel)
 
-    var selectedTab by remember { mutableStateOf(TasksHubTab.DAILY_TASKS) }
+    var selectedTab by remember(initialShowVipLevels) {
+        mutableStateOf(if (initialShowVipLevels) TasksHubTab.VIP_LEVELS else TasksHubTab.DAILY_TASKS)
+    }
     var feedbackBanner by remember { mutableStateOf<String?>(null) }
     var pendingPushAlert by remember { mutableStateOf<Triple<String, String, String>?>(null) }
 

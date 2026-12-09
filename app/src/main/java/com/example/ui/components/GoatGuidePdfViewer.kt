@@ -65,6 +65,8 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.FileProvider
 import com.example.localization.AppLanguage
+import com.example.ui.audio.LocalTapSoundEngine
+import com.example.ui.audio.TapSoundEngine
 import com.example.ui.theme.LocalBirrTapColors
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -76,13 +78,19 @@ object GoatGuidePdfHelper {
     suspend fun prepareGuidePdfFile(
         context: Context,
         language: AppLanguage,
-    ): File? = GoatGuidePdfGenerator.generateGuidePdf(context, language)
+        sharedSoundEngine: TapSoundEngine? = null,
+    ): File? = GoatGuidePdfGenerator.generateGuidePdf(
+        context = context,
+        language = language,
+        sharedSoundEngine = sharedSoundEngine,
+    )
 
     suspend fun shareGuidePdf(
         context: Context,
         language: AppLanguage,
+        sharedSoundEngine: TapSoundEngine? = null,
     ): Boolean {
-        val pdfFile = prepareGuidePdfFile(context, language) ?: return false
+        val pdfFile = prepareGuidePdfFile(context, language, sharedSoundEngine) ?: return false
         val copy = GoatGuideStrings.forLanguage(language)
         return withContext(Dispatchers.Main) {
             runCatching {
@@ -111,8 +119,9 @@ object GoatGuidePdfHelper {
     suspend fun openGuidePdfExternally(
         context: Context,
         language: AppLanguage,
+        sharedSoundEngine: TapSoundEngine? = null,
     ): Boolean {
-        val pdfFile = prepareGuidePdfFile(context, language) ?: return false
+        val pdfFile = prepareGuidePdfFile(context, language, sharedSoundEngine) ?: return false
         val opened = withContext(Dispatchers.Main) {
             runCatching {
                 val uri = FileProvider.getUriForFile(
@@ -129,34 +138,37 @@ object GoatGuidePdfHelper {
                 true
             }.getOrDefault(false)
         }
-        return if (opened) true else shareGuidePdf(context, language)
+        return if (opened) true else shareGuidePdf(context, language, sharedSoundEngine)
     }
 
     suspend fun renderPdfPages(
         context: Context,
         language: AppLanguage,
-    ): List<Bitmap> = withContext(Dispatchers.IO) {
-        val pdfFile = prepareGuidePdfFile(context, language) ?: return@withContext emptyList()
-        val rendered = mutableListOf<Bitmap>()
-        runCatching {
-            ParcelFileDescriptor.open(pdfFile, ParcelFileDescriptor.MODE_READ_ONLY).use { pfd ->
-                PdfRenderer(pfd).use { renderer ->
-                    val targetWidth = 1320
-                    for (index in 0 until renderer.pageCount) {
-                        renderer.openPage(index).use { page ->
-                            val scale = targetWidth.toFloat() / page.width.coerceAtLeast(1).toFloat()
-                            val widthPx = targetWidth
-                            val heightPx = (page.height * scale).toInt().coerceAtLeast(1)
-                            val bitmap = Bitmap.createBitmap(widthPx, heightPx, Bitmap.Config.ARGB_8888)
-                            Canvas(bitmap).drawColor(AndroidColor.WHITE)
-                            page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
-                            rendered.add(bitmap)
+        sharedSoundEngine: TapSoundEngine? = null,
+    ): List<Bitmap> {
+        val pdfFile = prepareGuidePdfFile(context, language, sharedSoundEngine) ?: return emptyList()
+        return withContext(Dispatchers.IO) {
+            val rendered = mutableListOf<Bitmap>()
+            runCatching {
+                ParcelFileDescriptor.open(pdfFile, ParcelFileDescriptor.MODE_READ_ONLY).use { pfd ->
+                    PdfRenderer(pfd).use { renderer ->
+                        val targetWidth = 1320
+                        for (index in 0 until renderer.pageCount) {
+                            renderer.openPage(index).use { page ->
+                                val scale = targetWidth.toFloat() / page.width.coerceAtLeast(1).toFloat()
+                                val widthPx = targetWidth
+                                val heightPx = (page.height * scale).toInt().coerceAtLeast(1)
+                                val bitmap = Bitmap.createBitmap(widthPx, heightPx, Bitmap.Config.ARGB_8888)
+                                Canvas(bitmap).drawColor(AndroidColor.WHITE)
+                                page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                                rendered.add(bitmap)
+                            }
                         }
                     }
                 }
             }
+            rendered
         }
-        rendered
     }
 }
 
@@ -167,6 +179,7 @@ fun GoatGuidePdfViewerDialog(
 ) {
     val context = LocalContext.current
     val extended = LocalBirrTapColors.current
+    val sharedSoundEngine = LocalTapSoundEngine.current
     val coroutineScope = rememberCoroutineScope()
 
     var selectedLanguage by remember(initialLanguage) { mutableStateOf(initialLanguage) }
@@ -180,7 +193,7 @@ fun GoatGuidePdfViewerDialog(
         isLoading = true
         loadError = false
         val previousPages = pages
-        val rendered = GoatGuidePdfHelper.renderPdfPages(context, selectedLanguage)
+        val rendered = GoatGuidePdfHelper.renderPdfPages(context, selectedLanguage, sharedSoundEngine)
         pages = rendered
         previousPages.forEach { bmp ->
             if (!bmp.isRecycled) bmp.recycle()
@@ -268,7 +281,7 @@ fun GoatGuidePdfViewerDialog(
                             IconButton(
                                 onClick = {
                                     coroutineScope.launch {
-                                        GoatGuidePdfHelper.openGuidePdfExternally(context, selectedLanguage)
+                                        GoatGuidePdfHelper.openGuidePdfExternally(context, selectedLanguage, sharedSoundEngine)
                                     }
                                 },
                                 modifier = Modifier.testTag("guide_pdf_open_external_button"),
@@ -282,7 +295,7 @@ fun GoatGuidePdfViewerDialog(
                             IconButton(
                                 onClick = {
                                     coroutineScope.launch {
-                                        GoatGuidePdfHelper.shareGuidePdf(context, selectedLanguage)
+                                        GoatGuidePdfHelper.shareGuidePdf(context, selectedLanguage, sharedSoundEngine)
                                     }
                                 },
                                 modifier = Modifier.testTag("guide_pdf_share_button"),
