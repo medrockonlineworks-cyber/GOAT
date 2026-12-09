@@ -2,6 +2,7 @@ package com.example.ui.components
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.LinearGradient
@@ -16,6 +17,7 @@ import android.graphics.pdf.PdfDocument
 import android.text.Layout
 import android.text.StaticLayout
 import android.text.TextPaint
+import com.example.R
 import com.example.localization.AppLanguage
 import com.example.localization.stringsFor
 import com.example.ui.audio.TapSoundEngine
@@ -43,7 +45,7 @@ object GoatGuidePdfGenerator {
     private const val TOTAL_PAGES = 7
     private const val MARGIN = 32f
     private const val CONTENT_W = PAGE_W - (MARGIN * 2f)
-    private const val GUIDE_PDF_VERSION = 8
+    private const val GUIDE_PDF_VERSION = 9
 
     private data class ScreenshotCalloutArrow(
         val stepNumber: Int,
@@ -53,6 +55,12 @@ object GoatGuidePdfGenerator {
         val labelX: Float,
         val labelY: Float,
         val accentColor: Int,
+    )
+
+    private data class ArrowNumberBadge(
+        val stepNumber: Int,
+        val normX: Float,
+        val normY: Float,
     )
 
     private val ARROW_CORAL = Color.parseColor("#FF4D4F")
@@ -106,7 +114,10 @@ object GoatGuidePdfGenerator {
             )
         }.getOrDefault(emptyMap())
 
-        val missingKeys = GuideScreenShotKey.entries.filterTo(LinkedHashSet()) { it !in githubScreenshots }
+        // WALLET_RECHARGE uses the 4 official annotated Recharge step screenshots bundled in drawable-nodpi
+        val missingKeys = GuideScreenShotKey.entries.filterTo(LinkedHashSet()) {
+            it != GuideScreenShotKey.WALLET_RECHARGE && it !in githubScreenshots
+        }
         val liveCaptures = if (missingKeys.isNotEmpty()) {
             runCatching {
                 GoatGuideApkScreenCapturer.captureAllScreens(
@@ -138,6 +149,7 @@ object GoatGuidePdfGenerator {
         }
 
         return withContext(Dispatchers.IO) {
+            val rechargeStepBitmaps = loadRechargeStepBitmaps(context)
             try {
                 runCatching {
                     val copy = GoatGuideStrings.forLanguage(language)
@@ -171,7 +183,7 @@ object GoatGuidePdfGenerator {
                         drawPage6WalletEcosystemAndRecharge(
                             doc,
                             copy,
-                            screenshots[GuideScreenShotKey.WALLET_RECHARGE],
+                            rechargeStepBitmaps,
                         )
                         drawPage7WithdrawAndSettings(
                             doc,
@@ -199,7 +211,26 @@ object GoatGuidePdfGenerator {
                 screenshots.values.forEach { asset ->
                     if (!asset.bitmap.isRecycled) asset.bitmap.recycle()
                 }
+                rechargeStepBitmaps.forEach { bmp ->
+                    if (bmp != null && !bmp.isRecycled) bmp.recycle()
+                }
             }
+        }
+    }
+
+    private fun loadRechargeStepBitmaps(context: Context): List<Bitmap?> {
+        val resIds = listOf(
+            R.drawable.guide_recharge_1,
+            R.drawable.guide_recharge_2,
+            R.drawable.guide_recharge_3,
+            R.drawable.guide_recharge_4,
+        )
+        val opts = BitmapFactory.Options().apply {
+            inPreferredConfig = Bitmap.Config.ARGB_8888
+            inScaled = false
+        }
+        return resIds.map { resId ->
+            runCatching { BitmapFactory.decodeResource(context.resources, resId, opts) }.getOrNull()
         }
     }
 
@@ -857,12 +888,12 @@ object GoatGuidePdfGenerator {
     }
 
     // =========================================================================
-    // PAGE 6: 3-Wallet Architecture + Detailed How to Recharge (CBE, 4 Arrows)
+    // PAGE 6: 3-Wallet Architecture + 4-Screen Numbered How to Recharge (CBE, Customer Service Only)
     // =========================================================================
     private fun drawPage6WalletEcosystemAndRecharge(
         doc: PdfDocument,
         copy: GoatGuideCopy,
-        rechargeScreenshot: GuideScreenshotAsset?,
+        rechargeStepBitmaps: List<Bitmap?>,
     ) {
         val page = doc.startPage(PdfDocument.PageInfo.Builder(PAGE_W, PAGE_H, 6).create())
         val c = page.canvas
@@ -870,13 +901,13 @@ object GoatGuidePdfGenerator {
         drawPageBackground(c)
         drawSubPageHeader(c, copy)
 
-        var y = 38f
+        var y = 36f
         y = drawSectionHeader(c, copy.sec6Title, y, copy.isRtl)
 
-        // 3 Color-Coded Wallet Cards
-        val wGap = 9f
+        // 3 Color-Coded Wallet Cards (compact strip)
+        val wGap = 8f
         val wCardW = (CONTENT_W - wGap * 2f) / 3f
-        val wCardH = 92f
+        val wCardH = 74f
         val wallets = listOf(
             Triple(copy.wallet1Title, copy.wallet1Body, GOLD_DEEP),
             Triple(copy.wallet2Title, copy.wallet2Body, EMERALD),
@@ -886,135 +917,282 @@ object GoatGuidePdfGenerator {
             val wx = MARGIN + idx * (wCardW + wGap)
             val wr = RectF(wx, y, wx + wCardW, y + wCardH)
             drawElevatedCard(c, wr, CARD_WHITE, BORDER_LIGHT)
-            c.drawRoundRect(RectF(wx, y, wx + wCardW, y + 20f), 8f, 8f, fillPaint(accent))
-            drawCenteredSingleLine(c, wTitle, wr.centerX(), y + 13.5f, 7.9f, Color.WHITE, bold = true)
-            drawWrappedText(c, wBody, wx + 8f, y + 26f, wCardW - 16f, 7.7f, TEXT_DARK, bold = false, isRtl = copy.isRtl)
+            c.drawRoundRect(RectF(wx, y, wx + wCardW, y + 18f), 8f, 8f, fillPaint(accent))
+            drawCenteredSingleLine(c, wTitle, wr.centerX(), y + 12f, 7.6f, Color.WHITE, bold = true)
+            drawWrappedText(c, wBody, wx + 7f, y + 22f, wCardW - 14f, 7.1f, TEXT_DARK, bold = false, isRtl = copy.isRtl)
         }
-        y += wCardH + 16f
+        y += wCardH + 8f
 
-        // Section 6C: Detailed Step-by-Step How to Recharge (CBE) + 4-Arrow Screenshot
-        y = drawSectionHeader(c, "6C. ${appStrings.walletTabRecharge} — ${copy.rechargeTitle}", y, copy.isRtl)
-        val recCardRect = RectF(MARGIN, y, MARGIN + CONTENT_W, 792f)
-        drawElevatedCard(c, recCardRect, CARD_WHITE, ROYAL_BLUE)
-
-        val phoneW = 190f
-        val phoneH = (recCardRect.height() - 32f).coerceAtMost(428f)
-        val phoneLeft = MARGIN + 14f
-        val phoneTop = y + 14f
-
-        if (rechargeScreenshot != null && !rechargeScreenshot.bitmap.isRecycled) {
-            val anchors = rechargeScreenshot.measuredAnchors
-            val (navX, navY) = anchors["nav_wallet"] ?: (0.875f to 0.968f)
-            val (recX, recY) = anchors["wallet_mode_recharge"] ?: (0.13f to 0.095f)
-            val (csX, csY) = anchors["recharge_cs_link"] ?: (0.48f to 0.50f)
-            val (cbeX, cbeY) = anchors["provider_recharge_cbe"] ?: (0.50f to 0.83f)
-
-            drawPhoneScreenshotFrame(
-                c = c,
-                asset = rechargeScreenshot,
-                frameRect = RectF(phoneLeft, phoneTop, phoneLeft + phoneW, phoneTop + phoneH),
-                badgeText = "GOAT • RECHARGE",
-                arrows = listOf(
-                    ScreenshotCalloutArrow(
-                        stepNumber = 1,
-                        label = appStrings.navWallet,
-                        targetX = navX,
-                        targetY = navY,
-                        labelX = 0.42f,
-                        labelY = (navY - 0.065f).coerceIn(0.84f, 0.91f),
-                        accentColor = ARROW_CORAL,
-                    ),
-                    ScreenshotCalloutArrow(
-                        stepNumber = 2,
-                        label = appStrings.walletTabRecharge,
-                        targetX = recX,
-                        targetY = recY,
-                        labelX = 0.58f,
-                        labelY = (recY + 0.060f).coerceIn(0.12f, 0.20f),
-                        accentColor = ARROW_GOLD,
-                    ),
-                    ScreenshotCalloutArrow(
-                        stepNumber = 3,
-                        label = copy.rechargeCustomerServiceLabel,
-                        targetX = csX,
-                        targetY = csY,
-                        labelX = 0.50f,
-                        labelY = (csY - 0.095f).coerceIn(0.28f, 0.58f),
-                        accentColor = ARROW_CYAN,
-                    ),
-                    ScreenshotCalloutArrow(
-                        stepNumber = 4,
-                        label = "CBE • 500+ ETB",
-                        targetX = cbeX,
-                        targetY = cbeY,
-                        labelX = 0.50f,
-                        labelY = (cbeY - 0.095f).coerceIn(0.64f, 0.78f),
-                        accentColor = ARROW_EMERALD,
-                    ),
-                ),
-            )
-        }
-
-        val rightX = phoneLeft + phoneW + 18f
-        val rightW = recCardRect.right - rightX - 14f
-        var ry = y + 14f
-
-        // Customer Service Deposit Account Highlight Card (STRICTLY NO HARDCODED BANK ACCOUNT!)
-        val bankBox = RectF(rightX, ry, rightX + rightW, ry + 86f)
-        c.drawRoundRect(bankBox, 10f, 10f, fillPaint(NAVY_DARK))
-        c.drawRoundRect(bankBox, 10f, 10f, strokePaint(GOLD, 1.3f))
-        drawCenteredSingleLine(c, "COMMERCIAL BANK OF ETHIOPIA (CBE)", bankBox.centerX(), bankBox.top + 17f, 8.0f, GOLD, bold = true)
-        drawWrappedText(
+        // Customer Service Deposit Account Notice Banner (STRICTLY NO HARDCODED BANK ACCOUNT!)
+        val csBarH = 38f
+        val csBar = RectF(MARGIN, y, MARGIN + CONTENT_W, y + csBarH)
+        c.drawRoundRect(csBar, 9f, 9f, fillPaint(NAVY_DARK))
+        c.drawRoundRect(csBar, 9f, 9f, strokePaint(GOLD, 1.2f))
+        drawCenteredSingleLine(
             c,
-            copy.rechargeCustomerServiceNotice,
-            bankBox.left + 12f,
-            bankBox.top + 23f,
-            bankBox.width() - 24f,
-            8.2f,
+            "${copy.rechargeCustomerServiceNotice}  •  ${appStrings.rechargeRuleTitle("500 ETB")}",
+            csBar.centerX(),
+            csBar.top + 15f,
+            7.7f,
             Color.WHITE,
             bold = true,
-            align = Layout.Alignment.ALIGN_CENTER,
-            isRtl = copy.isRtl,
         )
-        drawCenteredSingleLine(c, ReceiptImageUtils.SUPPORT_TELEGRAM_URL, bankBox.centerX(), bankBox.top + 61f, 9.5f, ARROW_CYAN, bold = true)
-        drawCenteredSingleLine(c, appStrings.rechargeRuleTitle("500 ETB"), bankBox.centerX(), bankBox.top + 76f, 7.6f, Color.parseColor("#CBD5E1"), bold = true)
-        ry += 98f
-
-        // 4 Numbered Recharge Steps Matching the 4 Screenshot Arrows 1-to-1
-        ry = drawNumberedStepRows(
-            c = c,
-            startX = rightX,
-            startY = ry,
-            width = rightW,
-            items = listOf(
-                Triple(1, appStrings.navWallet, "${appStrings.navWallet} → ${appStrings.walletTabRecharge}"),
-                Triple(2, appStrings.walletTabRecharge, "${appStrings.rechargeNowTab} • ${appStrings.rechargeRuleTitle("500 ETB")}"),
-                Triple(3, copy.rechargeCustomerServiceLabel, "${copy.rechargeCustomerServiceNotice} (${ReceiptImageUtils.SUPPORT_TELEGRAM_URL})"),
-                Triple(4, "CBE • ${appStrings.rechargeStep2Title}", copy.rechargeBody),
-            ),
-            colors = listOf(ARROW_CORAL, GOLD_DEEP, ROYAL_BLUE, EMERALD),
-            isRtl = copy.isRtl,
-        )
-
-        // Purchase Wallet Note Callout at Bottom Right
-        val noteTop = (ry + 4f).coerceAtMost(recCardRect.bottom - 58f)
-        val noteRect = RectF(rightX, noteTop, rightX + rightW, recCardRect.bottom - 14f)
-        c.drawRoundRect(noteRect, 8f, 8f, fillPaint(EMERALD_SOFT_BG))
-        c.drawRoundRect(noteRect, 8f, 8f, strokePaint(EMERALD, 1f))
-        drawWrappedText(
+        drawCenteredSingleLine(
             c,
-            appStrings.rechargeMustExchangeBanner("ETB"),
-            noteRect.left + 10f,
-            noteRect.top + 8f,
-            noteRect.width() - 20f,
-            7.8f,
-            Color.parseColor("#0B5E3E"),
+            "${copy.rechargeCustomerServiceLabel}:  ${ReceiptImageUtils.SUPPORT_TELEGRAM_URL}",
+            csBar.centerX(),
+            csBar.top + 30f,
+            8.4f,
+            ARROW_CYAN,
             bold = true,
-            isRtl = copy.isRtl,
         )
+        y += csBarH + 10f
+
+        // Section 6C: 4-Screen Step-by-Step Recharge Guide (User's exact 4 images with numbered arrows 1-10)
+        y = drawSectionHeader(c, "6C. ${appStrings.walletTabRecharge} — ${copy.rechargeTitle}", y, copy.isRtl)
+
+        val colGap = 10f
+        val rowGap = 10f
+        val cellW = (CONTENT_W - colGap) / 2f
+        val cellH = ((792f - y) - rowGap) / 2f
+
+        data class RechargePanelSpec(
+            val bitmap: Bitmap?,
+            val badgeText: String,
+            val accentColor: Int,
+            val arrowNumbers: List<ArrowNumberBadge>,
+            val legendItems: List<Pair<Int, String>>,
+        )
+
+        val panels = listOf(
+            // Screen 1: Wallet (1) -> Recharge (2)
+            RechargePanelSpec(
+                bitmap = rechargeStepBitmaps.getOrNull(0),
+                badgeText = "STEP 1 • ${appStrings.walletTabRecharge.uppercase()}",
+                accentColor = GOLD_DEEP,
+                arrowNumbers = listOf(
+                    ArrowNumberBadge(1, 0.569f, 0.814f),
+                    ArrowNumberBadge(2, 0.389f, 0.105f),
+                ),
+                legendItems = listOf(
+                    1 to appStrings.navWallet,
+                    2 to "${appStrings.walletTabRecharge} (${appStrings.rechargeNowTab})",
+                ),
+            ),
+            // Screen 2: Select Commercial Bank of Ethiopia (3)
+            RechargePanelSpec(
+                bitmap = rechargeStepBitmaps.getOrNull(1),
+                badgeText = "STEP 2 • CBE BANK",
+                accentColor = EMERALD,
+                arrowNumbers = listOf(
+                    ArrowNumberBadge(3, 0.529f, 0.610f),
+                ),
+                legendItems = listOf(
+                    3 to "CBE (${appStrings.rechargeRuleTitle("500 ETB")})",
+                ),
+            ),
+            // Screen 3: Amount (4) -> FT Code (5) -> Upload Receipt (6) -> Submit (7)
+            RechargePanelSpec(
+                bitmap = rechargeStepBitmaps.getOrNull(2),
+                badgeText = "STEP 3 • TRANSFER PROOF",
+                accentColor = ROYAL_BLUE,
+                arrowNumbers = listOf(
+                    ArrowNumberBadge(4, 0.650f, 0.130f),
+                    ArrowNumberBadge(5, 0.860f, 0.324f),
+                    ArrowNumberBadge(6, 0.869f, 0.560f),
+                    ArrowNumberBadge(7, 0.419f, 0.789f),
+                ),
+                legendItems = listOf(
+                    4 to appStrings.rechargeAmountLabel("ETB"),
+                    5 to "FT Code / Ref ID",
+                    6 to "Receipt Screenshot",
+                    7 to appStrings.rechargeStep2Title,
+                ),
+            ),
+            // Screen 4: Pending (8) -> Verification Code XXXXX-XXXXX (9) -> Approve (10)
+            RechargePanelSpec(
+                bitmap = rechargeStepBitmaps.getOrNull(3),
+                badgeText = "STEP 4 • ${appStrings.walletSubTabPending.uppercase()}",
+                accentColor = PURPLE,
+                arrowNumbers = listOf(
+                    ArrowNumberBadge(8, 0.414f, 0.185f),
+                    ArrowNumberBadge(9, 0.254f, 0.714f),
+                    ArrowNumberBadge(10, 0.719f, 0.714f),
+                ),
+                legendItems = listOf(
+                    8 to appStrings.walletSubTabPending,
+                    9 to "Code (XXXXX-XXXXX)",
+                    10 to appStrings.purchaseWalletRechargeOnlyNote,
+                ),
+            ),
+        )
+
+        panels.forEachIndexed { idx, spec ->
+            val col = idx % 2
+            val row = idx / 2
+            val left = MARGIN + col * (cellW + colGap)
+            val top = y + row * (cellH + rowGap)
+            val cardRect = RectF(left, top, left + cellW, top + cellH)
+            drawElevatedCard(c, cardRect, CARD_WHITE, spec.accentColor)
+
+            // Left side of cell: Phone Frame with user's exact Recharge image + ONLY numbered badges on red arrows
+            val phoneH = cellH - 18f
+            val phoneW = (phoneH * 0.535f).coerceAtMost(138f)
+            val phoneRect = RectF(left + 8f, top + 8f, left + 8f + phoneW, top + 8f + phoneH)
+            if (spec.bitmap != null && !spec.bitmap.isRecycled) {
+                drawNumberedArrowPhoneFrame(
+                    c = c,
+                    screenshot = spec.bitmap,
+                    frameRect = phoneRect,
+                    badgeText = spec.badgeText,
+                    arrowNumbers = spec.arrowNumbers,
+                )
+            }
+
+            // Right side of cell: Clean numbered legend matching the arrow numbers on that screen
+            val textX = phoneRect.right + 9f
+            val textW = cardRect.right - textX - 8f
+            var ty = top + 12f
+
+            // Screen step header pill
+            val pillRect = RectF(textX, ty, textX + textW, ty + 18f)
+            c.drawRoundRect(pillRect, 6f, 6f, fillPaint(NAVY_DARK))
+            drawCenteredSingleLine(c, spec.badgeText, pillRect.centerX(), pillRect.centerY() + 2.5f, 6.8f, GOLD, bold = true)
+            ty += 25f
+
+            spec.legendItems.forEach { (num, desc) ->
+                if (ty < cardRect.bottom - 16f) {
+                    val cx = textX + 8.5f
+                    val cy = ty + 7.5f
+                    c.drawCircle(cx, cy, 8f, fillPaint(ARROW_GOLD))
+                    c.drawCircle(cx, cy, 8f, strokePaint(NAVY_DARK, 1.1f))
+                    drawCenteredSingleLine(c, "$num", cx, cy + 2.8f, 7.6f, NAVY_DARK, bold = true)
+                    val h = drawWrappedText(
+                        c,
+                        desc,
+                        textX + 21f,
+                        ty + 1f,
+                        textW - 21f,
+                        7.4f,
+                        TEXT_DARK,
+                        bold = true,
+                        isRtl = copy.isRtl,
+                    )
+                    ty += maxOf(h, 15f) + 8f
+                }
+            }
+
+            // Extra Customer Service reminder on Cards 1 & 2 where there is generous breathing room
+            if (idx == 0 || idx == 1) {
+                val tipTop = (ty + 4f).coerceAtMost(cardRect.bottom - 62f)
+                if (tipTop < cardRect.bottom - 24f) {
+                    val tipRect = RectF(textX, tipTop, textX + textW, cardRect.bottom - 10f)
+                    c.drawRoundRect(tipRect, 6f, 6f, fillPaint(GOLD_SOFT_BG))
+                    c.drawRoundRect(tipRect, 6f, 6f, strokePaint(GOLD_DEEP, 0.8f))
+                    val tipText = if (idx == 0) {
+                        "${copy.rechargeCustomerServiceLabel}:\n${ReceiptImageUtils.SUPPORT_TELEGRAM_URL}"
+                    } else {
+                        copy.rechargeCustomerServiceNotice
+                    }
+                    drawWrappedText(
+                        c,
+                        tipText,
+                        tipRect.left + 6f,
+                        tipRect.top + 6f,
+                        tipRect.width() - 12f,
+                        6.8f,
+                        Color.parseColor("#6B4700"),
+                        bold = true,
+                        isRtl = copy.isRtl,
+                    )
+                }
+            }
+        }
 
         drawFooter(c, copy, 6, TOTAL_PAGES)
         doc.finishPage(page)
+    }
+
+    /**
+     * Renders a user-provided screenshot that already contains red guide arrows inside a sleek
+     * smartphone mockup frame and overlays ONLY clean numbered circular badges directly on each
+     * arrow (zero extra arrows or text clutter).
+     */
+    private fun drawNumberedArrowPhoneFrame(
+        c: Canvas,
+        screenshot: Bitmap,
+        frameRect: RectF,
+        badgeText: String,
+        arrowNumbers: List<ArrowNumberBadge>,
+    ) {
+        val outerRadius = 13f
+        val bezel = 3.8f
+        val topBezel = 9.5f
+        val bottomBezel = 9f
+
+        c.drawRoundRect(
+            RectF(frameRect.left + 2f, frameRect.top + 3f, frameRect.right + 2f, frameRect.bottom + 3f),
+            outerRadius,
+            outerRadius,
+            fillPaint(Color.argb(40, 11, 19, 32)),
+        )
+        c.drawRoundRect(frameRect, outerRadius, outerRadius, fillPaint(Color.parseColor("#0D1524")))
+        c.drawRoundRect(frameRect, outerRadius, outerRadius, strokePaint(GOLD, 1.2f))
+
+        val speakerW = frameRect.width() * 0.24f
+        c.drawRoundRect(
+            RectF(frameRect.centerX() - speakerW / 2f, frameRect.top + 3.6f, frameRect.centerX() + speakerW / 2f, frameRect.top + 5.8f),
+            1.8f, 1.8f, fillPaint(Color.parseColor("#2B3B54")),
+        )
+
+        val screenRect = RectF(
+            frameRect.left + bezel,
+            frameRect.top + topBezel,
+            frameRect.right - bezel,
+            frameRect.bottom - bottomBezel,
+        )
+        val screenPath = Path().apply {
+            addRoundRect(screenRect, 9f, 9f, Path.Direction.CW)
+        }
+
+        val bmpW = screenshot.width.coerceAtLeast(1)
+        val bmpH = screenshot.height.coerceAtLeast(1)
+        val srcRect = Rect(0, 0, bmpW, bmpH)
+        val bmpPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+
+        // Aspect-preserving fit inside screenRect so image & arrow coordinates remain 100% undistorted
+        val scale = minOf(screenRect.width() / bmpW.toFloat(), screenRect.height() / bmpH.toFloat())
+        val drawW = bmpW * scale
+        val drawH = bmpH * scale
+        val dx = screenRect.left + (screenRect.width() - drawW) / 2f
+        val dy = screenRect.top + (screenRect.height() - drawH) / 2f
+        val drawRect = RectF(dx, dy, dx + drawW, dy + drawH)
+
+        c.save()
+        c.clipPath(screenPath)
+        c.drawRect(screenRect, fillPaint(NAVY_DARK))
+        c.drawBitmap(screenshot, srcRect, drawRect, bmpPaint)
+        arrowNumbers.forEach { badge ->
+            val bx = drawRect.left + drawRect.width() * badge.normX
+            val by = drawRect.top + drawRect.height() * badge.normY
+            val r = (drawRect.width() * 0.082f).coerceIn(8.5f, 11.2f)
+            // Subtle drop shadow + high-contrast white ring + bright gold circle + crisp navy digit
+            c.drawCircle(bx + 1f, by + 1.4f, r + 1.4f, fillPaint(Color.argb(145, 0, 0, 0)))
+            c.drawCircle(bx, by, r + 1.5f, fillPaint(Color.WHITE))
+            c.drawCircle(bx, by, r, fillPaint(ARROW_GOLD))
+            c.drawCircle(bx, by, r, strokePaint(NAVY_DARK, 1.0f))
+            val fontSize = if (badge.stepNumber >= 10) r * 1.02f else r * 1.18f
+            drawCenteredSingleLine(c, "${badge.stepNumber}", bx, by + fontSize * 0.35f, fontSize, NAVY_DARK, bold = true)
+        }
+        c.restore()
+
+        c.drawRoundRect(screenRect, 9f, 9f, strokePaint(Color.argb(80, 255, 255, 255), 0.6f))
+
+        val homeW = frameRect.width() * 0.30f
+        c.drawRoundRect(
+            RectF(frameRect.centerX() - homeW / 2f, frameRect.bottom - 5.0f, frameRect.centerX() + homeW / 2f, frameRect.bottom - 3.0f),
+            1.4f, 1.4f, fillPaint(Color.parseColor("#556A8A")),
+        )
     }
 
     // =========================================================================
