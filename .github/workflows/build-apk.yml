@@ -152,6 +152,27 @@ jobs:
             fi
           } >> "$GITHUB_STEP_SUMMARY"
 
+      - name: Bundle PDF guide screenshots from guide-screenshots folder
+        run: |
+          mkdir -p app/src/main/assets/guide-screenshots
+          SHOT_COUNT=0
+          if [ -d guide-screenshots ]; then
+            while IFS= read -r -d '' shot_file; do
+              base_name="$(basename "$shot_file")"
+              lower_name="$(printf '%s' "$base_name" | tr '[:upper:]' '[:lower:]')"
+              cp -f "$shot_file" "app/src/main/assets/guide-screenshots/$lower_name"
+              SHOT_COUNT=$((SHOT_COUNT + 1))
+            done < <(find guide-screenshots -maxdepth 2 -type f \( -iname "*.png" -o -iname "*.jpg" -o -iname "*.jpeg" -o -iname "*.webp" \) -print0)
+          fi
+          echo "Bundled $SHOT_COUNT PDF guide screenshot(s) from guide-screenshots/ into APK assets."
+          {
+            echo "### Bundled GitHub PDF Guide Screenshots"
+            echo "- **Count:** ${SHOT_COUNT}"
+            if [ "$SHOT_COUNT" -gt 0 ]; then
+              ls -1 app/src/main/assets/guide-screenshots | sed 's/^/- `/;s/$/`/'
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
       - name: Build Debug APK
         run: >
           gradle :app:assembleDebug --no-daemon --stacktrace

@@ -93,6 +93,7 @@ enum class GuideScreenShotKey {
     GIFT_REDEEM,
     WALLET_EXCHANGE,
     WALLET_TRANSFER,
+    WALLET_RECHARGE,
     WALLET_WITHDRAW,
 }
 
@@ -120,7 +121,9 @@ object GoatGuideApkScreenCapturer {
         context: Context,
         language: AppLanguage,
         sharedSoundEngine: TapSoundEngine? = null,
+        keysToCapture: Set<GuideScreenShotKey> = GuideScreenShotKey.entries.toSet(),
     ): Map<GuideScreenShotKey, Bitmap> = withContext(Dispatchers.Main) {
+        if (keysToCapture.isEmpty()) return@withContext emptyMap()
         val activity = context.findActivity() ?: return@withContext emptyMap()
         val contentRoot = activity.window?.decorView?.findViewById<ViewGroup>(android.R.id.content)
             ?: return@withContext emptyMap()
@@ -302,7 +305,36 @@ object GoatGuideApkScreenCapturer {
                     )
                 }
             },
-            // 10. How to Withdraw (Wallet -> Withdraw tab, 0 pending tax orders)
+            // 10. How to Recharge (Wallet -> Recharge tab, tall 760dp so CBE deposit card is visible)
+            CaptureSpec(
+                key = GuideScreenShotKey.WALLET_RECHARGE,
+                heightDp = 760f,
+            ) {
+                GuidePhoneChromeShell(activeTabIndex = 3, language = language) {
+                    WalletScreen(
+                        uiState = sampleState,
+                        onSelectCountryOverride = {},
+                        onSubmitRecharge = { _, _, _, _, _, _, _ -> },
+                        onVerifyTransactionWithCode = { _, _, _, _ -> },
+                        onVerifyAnyPendingCode = { _, _, _, _ -> },
+                        onApplyInviterCode = { _, _, _ -> },
+                        onRecordInviterCodeCopy = {},
+                        onRedeemInviteGiftCode = { _, _, _ -> },
+                        onSubmitWithdrawalTaxProof = { _, _, _, _, _ -> },
+                        onSaveRegisteredWithdrawalAccount = { _, _, _ -> },
+                        onApproveRecharge = { _, _ -> },
+                        onRejectRecharge = { _, _ -> },
+                        onExchangeCoinsToCurrency = { _, _ -> },
+                        onExchangeCurrencyToCoins = { _, _ -> },
+                        onPurchaseTaps = { _, _, _ -> },
+                        onSubmitCurrencyWithdrawal = { _, _, _, _, _, _, _ -> },
+                        onDismissReceipt = {},
+                        initialWalletModeName = "RECHARGE",
+                        initialScrollIndex = 1,
+                    )
+                }
+            },
+            // 11. How to Withdraw (Wallet -> Withdraw tab, 0 pending tax orders)
             CaptureSpec(key = GuideScreenShotKey.WALLET_WITHDRAW) {
                 GuidePhoneChromeShell(activeTabIndex = 3, language = language) {
                     WalletScreen(
@@ -331,6 +363,7 @@ object GoatGuideApkScreenCapturer {
         )
 
         for (spec in specs) {
+            if (spec.key !in keysToCapture) continue
             val bmp = captureSingleComposable(
                 activity = activity,
                 contentRoot = contentRoot,

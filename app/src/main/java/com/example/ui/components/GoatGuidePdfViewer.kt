@@ -36,6 +36,7 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.PictureAsPdf
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -79,10 +80,12 @@ object GoatGuidePdfHelper {
         context: Context,
         language: AppLanguage,
         sharedSoundEngine: TapSoundEngine? = null,
+        forceRegenerate: Boolean = false,
     ): File? = GoatGuidePdfGenerator.generateGuidePdf(
         context = context,
         language = language,
         sharedSoundEngine = sharedSoundEngine,
+        forceRegenerate = forceRegenerate,
     )
 
     suspend fun shareGuidePdf(
@@ -145,8 +148,9 @@ object GoatGuidePdfHelper {
         context: Context,
         language: AppLanguage,
         sharedSoundEngine: TapSoundEngine? = null,
+        forceRegenerate: Boolean = false,
     ): List<Bitmap> {
-        val pdfFile = prepareGuidePdfFile(context, language, sharedSoundEngine) ?: return emptyList()
+        val pdfFile = prepareGuidePdfFile(context, language, sharedSoundEngine, forceRegenerate) ?: return emptyList()
         return withContext(Dispatchers.IO) {
             val rendered = mutableListOf<Bitmap>()
             runCatching {
@@ -188,12 +192,18 @@ fun GoatGuidePdfViewerDialog(
     var pages by remember { mutableStateOf<List<Bitmap>>(emptyList()) }
     var isLoading by remember { mutableStateOf(true) }
     var loadError by remember { mutableStateOf(false) }
+    var refreshNonce by remember { mutableStateOf(0) }
 
-    LaunchedEffect(selectedLanguage) {
+    LaunchedEffect(selectedLanguage, refreshNonce) {
         isLoading = true
         loadError = false
         val previousPages = pages
-        val rendered = GoatGuidePdfHelper.renderPdfPages(context, selectedLanguage, sharedSoundEngine)
+        val rendered = GoatGuidePdfHelper.renderPdfPages(
+            context = context,
+            language = selectedLanguage,
+            sharedSoundEngine = sharedSoundEngine,
+            forceRegenerate = refreshNonce > 0,
+        )
         pages = rendered
         previousPages.forEach { bmp ->
             if (!bmp.isRecycled) bmp.recycle()
@@ -276,6 +286,17 @@ fun GoatGuidePdfViewerDialog(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                            IconButton(
+                                onClick = { refreshNonce += 1 },
+                                enabled = !isLoading,
+                                modifier = Modifier.testTag("guide_pdf_refresh_button"),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Refresh,
+                                    contentDescription = "Refresh Guide",
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
                             IconButton(

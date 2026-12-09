@@ -29,8 +29,9 @@ import kotlin.math.hypot
 import kotlin.math.sin
 
 /**
- * Generates a 6-page visual step-by-step PDF user guide natively on Android using [PdfDocument],
- * [Canvas], 10 real live APK screenshots captured via [GoatGuideApkScreenCapturer], numbered
+ * Generates a 7-page visual step-by-step PDF user guide natively on Android using [PdfDocument],
+ * [Canvas], 11 real GOAT screenshots (loaded from GitHub `guide-screenshots/` when uploaded, with
+ * automatic fallback to live APK Compose captures via [GoatGuideApkScreenCapturer]), numbered
  * click-guide arrows with tap-target rings, smartphone frames, charts, and full Unicode/RTL text
  * shaping via [StaticLayout] for all 8 supported GOAT languages.
  *
@@ -39,10 +40,10 @@ import kotlin.math.sin
 object GoatGuidePdfGenerator {
     private const val PAGE_W = 595
     private const val PAGE_H = 842
-    private const val TOTAL_PAGES = 6
+    private const val TOTAL_PAGES = 7
     private const val MARGIN = 32f
     private const val CONTENT_W = PAGE_W - (MARGIN * 2f)
-    private const val GUIDE_PDF_VERSION = 6
+    private const val GUIDE_PDF_VERSION = 7
 
     private data class ScreenshotCalloutArrow(
         val stepNumber: Int,
@@ -84,18 +85,49 @@ object GoatGuidePdfGenerator {
         forceRegenerate: Boolean = false,
     ): File? {
         val guidesDir = File(context.cacheDir, "guides").apply { mkdirs() }
-        val outFile = File(guidesDir, "GOAT_Guide_${language.code}_v${GUIDE_PDF_VERSION}.pdf")
+        val remoteFingerprint = runCatching {
+            GoatGuideScreenshotLoader.resolveRemoteFingerprint(
+                context = context,
+                language = language,
+                forceRefresh = forceRegenerate,
+            )
+        }.getOrDefault("apk_live")
+
+        val outFile = File(guidesDir, "GOAT_Guide_${language.code}_v${GUIDE_PDF_VERSION}_${remoteFingerprint}.pdf")
         if (!forceRegenerate && outFile.exists() && outFile.length() > 16_000L) {
             return outFile
         }
 
-        val screenshots = runCatching {
-            GoatGuideApkScreenCapturer.captureAllScreens(
+        val githubScreenshots = runCatching {
+            GoatGuideScreenshotLoader.loadGithubOrBundledScreenshots(
                 context = context,
                 language = language,
-                sharedSoundEngine = sharedSoundEngine,
+                forceRefresh = forceRegenerate,
             )
         }.getOrDefault(emptyMap())
+
+        val missingKeys = GuideScreenShotKey.entries.filterTo(LinkedHashSet()) { it !in githubScreenshots }
+        val liveCaptures = if (missingKeys.isNotEmpty()) {
+            runCatching {
+                GoatGuideApkScreenCapturer.captureAllScreens(
+                    context = context,
+                    language = language,
+                    sharedSoundEngine = sharedSoundEngine,
+                    keysToCapture = missingKeys,
+                )
+            }.getOrDefault(emptyMap())
+        } else {
+            emptyMap()
+        }
+
+        val screenshots = LinkedHashMap<GuideScreenShotKey, GuideScreenshotAsset>().apply {
+            putAll(githubScreenshots)
+            liveCaptures.forEach { (k, bmp) ->
+                if (k !in this) {
+                    put(k, GuideScreenshotAsset(bitmap = bmp, fromGithub = false, skipAutoArrows = false))
+                }
+            }
+        }
 
         return withContext(Dispatchers.IO) {
             try {
@@ -128,11 +160,23 @@ object GoatGuidePdfGenerator {
                             screenshots[GuideScreenShotKey.WALLET_EXCHANGE],
                             screenshots[GuideScreenShotKey.WALLET_TRANSFER],
                         )
-                        drawPage6WalletWithdrawAndSettings(
+                        drawPage6WalletEcosystemAndRecharge(
+                            doc,
+                            copy,
+                            screenshots[GuideScreenShotKey.WALLET_RECHARGE],
+                        )
+                        drawPage7WithdrawAndSettings(
                             doc,
                             copy,
                             screenshots[GuideScreenShotKey.WALLET_WITHDRAW],
                         )
+
+                        // Clean up older cached versions for this language before writing
+                        guidesDir.listFiles()?.forEach { old ->
+                            if (old.name.startsWith("GOAT_Guide_${language.code}_") && old.name != outFile.name) {
+                                old.delete()
+                            }
+                        }
 
                         FileOutputStream(outFile).use { fos ->
                             doc.writeTo(fos)
@@ -144,8 +188,8 @@ object GoatGuidePdfGenerator {
                     outFile
                 }.getOrNull()
             } finally {
-                screenshots.values.forEach { bmp ->
-                    if (!bmp.isRecycled) bmp.recycle()
+                screenshots.values.forEach { asset ->
+                    if (!asset.bitmap.isRecycled) asset.bitmap.recycle()
                 }
             }
         }
@@ -157,7 +201,7 @@ object GoatGuidePdfGenerator {
     private fun drawPage1CoverAndRegistration(
         doc: PdfDocument,
         copy: GoatGuideCopy,
-        authScreenshot: Bitmap?,
+        authScreenshot: GuideScreenshotAsset?,
     ) {
         val page = doc.startPage(PdfDocument.PageInfo.Builder(PAGE_W, PAGE_H, 1).create())
         val c = page.canvas
@@ -237,7 +281,7 @@ object GoatGuidePdfGenerator {
         val authCardRect = RectF(MARGIN, authCardTop, MARGIN + CONTENT_W, 792f)
         drawElevatedCard(c, authCardRect, CARD_WHITE, BORDER_LIGHT)
 
-        val hasShot = authScreenshot != null && !authScreenshot.isRecycled
+        val hasShot = authScreenshot != null && !authScreenshot.bitmap.isRecycled
         val phoneW = 166f
         val phoneH = 358f
         val phoneLeft = authCardRect.right - phoneW - 12f
@@ -246,7 +290,7 @@ object GoatGuidePdfGenerator {
         if (hasShot) {
             drawPhoneScreenshotFrame(
                 c = c,
-                screenshot = authScreenshot!!,
+                asset = authScreenshot!!,
                 frameRect = RectF(phoneLeft, phoneTop, phoneLeft + phoneW, phoneTop + phoneH),
                 badgeText = "GOAT • REGISTER",
                 arrows = listOf(
@@ -346,8 +390,8 @@ object GoatGuidePdfGenerator {
     private fun drawPage2TapBoostAndGames(
         doc: PdfDocument,
         copy: GoatGuideCopy,
-        tapScreenshot: Bitmap?,
-        gamesScreenshot: Bitmap?,
+        tapScreenshot: GuideScreenshotAsset?,
+        gamesScreenshot: GuideScreenshotAsset?,
     ) {
         val page = doc.startPage(PdfDocument.PageInfo.Builder(PAGE_W, PAGE_H, 2).create())
         val c = page.canvas
@@ -365,10 +409,10 @@ object GoatGuidePdfGenerator {
 
         val tapPhoneW = 112f
         val tapPhoneH = 196f
-        if (tapScreenshot != null && !tapScreenshot.isRecycled) {
+        if (tapScreenshot != null && !tapScreenshot.bitmap.isRecycled) {
             drawPhoneScreenshotFrame(
                 c = c,
-                screenshot = tapScreenshot,
+                asset = tapScreenshot,
                 frameRect = RectF(MARGIN + 12f, y + 10f, MARGIN + 12f + tapPhoneW, y + 10f + tapPhoneH),
                 badgeText = "GOAT • TAP",
                 arrows = listOf(
@@ -418,10 +462,10 @@ object GoatGuidePdfGenerator {
 
         val gPhoneH = (wheelCardRect.height() - 24f).coerceAtMost(246f)
         val gPhoneW = (gPhoneH * 0.57f).coerceAtMost(142f)
-        if (gamesScreenshot != null && !gamesScreenshot.isRecycled) {
+        if (gamesScreenshot != null && !gamesScreenshot.bitmap.isRecycled) {
             drawPhoneScreenshotFrame(
                 c = c,
-                screenshot = gamesScreenshot,
+                asset = gamesScreenshot,
                 frameRect = RectF(MARGIN + 14f, y + 12f, MARGIN + 14f + gPhoneW, y + 12f + gPhoneH),
                 badgeText = "GOAT • GAMES",
                 arrows = listOf(
@@ -468,8 +512,8 @@ object GoatGuidePdfGenerator {
     private fun drawPage3DailyTasksAndVipLevels(
         doc: PdfDocument,
         copy: GoatGuideCopy,
-        dailyTasksScreenshot: Bitmap?,
-        vipLevelsScreenshot: Bitmap?,
+        dailyTasksScreenshot: GuideScreenshotAsset?,
+        vipLevelsScreenshot: GuideScreenshotAsset?,
     ) {
         val page = doc.startPage(PdfDocument.PageInfo.Builder(PAGE_W, PAGE_H, 3).create())
         val c = page.canvas
@@ -486,10 +530,10 @@ object GoatGuidePdfGenerator {
 
         val dPhoneW = 160f
         val dPhoneH = 282f
-        if (dailyTasksScreenshot != null && !dailyTasksScreenshot.isRecycled) {
+        if (dailyTasksScreenshot != null && !dailyTasksScreenshot.bitmap.isRecycled) {
             drawPhoneScreenshotFrame(
                 c = c,
-                screenshot = dailyTasksScreenshot,
+                asset = dailyTasksScreenshot,
                 frameRect = RectF(MARGIN + 12f, y + 12f, MARGIN + 12f + dPhoneW, y + 12f + dPhoneH),
                 badgeText = "GOAT • TASKS",
                 arrows = listOf(
@@ -548,10 +592,10 @@ object GoatGuidePdfGenerator {
         val vPhoneW = 160f
         val vPhoneH = (vipCardRect.height() - 24f).coerceAtMost(284f)
         val vPhoneLeft = vipCardRect.right - vPhoneW - 12f
-        if (vipLevelsScreenshot != null && !vipLevelsScreenshot.isRecycled) {
+        if (vipLevelsScreenshot != null && !vipLevelsScreenshot.bitmap.isRecycled) {
             drawPhoneScreenshotFrame(
                 c = c,
-                screenshot = vipLevelsScreenshot,
+                asset = vipLevelsScreenshot,
                 frameRect = RectF(vPhoneLeft, y + 12f, vPhoneLeft + vPhoneW, y + 12f + vPhoneH),
                 badgeText = "GOAT • VIP",
                 arrows = listOf(
@@ -588,8 +632,8 @@ object GoatGuidePdfGenerator {
     private fun drawPage4ShareApkAndGiftFlow(
         doc: PdfDocument,
         copy: GoatGuideCopy,
-        giftShareScreenshot: Bitmap?,
-        giftRedeemScreenshot: Bitmap?,
+        giftShareScreenshot: GuideScreenshotAsset?,
+        giftRedeemScreenshot: GuideScreenshotAsset?,
     ) {
         val page = doc.startPage(PdfDocument.PageInfo.Builder(PAGE_W, PAGE_H, 4).create())
         val c = page.canvas
@@ -607,10 +651,10 @@ object GoatGuidePdfGenerator {
 
         val sPhoneW = 162f
         val sPhoneH = 286f
-        if (giftShareScreenshot != null && !giftShareScreenshot.isRecycled) {
+        if (giftShareScreenshot != null && !giftShareScreenshot.bitmap.isRecycled) {
             drawPhoneScreenshotFrame(
                 c = c,
-                screenshot = giftShareScreenshot,
+                asset = giftShareScreenshot,
                 frameRect = RectF(MARGIN + 12f, y + 12f, MARGIN + 12f + sPhoneW, y + 12f + sPhoneH),
                 badgeText = "SHARE APK & CODE",
                 arrows = listOf(
@@ -649,10 +693,10 @@ object GoatGuidePdfGenerator {
         val rPhoneW = 162f
         val rPhoneH = (redeemCardRect.height() - 24f).coerceAtMost(298f)
         val rPhoneLeft = redeemCardRect.right - rPhoneW - 12f
-        if (giftRedeemScreenshot != null && !giftRedeemScreenshot.isRecycled) {
+        if (giftRedeemScreenshot != null && !giftRedeemScreenshot.bitmap.isRecycled) {
             drawPhoneScreenshotFrame(
                 c = c,
-                screenshot = giftRedeemScreenshot,
+                asset = giftRedeemScreenshot,
                 frameRect = RectF(rPhoneLeft, y + 12f, rPhoneLeft + rPhoneW, y + 12f + rPhoneH),
                 badgeText = "SEND & RECEIVE GIFT",
                 arrows = listOf(
@@ -704,8 +748,8 @@ object GoatGuidePdfGenerator {
     private fun drawPage5ExchangeAndTransfer(
         doc: PdfDocument,
         copy: GoatGuideCopy,
-        exchangeScreenshot: Bitmap?,
-        transferScreenshot: Bitmap?,
+        exchangeScreenshot: GuideScreenshotAsset?,
+        transferScreenshot: GuideScreenshotAsset?,
     ) {
         val page = doc.startPage(PdfDocument.PageInfo.Builder(PAGE_W, PAGE_H, 5).create())
         val c = page.canvas
@@ -722,10 +766,10 @@ object GoatGuidePdfGenerator {
 
         val ePhoneW = 166f
         val ePhoneH = 294f
-        if (exchangeScreenshot != null && !exchangeScreenshot.isRecycled) {
+        if (exchangeScreenshot != null && !exchangeScreenshot.bitmap.isRecycled) {
             drawPhoneScreenshotFrame(
                 c = c,
-                screenshot = exchangeScreenshot,
+                asset = exchangeScreenshot,
                 frameRect = RectF(MARGIN + 12f, y + 12f, MARGIN + 12f + ePhoneW, y + 12f + ePhoneH),
                 badgeText = "GOAT • EXCHANGE",
                 arrows = listOf(
@@ -769,10 +813,10 @@ object GoatGuidePdfGenerator {
         val tPhoneW = 166f
         val tPhoneH = (trCardRect.height() - 24f).coerceAtMost(298f)
         val tPhoneLeft = trCardRect.right - tPhoneW - 12f
-        if (transferScreenshot != null && !transferScreenshot.isRecycled) {
+        if (transferScreenshot != null && !transferScreenshot.bitmap.isRecycled) {
             drawPhoneScreenshotFrame(
                 c = c,
-                screenshot = transferScreenshot,
+                asset = transferScreenshot,
                 frameRect = RectF(tPhoneLeft, y + 12f, tPhoneLeft + tPhoneW, y + 12f + tPhoneH),
                 badgeText = "GOAT • TRANSFER",
                 arrows = listOf(
@@ -805,13 +849,12 @@ object GoatGuidePdfGenerator {
     }
 
     // =========================================================================
-    // PAGE 6: 3-Wallet Architecture + CBE Recharge + Withdraw (3 Arrows, 0-72h) + Settings
-    //         (STRICTLY NO TAX PAYMENT & NO LEADERBOARD!)
+    // PAGE 6: 3-Wallet Architecture + Detailed How to Recharge (CBE, 4 Arrows)
     // =========================================================================
-    private fun drawPage6WalletWithdrawAndSettings(
+    private fun drawPage6WalletEcosystemAndRecharge(
         doc: PdfDocument,
         copy: GoatGuideCopy,
-        withdrawScreenshot: Bitmap?,
+        rechargeScreenshot: GuideScreenshotAsset?,
     ) {
         val page = doc.startPage(PdfDocument.PageInfo.Builder(PAGE_W, PAGE_H, 6).create())
         val c = page.canvas
@@ -825,7 +868,7 @@ object GoatGuidePdfGenerator {
         // 3 Color-Coded Wallet Cards
         val wGap = 9f
         val wCardW = (CONTENT_W - wGap * 2f) / 3f
-        val wCardH = 80f
+        val wCardH = 92f
         val wallets = listOf(
             Triple(copy.wallet1Title, copy.wallet1Body, GOLD_DEEP),
             Triple(copy.wallet2Title, copy.wallet2Body, EMERALD),
@@ -835,35 +878,119 @@ object GoatGuidePdfGenerator {
             val wx = MARGIN + idx * (wCardW + wGap)
             val wr = RectF(wx, y, wx + wCardW, y + wCardH)
             drawElevatedCard(c, wr, CARD_WHITE, BORDER_LIGHT)
-            c.drawRoundRect(RectF(wx, y, wx + wCardW, y + 19f), 8f, 8f, fillPaint(accent))
-            drawCenteredSingleLine(c, wTitle, wr.centerX(), y + 13f, 7.8f, Color.WHITE, bold = true)
-            drawWrappedText(c, wBody, wx + 8f, y + 24f, wCardW - 16f, 7.5f, TEXT_DARK, bold = false, isRtl = copy.isRtl)
+            c.drawRoundRect(RectF(wx, y, wx + wCardW, y + 20f), 8f, 8f, fillPaint(accent))
+            drawCenteredSingleLine(c, wTitle, wr.centerX(), y + 13.5f, 7.9f, Color.WHITE, bold = true)
+            drawWrappedText(c, wBody, wx + 8f, y + 26f, wCardW - 16f, 7.7f, TEXT_DARK, bold = false, isRtl = copy.isRtl)
         }
-        y += wCardH + 8f
+        y += wCardH + 16f
 
-        // CBE Recharge Summary Banner
-        val rRect = RectF(MARGIN, y, MARGIN + CONTENT_W, y + 54f)
-        drawElevatedCard(c, rRect, CARD_WHITE, ROYAL_BLUE)
-        c.drawRoundRect(RectF(rRect.left, rRect.top, rRect.left + 4.5f, rRect.bottom), 2f, 2f, fillPaint(ROYAL_BLUE))
-        val rtH = drawWrappedText(c, copy.rechargeTitle, rRect.left + 12f, rRect.top + 7f, CONTENT_W - 22f, 8.6f, ROYAL_BLUE, bold = true, isRtl = copy.isRtl)
-        drawWrappedText(c, copy.rechargeBody, rRect.left + 12f, rRect.top + 9f + rtH, CONTENT_W - 22f, 7.8f, TEXT_MUTED, bold = false, isRtl = copy.isRtl)
-        y += 64f
+        // Section 6C: Detailed Step-by-Step How to Recharge (CBE) + 4-Arrow Screenshot
+        y = drawSectionHeader(c, "6C. ${appStrings.walletTabRecharge} — ${copy.rechargeTitle}", y, copy.isRtl)
+        val recCardRect = RectF(MARGIN, y, MARGIN + CONTENT_W, 792f)
+        drawElevatedCard(c, recCardRect, CARD_WHITE, ROYAL_BLUE)
 
-        // Section 7: Withdrawals (0-72 Hours — ZERO tax!) + 3-Arrow Live APK Screenshot
+        val phoneW = 190f
+        val phoneH = (recCardRect.height() - 32f).coerceAtMost(428f)
+        val phoneLeft = MARGIN + 14f
+        val phoneTop = y + 14f
+
+        if (rechargeScreenshot != null && !rechargeScreenshot.bitmap.isRecycled) {
+            drawPhoneScreenshotFrame(
+                c = c,
+                asset = rechargeScreenshot,
+                frameRect = RectF(phoneLeft, phoneTop, phoneLeft + phoneW, phoneTop + phoneH),
+                badgeText = "GOAT • RECHARGE",
+                arrows = listOf(
+                    ScreenshotCalloutArrow(1, appStrings.navWallet, 0.875f, 0.955f, 0.46f, 0.86f, ARROW_CORAL),
+                    ScreenshotCalloutArrow(2, appStrings.walletTabRecharge, 0.14f, 0.11f, 0.54f, 0.08f, ARROW_GOLD),
+                    ScreenshotCalloutArrow(3, "CBE • 500+ ETB", 0.50f, 0.78f, 0.50f, 0.64f, ARROW_EMERALD),
+                    ScreenshotCalloutArrow(4, appStrings.walletSubTabPending, 0.50f, 0.19f, 0.56f, 0.31f, ARROW_CYAN),
+                ),
+            )
+        }
+
+        val rightX = phoneLeft + phoneW + 18f
+        val rightW = recCardRect.right - rightX - 14f
+        var ry = y + 14f
+
+        // Official CBE Deposit Account Highlight Card
+        val bankBox = RectF(rightX, ry, rightX + rightW, ry + 78f)
+        c.drawRoundRect(bankBox, 10f, 10f, fillPaint(NAVY_DARK))
+        c.drawRoundRect(bankBox, 10f, 10f, strokePaint(GOLD, 1.3f))
+        drawCenteredSingleLine(c, "COMMERCIAL BANK OF ETHIOPIA (CBE)", bankBox.centerX(), bankBox.top + 18f, 8.2f, GOLD, bold = true)
+        drawCenteredSingleLine(c, "GOAT Digital Platform PLC", bankBox.centerX(), bankBox.top + 36f, 9.2f, Color.WHITE, bold = true)
+        drawCenteredSingleLine(c, "1000548291734", bankBox.centerX(), bankBox.top + 56f, 13.5f, ARROW_EMERALD, bold = true)
+        drawCenteredSingleLine(c, appStrings.rechargeRuleTitle("500 ETB"), bankBox.centerX(), bankBox.top + 70f, 7.6f, Color.parseColor("#CBD5E1"), bold = true)
+        ry += 92f
+
+        // 4 Numbered Recharge Steps Matching the 4 Screenshot Arrows
+        ry = drawNumberedStepRows(
+            c = c,
+            startX = rightX,
+            startY = ry,
+            width = rightW,
+            items = listOf(
+                Triple(1, "${appStrings.navWallet} → ${appStrings.walletTabRecharge}", appStrings.rechargeNowTab),
+                Triple(2, appStrings.rechargeStep1Title, appStrings.rechargeStep1Sub),
+                Triple(3, appStrings.rechargeStep2Title, copy.rechargeBody),
+                Triple(4, appStrings.walletSubTabPending, appStrings.purchaseWalletRechargeOnlyNote),
+            ),
+            colors = listOf(ARROW_CORAL, GOLD_DEEP, EMERALD, ROYAL_BLUE),
+            isRtl = copy.isRtl,
+        )
+
+        // Purchase Wallet Note Callout at Bottom Right
+        val noteTop = (ry + 4f).coerceAtMost(recCardRect.bottom - 58f)
+        val noteRect = RectF(rightX, noteTop, rightX + rightW, recCardRect.bottom - 14f)
+        c.drawRoundRect(noteRect, 8f, 8f, fillPaint(EMERALD_SOFT_BG))
+        c.drawRoundRect(noteRect, 8f, 8f, strokePaint(EMERALD, 1f))
+        drawWrappedText(
+            c,
+            appStrings.rechargeMustExchangeBanner("ETB"),
+            noteRect.left + 10f,
+            noteRect.top + 8f,
+            noteRect.width() - 20f,
+            7.8f,
+            Color.parseColor("#0B5E3E"),
+            bold = true,
+            isRtl = copy.isRtl,
+        )
+
+        drawFooter(c, copy, 6, TOTAL_PAGES)
+        doc.finishPage(page)
+    }
+
+    // =========================================================================
+    // PAGE 7: How to Withdraw (3 Arrows, 0-72h — ZERO Tax!) + Notifications & Settings
+    //         (STRICTLY NO TAX PAYMENT & NO LEADERBOARD!)
+    // =========================================================================
+    private fun drawPage7WithdrawAndSettings(
+        doc: PdfDocument,
+        copy: GoatGuideCopy,
+        withdrawScreenshot: GuideScreenshotAsset?,
+    ) {
+        val page = doc.startPage(PdfDocument.PageInfo.Builder(PAGE_W, PAGE_H, 7).create())
+        val c = page.canvas
+        val appStrings = stringsFor(copy.language)
+        drawPageBackground(c)
+        drawSubPageHeader(c, copy)
+
+        var y = 38f
+        // Section 7: Withdrawals (0-72 Hours — ZERO tax!) + 3-Arrow Screenshot
         y = drawSectionHeader(c, copy.sec7Title, y, copy.isRtl)
         val wdCardTop = y
-        val wdCardH = 330f
+        val wdCardH = 408f
         val wdRect = RectF(MARGIN, wdCardTop, MARGIN + CONTENT_W, wdCardTop + wdCardH)
         drawElevatedCard(c, wdRect, CARD_WHITE, EMERALD)
 
-        val wPhoneW = 166f
-        val wPhoneH = 296f
-        val wPhoneLeft = wdRect.right - wPhoneW - 12f
-        if (withdrawScreenshot != null && !withdrawScreenshot.isRecycled) {
+        val wPhoneW = 190f
+        val wPhoneH = 368f
+        val wPhoneLeft = wdRect.right - wPhoneW - 14f
+        if (withdrawScreenshot != null && !withdrawScreenshot.bitmap.isRecycled) {
             drawPhoneScreenshotFrame(
                 c = c,
-                screenshot = withdrawScreenshot,
-                frameRect = RectF(wPhoneLeft, wdCardTop + 14f, wPhoneLeft + wPhoneW, wdCardTop + 14f + wPhoneH),
+                asset = withdrawScreenshot,
+                frameRect = RectF(wPhoneLeft, wdCardTop + 16f, wPhoneLeft + wPhoneW, wdCardTop + 16f + wPhoneH),
                 badgeText = "GOAT • WITHDRAW",
                 arrows = listOf(
                     ScreenshotCalloutArrow(1, appStrings.navWallet, 0.875f, 0.945f, 0.46f, 0.82f, ARROW_CORAL),
@@ -873,50 +1000,50 @@ object GoatGuidePdfGenerator {
             )
         }
 
-        val wdLeftW = wPhoneLeft - MARGIN - 24f
+        val wdLeftW = wPhoneLeft - MARGIN - 26f
         val badgeColors = listOf(
             Color.parseColor("#009FE3"),
             Color.parseColor("#6B2D8B"),
             Color.parseColor("#1F3C88"),
             Color.parseColor("#00897B"),
         )
-        var wy = wdCardTop + 14f
+        var wy = wdCardTop + 16f
         val cols = 2
         val bGap = 8f
         val bW = (wdLeftW - bGap) / cols
         copy.withdrawBadges.forEachIndexed { idx, name ->
             val col = idx % cols
             val row = idx / cols
-            val bx = MARGIN + 12f + col * (bW + bGap)
-            val by = wy + row * 28f
-            val br = RectF(bx, by, bx + bW, by + 22f)
+            val bx = MARGIN + 14f + col * (bW + bGap)
+            val by = wy + row * 30f
+            val br = RectF(bx, by, bx + bW, by + 24f)
             c.drawRoundRect(br, 8f, 8f, fillPaint(badgeColors[idx % badgeColors.size]))
-            drawCenteredSingleLine(c, name, br.centerX(), br.centerY() + 3f, 8.2f, Color.WHITE, bold = true)
+            drawCenteredSingleLine(c, name, br.centerX(), br.centerY() + 3f, 8.4f, Color.WHITE, bold = true)
         }
-        wy += 64f
+        wy += 72f
 
         copy.withdrawSteps.forEachIndexed { idx, (stepTitle, stepBody) ->
-            c.drawCircle(MARGIN + 22f, wy + 8f, 9f, fillPaint(NAVY_DARK))
-            drawCenteredSingleLine(c, "${idx + 1}", MARGIN + 22f, wy + 11.2f, 8.2f, GOLD, bold = true)
-            val sh1 = drawWrappedText(c, stepTitle, MARGIN + 38f, wy, wdLeftW - 28f, 9f, NAVY_DARK, bold = true, isRtl = copy.isRtl)
-            val sh2 = drawWrappedText(c, stepBody, MARGIN + 38f, wy + sh1 + 2f, wdLeftW - 28f, 8.2f, TEXT_MUTED, bold = false, isRtl = copy.isRtl)
-            wy += sh1 + sh2 + 12f
+            c.drawCircle(MARGIN + 24f, wy + 8f, 9.5f, fillPaint(NAVY_DARK))
+            drawCenteredSingleLine(c, "${idx + 1}", MARGIN + 24f, wy + 11.4f, 8.4f, GOLD, bold = true)
+            val sh1 = drawWrappedText(c, stepTitle, MARGIN + 40f, wy, wdLeftW - 30f, 9.4f, NAVY_DARK, bold = true, isRtl = copy.isRtl)
+            val sh2 = drawWrappedText(c, stepBody, MARGIN + 40f, wy + sh1 + 2.5f, wdLeftW - 30f, 8.4f, TEXT_MUTED, bold = false, isRtl = copy.isRtl)
+            wy += sh1 + sh2 + 16f
         }
-        y = wdCardTop + wdCardH + 12f
+        y = wdCardTop + wdCardH + 18f
 
         // Section 8: Notifications, 8 Languages & In-App Updates (NO Leaderboard!)
         y = drawSectionHeader(c, copy.sec8Title, y, copy.isRtl)
         val s8Rect = RectF(MARGIN, y, MARGIN + CONTENT_W, 792f)
         drawElevatedCard(c, s8Rect, NAVY_DARK, GOLD)
-        var s8y = y + 12f
+        var s8y = y + 18f
         copy.sec8Bullets.forEach { b ->
-            if (s8y < s8Rect.bottom - 14f) {
-                val bh = drawWrappedText(c, "★  $b", MARGIN + 14f, s8y, CONTENT_W - 28f, 8.2f, Color.parseColor("#EEF3FA"), bold = false, isRtl = copy.isRtl)
-                s8y += bh + 7f
+            if (s8y < s8Rect.bottom - 16f) {
+                val bh = drawWrappedText(c, "★  $b", MARGIN + 16f, s8y, CONTENT_W - 32f, 9f, Color.parseColor("#EEF3FA"), bold = false, isRtl = copy.isRtl)
+                s8y += bh + 12f
             }
         }
 
-        drawFooter(c, copy, 6, TOTAL_PAGES)
+        drawFooter(c, copy, 7, TOTAL_PAGES)
         doc.finishPage(page)
     }
 
@@ -925,11 +1052,12 @@ object GoatGuidePdfGenerator {
     // =========================================================================
     private fun drawPhoneScreenshotFrame(
         c: Canvas,
-        screenshot: Bitmap,
+        asset: GuideScreenshotAsset,
         frameRect: RectF,
         badgeText: String,
         arrows: List<ScreenshotCalloutArrow> = emptyList(),
     ) {
+        val screenshot = asset.bitmap
         val outerRadius = 15f
         val bezel = 4.5f
         val topBezel = 11f
@@ -966,12 +1094,26 @@ object GoatGuidePdfGenerator {
         val srcRect = Rect(0, 0, bmpW, bmpH)
         val bmpPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
 
+        // Preserve aspect ratio cleanly for custom GitHub screenshots of any phone dimensions
+        val drawRect = if (asset.fromGithub) {
+            val scale = minOf(screenRect.width() / bmpW.toFloat(), screenRect.height() / bmpH.toFloat())
+            val drawW = bmpW * scale
+            val drawH = bmpH * scale
+            val dx = screenRect.left + (screenRect.width() - drawW) / 2f
+            val dy = screenRect.top + (screenRect.height() - drawH) / 2f
+            RectF(dx, dy, dx + drawW, dy + drawH)
+        } else {
+            screenRect
+        }
+
         c.save()
         c.clipPath(screenPath)
         c.drawRect(screenRect, fillPaint(NAVY_DARK))
-        c.drawBitmap(screenshot, srcRect, screenRect, bmpPaint)
-        arrows.forEach { arrow ->
-            drawScreenshotCalloutArrow(c, screenRect, arrow)
+        c.drawBitmap(screenshot, srcRect, drawRect, bmpPaint)
+        if (!asset.skipAutoArrows) {
+            arrows.forEach { arrow ->
+                drawScreenshotCalloutArrow(c, drawRect, arrow)
+            }
         }
         c.restore()
 

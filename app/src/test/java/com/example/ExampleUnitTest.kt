@@ -14,6 +14,8 @@ import com.example.domain.PaymentCatalog
 import com.example.localization.AppLanguage
 import com.example.localization.stringsFor
 import com.example.ui.components.BankLogoLoader
+import com.example.ui.components.GoatGuideScreenshotLoader
+import com.example.ui.components.GuideScreenShotKey
 import com.example.update.AppUpdateChecker
 import com.example.update.InAppUpdateInstaller
 import org.junit.Assert.assertEquals
@@ -853,6 +855,83 @@ class ExampleUnitTest {
                 )
             }
         }
+    }
+
+    @Test
+    fun guideScreenshotLoader_matchesAll11ScreensLanguageOverridesAndPreAnnotatedFiles() {
+        // All 11 guide screens (including WALLET_RECHARGE) must be present
+        assertEquals(11, GuideScreenShotKey.entries.size)
+        assertEquals(
+            "https://raw.githubusercontent.com/medrockonlineworks-cyber/GOAT/main/guide-screenshots/recharge.png",
+            GoatGuideScreenshotLoader.buildRemoteScreenshotUrl(GuideScreenShotKey.WALLET_RECHARGE),
+        )
+        assertEquals(
+            "https://raw.githubusercontent.com/medrockonlineworks-cyber/GOAT/main/guide-screenshots/recharge_am.jpg",
+            GoatGuideScreenshotLoader.buildRemoteScreenshotUrl(
+                key = GuideScreenShotKey.WALLET_RECHARGE,
+                extension = "jpg",
+                languageCode = "am",
+            ),
+        )
+
+        // Safe HTTPS GitHub download URL validation
+        assertTrue(
+            GoatGuideScreenshotLoader.isSafeScreenshotDownloadUrl(
+                "https://raw.githubusercontent.com/medrockonlineworks-cyber/GOAT/main/guide-screenshots/recharge.png",
+            ),
+        )
+        assertFalse(
+            GoatGuideScreenshotLoader.isSafeScreenshotDownloadUrl(
+                "http://raw.githubusercontent.com/medrockonlineworks-cyber/GOAT/main/guide-screenshots/recharge.png",
+            ),
+        )
+        assertFalse(
+            GoatGuideScreenshotLoader.isSafeScreenshotDownloadUrl(
+                "https://evil.example.com/guide-screenshots/recharge.png",
+            ),
+        )
+
+        // Case-insensitive, numbered-prefix, and alias matching across screens
+        assertTrue(GoatGuideScreenshotLoader.fileNameMatchesScreenshotKey("Recharge.PNG", GuideScreenShotKey.WALLET_RECHARGE))
+        assertTrue(GoatGuideScreenshotLoader.fileNameMatchesScreenshotKey("10_cbe_recharge.jpg", GuideScreenShotKey.WALLET_RECHARGE))
+        assertTrue(GoatGuideScreenshotLoader.fileNameMatchesScreenshotKey("01_Register.png", GuideScreenShotKey.AUTH))
+        assertTrue(GoatGuideScreenshotLoader.fileNameMatchesScreenshotKey("tap-tap.webp", GuideScreenShotKey.TAP_ARENA))
+        assertTrue(GoatGuideScreenshotLoader.fileNameMatchesScreenshotKey("VIP Level.png", GuideScreenShotKey.VIP_LEVELS))
+        assertTrue(GoatGuideScreenshotLoader.fileNameMatchesScreenshotKey("share_apk.png", GuideScreenShotKey.GIFT_SHARE))
+        assertTrue(GoatGuideScreenshotLoader.fileNameMatchesScreenshotKey("send_receive_gift.jpg", GuideScreenShotKey.GIFT_REDEEM))
+        assertTrue(GoatGuideScreenshotLoader.fileNameMatchesScreenshotKey("exchange.png", GuideScreenShotKey.WALLET_EXCHANGE))
+        assertTrue(GoatGuideScreenshotLoader.fileNameMatchesScreenshotKey("vip_transfer.png", GuideScreenShotKey.WALLET_TRANSFER))
+        assertTrue(GoatGuideScreenshotLoader.fileNameMatchesScreenshotKey("withdraw.png", GuideScreenShotKey.WALLET_WITHDRAW))
+
+        // Language-specific override takes priority over language-neutral; other languages are ignored
+        val files = listOf("recharge.png", "recharge_am.png", "recharge_ar.png")
+        assertEquals(
+            "recharge_am.png",
+            GoatGuideScreenshotLoader.resolveBestFileNameFromList(files, GuideScreenShotKey.WALLET_RECHARGE, AppLanguage.AMHARIC),
+        )
+        assertEquals(
+            "recharge.png",
+            GoatGuideScreenshotLoader.resolveBestFileNameFromList(files, GuideScreenShotKey.WALLET_RECHARGE, AppLanguage.ENGLISH),
+        )
+        assertFalse(
+            GoatGuideScreenshotLoader.fileNameMatchesScreenshotKey(
+                "recharge_ar.png",
+                GuideScreenShotKey.WALLET_RECHARGE,
+                AppLanguage.AMHARIC,
+            ),
+        )
+
+        // Pre-annotated screenshot detection (skip duplicate auto-arrows)
+        assertTrue(GoatGuideScreenshotLoader.isPreAnnotatedFileName("recharge_annotated.png"))
+        assertTrue(GoatGuideScreenshotLoader.isPreAnnotatedFileName("register_am_arrows.jpg"))
+        assertFalse(GoatGuideScreenshotLoader.isPreAnnotatedFileName("recharge.png"))
+        assertTrue(
+            GoatGuideScreenshotLoader.fileNameMatchesScreenshotKey(
+                "recharge_annotated_am.png",
+                GuideScreenShotKey.WALLET_RECHARGE,
+                AppLanguage.AMHARIC,
+            ),
+        )
     }
 }
 
