@@ -45,7 +45,7 @@ object GoatGuidePdfGenerator {
     private const val TOTAL_PAGES = 7
     private const val MARGIN = 32f
     private const val CONTENT_W = PAGE_W - (MARGIN * 2f)
-    private const val GUIDE_PDF_VERSION = 9
+    private const val GUIDE_PDF_VERSION = 10
 
     private data class ScreenshotCalloutArrow(
         val stepNumber: Int,
@@ -114,9 +114,11 @@ object GoatGuidePdfGenerator {
             )
         }.getOrDefault(emptyMap())
 
-        // WALLET_RECHARGE uses the 4 official annotated Recharge step screenshots bundled in drawable-nodpi
+        // WALLET_RECHARGE & WALLET_EXCHANGE use the official annotated step screenshots bundled in drawable-nodpi
         val missingKeys = GuideScreenShotKey.entries.filterTo(LinkedHashSet()) {
-            it != GuideScreenShotKey.WALLET_RECHARGE && it !in githubScreenshots
+            it != GuideScreenShotKey.WALLET_RECHARGE &&
+                it != GuideScreenShotKey.WALLET_EXCHANGE &&
+                it !in githubScreenshots
         }
         val liveCaptures = if (missingKeys.isNotEmpty()) {
             runCatching {
@@ -150,6 +152,7 @@ object GoatGuidePdfGenerator {
 
         return withContext(Dispatchers.IO) {
             val rechargeStepBitmaps = loadRechargeStepBitmaps(context)
+            val exchangeStepBitmaps = loadExchangeStepBitmaps(context)
             try {
                 runCatching {
                     val copy = GoatGuideStrings.forLanguage(language)
@@ -177,7 +180,7 @@ object GoatGuidePdfGenerator {
                         drawPage5ExchangeAndTransfer(
                             doc,
                             copy,
-                            screenshots[GuideScreenShotKey.WALLET_EXCHANGE],
+                            exchangeStepBitmaps,
                             screenshots[GuideScreenShotKey.WALLET_TRANSFER],
                         )
                         drawPage6WalletEcosystemAndRecharge(
@@ -214,6 +217,9 @@ object GoatGuidePdfGenerator {
                 rechargeStepBitmaps.forEach { bmp ->
                     if (bmp != null && !bmp.isRecycled) bmp.recycle()
                 }
+                exchangeStepBitmaps.forEach { bmp ->
+                    if (bmp != null && !bmp.isRecycled) bmp.recycle()
+                }
             }
         }
     }
@@ -224,6 +230,20 @@ object GoatGuidePdfGenerator {
             R.drawable.guide_recharge_2,
             R.drawable.guide_recharge_3,
             R.drawable.guide_recharge_4,
+        )
+        val opts = BitmapFactory.Options().apply {
+            inPreferredConfig = Bitmap.Config.ARGB_8888
+            inScaled = false
+        }
+        return resIds.map { resId ->
+            runCatching { BitmapFactory.decodeResource(context.resources, resId, opts) }.getOrNull()
+        }
+    }
+
+    private fun loadExchangeStepBitmaps(context: Context): List<Bitmap?> {
+        val resIds = listOf(
+            R.drawable.guide_exchange_1,
+            R.drawable.guide_exchange_2,
         )
         val opts = BitmapFactory.Options().apply {
             inPreferredConfig = Bitmap.Config.ARGB_8888
@@ -782,12 +802,12 @@ object GoatGuidePdfGenerator {
     }
 
     // =========================================================================
-    // PAGE 5: How to Exchange (3 Arrows) & How to Transfer / VIP Transfer (3 Arrows)
+    // PAGE 5: How to Exchange (User's 2 Images with Numbered Arrows 1-5) & How to Transfer
     // =========================================================================
     private fun drawPage5ExchangeAndTransfer(
         doc: PdfDocument,
         copy: GoatGuideCopy,
-        exchangeScreenshot: GuideScreenshotAsset?,
+        exchangeStepBitmaps: List<Bitmap?>,
         transferScreenshot: GuideScreenshotAsset?,
     ) {
         val page = doc.startPage(PdfDocument.PageInfo.Builder(PAGE_W, PAGE_H, 5).create())
@@ -797,52 +817,105 @@ object GoatGuidePdfGenerator {
         drawSubPageHeader(c, copy)
 
         var y = 38f
-        // TOP HALF: How to Exchange Coins <-> ETB
+        // TOP HALF: How to Exchange Coins <-> ETB (2 user screenshots with numbered arrows 1-5)
         y = drawSectionHeader(c, "6A. ${appStrings.walletTabExchange} — ${appStrings.exchangeTitle}", y, copy.isRtl)
-        val exCardH = 320f
+        val exCardH = 334f
         val exRect = RectF(MARGIN, y, MARGIN + CONTENT_W, y + exCardH)
         drawElevatedCard(c, exRect, CARD_WHITE, EMERALD)
 
-        val ePhoneW = 166f
-        val ePhoneH = 294f
-        if (exchangeScreenshot != null && !exchangeScreenshot.bitmap.isRecycled) {
-            drawPhoneScreenshotFrame(
+        val ePhoneW = 148f
+        val ePhoneH = 306f
+        val ePhone1Left = MARGIN + 10f
+        val ePhoneTop = y + 14f
+        val exBmp1 = exchangeStepBitmaps.getOrNull(0)
+        if (exBmp1 != null && !exBmp1.isRecycled) {
+            drawNumberedArrowPhoneFrame(
                 c = c,
-                asset = exchangeScreenshot,
-                frameRect = RectF(MARGIN + 12f, y + 12f, MARGIN + 12f + ePhoneW, y + 12f + ePhoneH),
-                badgeText = "GOAT • EXCHANGE",
-                arrows = listOf(
-                    ScreenshotCalloutArrow(1, appStrings.navWallet, 0.875f, 0.945f, 0.46f, 0.82f, ARROW_CORAL),
-                    ScreenshotCalloutArrow(2, appStrings.walletTabExchange, 0.50f, 0.13f, 0.50f, 0.26f, ARROW_GOLD),
-                    ScreenshotCalloutArrow(3, appStrings.exchangeTitle, 0.50f, 0.62f, 0.50f, 0.48f, ARROW_EMERALD),
+                screenshot = exBmp1,
+                frameRect = RectF(ePhone1Left, ePhoneTop, ePhone1Left + ePhoneW, ePhoneTop + ePhoneH),
+                badgeText = "STEP 1 • ${appStrings.walletTabExchange.uppercase()}",
+                arrowNumbers = listOf(
+                    ArrowNumberBadge(1, 0.764f, 0.772f),
+                    ArrowNumberBadge(2, 0.804f, 0.235f),
                 ),
             )
         }
 
-        val eRightX = MARGIN + ePhoneW + 26f
-        val eRightW = exRect.right - eRightX - 14f
+        val ePhone2Left = ePhone1Left + ePhoneW + 10f
+        val exBmp2 = exchangeStepBitmaps.getOrNull(1)
+        if (exBmp2 != null && !exBmp2.isRecycled) {
+            drawNumberedArrowPhoneFrame(
+                c = c,
+                screenshot = exBmp2,
+                frameRect = RectF(ePhone2Left, ePhoneTop, ePhone2Left + ePhoneW, ePhoneTop + ePhoneH),
+                badgeText = "STEP 2 • ${appStrings.executeExchangeCta.uppercase()}",
+                arrowNumbers = listOf(
+                    ArrowNumberBadge(3, 0.135f, 0.180f),
+                    ArrowNumberBadge(4, 0.838f, 0.377f),
+                    ArrowNumberBadge(5, 0.842f, 0.624f),
+                ),
+            )
+        }
+
+        val eRightX = ePhone2Left + ePhoneW + 12f
+        val eRightW = exRect.right - eRightX - 10f
         var ey = y + 14f
 
         // Rate highlight pill
-        val ratePill = RectF(eRightX, ey, eRightX + eRightW, ey + 26f)
-        c.drawRoundRect(ratePill, 8f, 8f, fillPaint(NAVY_DARK))
-        drawCenteredSingleLine(c, "${copy.kpiCoinTitle}: ${copy.kpiCoinVal}", ratePill.centerX(), ratePill.centerY() + 3.5f, 9f, GOLD, bold = true)
-        ey += 36f
+        val ratePill = RectF(eRightX, ey, eRightX + eRightW, ey + 24f)
+        c.drawRoundRect(ratePill, 7f, 7f, fillPaint(NAVY_DARK))
+        c.drawRoundRect(ratePill, 7f, 7f, strokePaint(GOLD, 0.9f))
+        drawCenteredSingleLine(c, copy.kpiCoinVal, ratePill.centerX(), ratePill.centerY() + 3f, 8.2f, GOLD, bold = true)
+        ey += 32f
 
-        ey = drawNumberedStepRows(
-            c = c,
-            startX = eRightX,
-            startY = ey,
-            width = eRightW,
-            items = listOf(
-                Triple(1, appStrings.navWallet, copy.wallet1Body),
-                Triple(2, appStrings.walletTabExchange, appStrings.exchangeRuleHeader),
-                Triple(3, appStrings.exchangeTitle, copy.wallet2Body),
-            ),
-            colors = listOf(ARROW_CORAL, GOLD_DEEP, EMERALD),
-            isRtl = copy.isRtl,
+        val exchangeLegend = listOf(
+            1 to appStrings.navWallet,
+            2 to appStrings.walletTabExchange,
+            3 to "${appStrings.sellCoinsMode("ETB")} / ${appStrings.buyCoinsMode("ETB")}",
+            4 to appStrings.amountToConvertLabel,
+            5 to appStrings.executeExchangeCta,
         )
-        y += exCardH + 14f
+        exchangeLegend.forEach { (num, label) ->
+            if (ey < exRect.bottom - 52f) {
+                val cx = eRightX + 8.5f
+                val cy = ey + 8f
+                c.drawCircle(cx, cy, 8.2f, fillPaint(ARROW_GOLD))
+                c.drawCircle(cx, cy, 8.2f, strokePaint(NAVY_DARK, 1.1f))
+                drawCenteredSingleLine(c, "$num", cx, cy + 2.8f, 7.8f, NAVY_DARK, bold = true)
+                val h = drawWrappedText(
+                    c,
+                    label,
+                    eRightX + 21f,
+                    ey + 2f,
+                    eRightW - 21f,
+                    7.8f,
+                    TEXT_DARK,
+                    bold = true,
+                    isRtl = copy.isRtl,
+                )
+                ey += maxOf(h, 16f) + 9f
+            }
+        }
+
+        // Instant zero-fee summary pill
+        val exNoteTop = (ey + 2f).coerceAtMost(exRect.bottom - 54f)
+        if (exNoteTop < exRect.bottom - 24f) {
+            val noteRect = RectF(eRightX, exNoteTop, eRightX + eRightW, exRect.bottom - 12f)
+            c.drawRoundRect(noteRect, 7f, 7f, fillPaint(EMERALD_SOFT_BG))
+            c.drawRoundRect(noteRect, 7f, 7f, strokePaint(EMERALD, 0.9f))
+            drawWrappedText(
+                c,
+                copy.wallet2Body,
+                noteRect.left + 7f,
+                noteRect.top + 6f,
+                noteRect.width() - 14f,
+                7.0f,
+                Color.parseColor("#0D4D33"),
+                bold = true,
+                isRtl = copy.isRtl,
+            )
+        }
+        y += exCardH + 12f
 
         // BOTTOM HALF: How to Transfer (VIP Money Transfer)
         y = drawSectionHeader(c, "6B. ${appStrings.walletTabTransfer} — ${copy.vipTransferTitle}", y, copy.isRtl)
