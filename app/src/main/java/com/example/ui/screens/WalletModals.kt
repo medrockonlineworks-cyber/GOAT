@@ -691,16 +691,16 @@ fun WithdrawModalSheet(
                     ) {
                         Text(
                             text = if (language == AppLanguage.AMHARIC) {
-                                "የ12% ታክስ (በመጠባበቅ ገጽ ይከፈላል)"
+                                "የ12% ታክስ"
                             } else {
-                                "12% Tax (Paid in Pending Tab)"
+                                "12% Tax"
                             },
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.onSecondaryContainer,
                         )
                         Text(
-                            text = country.formatAmount(previewTaxLocal),
+                            text = "= ${country.formatAmount(previewTaxLocal)}",
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.ExtraBold,
                             color = extended.goldText,

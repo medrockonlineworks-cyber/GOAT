@@ -337,7 +337,7 @@ object EnglishStrings : AppStrings {
     override val withdrawalRuleHeader = "Withdrawal Rule"
     override val withdrawalRuleTitle: (String) -> String = { minAmt -> "Minimum Withdrawal: $minAmt" }
     override val withdrawalRuleDetail: (String, String, String, String) -> String = { minAmt, coinsFmt, tapsFmt, currency ->
-        "Minimum payout is $minAmt ($coinsFmt GOAT Coins / $tapsFmt Taps). Exchange coins to $currency first, withdraw via Telebirr, CBE, Dashen Bank, or Coop, pay the 12% tax in Pending, and approve with your System Verification Code."
+        "Minimum payout is $minAmt ($coinsFmt GOAT Coins / $tapsFmt Taps). Exchange coins to $currency first, withdraw via Telebirr, CBE, Dashen Bank, or Coop, and approve with your System Verification Code."
     }
     override val giftRuleHeader = "Invitation & Gift Bonus Rule"
     override val giftRuleTitle: (Int) -> String = { coins -> "Invitation Bonus: +$coins GOAT Coins (One Time)" }
@@ -542,7 +542,7 @@ object EnglishStrings : AppStrings {
     override val noRechargeHistoryTitle = "No Recharge History Yet"
     override val noRechargeHistorySub = "All your submitted and completed recharges will be listed inside this page."
     override val noPendingWithdrawalsTitle = "No Pending Withdrawals"
-    override val noPendingWithdrawalsSub = "Any withdrawal waiting for tax proof or System Verification Code approval will appear right here."
+    override val noPendingWithdrawalsSub = "Any withdrawal waiting for System Verification Code approval will appear right here."
     override val noWithdrawalHistoryTitle = "No Withdrawal History Yet"
     override val noWithdrawalHistorySub = "All your submitted and approved withdrawals will be listed inside this page."
 }

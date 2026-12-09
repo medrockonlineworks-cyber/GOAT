@@ -45,7 +45,7 @@ object GoatGuidePdfGenerator {
     private const val TOTAL_PAGES = 7
     private const val MARGIN = 32f
     private const val CONTENT_W = PAGE_W - (MARGIN * 2f)
-    private const val GUIDE_PDF_VERSION = 10
+    private const val GUIDE_PDF_VERSION = 12
 
     private data class ScreenshotCalloutArrow(
         val stepNumber: Int,
@@ -114,10 +114,11 @@ object GoatGuidePdfGenerator {
             )
         }.getOrDefault(emptyMap())
 
-        // WALLET_RECHARGE & WALLET_EXCHANGE use the official annotated step screenshots bundled in drawable-nodpi
+        // WALLET_RECHARGE, WALLET_EXCHANGE & GIFT_SHARE use the official annotated step screenshots bundled in drawable-nodpi
         val missingKeys = GuideScreenShotKey.entries.filterTo(LinkedHashSet()) {
             it != GuideScreenShotKey.WALLET_RECHARGE &&
                 it != GuideScreenShotKey.WALLET_EXCHANGE &&
+                it != GuideScreenShotKey.GIFT_SHARE &&
                 it !in githubScreenshots
         }
         val liveCaptures = if (missingKeys.isNotEmpty()) {
@@ -153,6 +154,7 @@ object GoatGuidePdfGenerator {
         return withContext(Dispatchers.IO) {
             val rechargeStepBitmaps = loadRechargeStepBitmaps(context)
             val exchangeStepBitmaps = loadExchangeStepBitmaps(context)
+            val shareStepBitmaps = loadShareApkStepBitmaps(context)
             try {
                 runCatching {
                     val copy = GoatGuideStrings.forLanguage(language)
@@ -174,7 +176,7 @@ object GoatGuidePdfGenerator {
                         drawPage4ShareApkAndGiftFlow(
                             doc,
                             copy,
-                            screenshots[GuideScreenShotKey.GIFT_SHARE],
+                            shareStepBitmaps,
                             screenshots[GuideScreenShotKey.GIFT_REDEEM],
                         )
                         drawPage5ExchangeAndTransfer(
@@ -220,6 +222,9 @@ object GoatGuidePdfGenerator {
                 exchangeStepBitmaps.forEach { bmp ->
                     if (bmp != null && !bmp.isRecycled) bmp.recycle()
                 }
+                shareStepBitmaps.forEach { bmp ->
+                    if (bmp != null && !bmp.isRecycled) bmp.recycle()
+                }
             }
         }
     }
@@ -244,6 +249,21 @@ object GoatGuidePdfGenerator {
         val resIds = listOf(
             R.drawable.guide_exchange_1,
             R.drawable.guide_exchange_2,
+        )
+        val opts = BitmapFactory.Options().apply {
+            inPreferredConfig = Bitmap.Config.ARGB_8888
+            inScaled = false
+        }
+        return resIds.map { resId ->
+            runCatching { BitmapFactory.decodeResource(context.resources, resId, opts) }.getOrNull()
+        }
+    }
+
+    private fun loadShareApkStepBitmaps(context: Context): List<Bitmap?> {
+        val resIds = listOf(
+            R.drawable.guide_share_1,
+            R.drawable.guide_share_2,
+            R.drawable.guide_share_3,
         )
         val opts = BitmapFactory.Options().apply {
             inPreferredConfig = Bitmap.Config.ARGB_8888
@@ -409,11 +429,11 @@ object GoatGuidePdfGenerator {
 
         // Step-by-step Registration Key Matching the 5 Screenshot Arrows
         val regArrowLegend = listOf(
-            Triple("1", appStrings.languageSection, ARROW_GOLD),
-            Triple("2", appStrings.authFullNameOptionalLabel, ARROW_CYAN),
-            Triple("3", appStrings.authPhoneLabel, ARROW_GOLD),
-            Triple("4", appStrings.authPasswordLabel, ARROW_ORANGE),
-            Triple("5", appStrings.authTabRegister, ARROW_EMERALD),
+            Triple("1", "${copy.clickPrefix} ${appStrings.languageSection}", ARROW_GOLD),
+            Triple("2", "${copy.enterPrefix} ${appStrings.authFullNameOptionalLabel}", ARROW_CYAN),
+            Triple("3", "${copy.enterPrefix} ${appStrings.authPhoneLabel}", ARROW_GOLD),
+            Triple("4", "${copy.enterPrefix} ${appStrings.authPasswordLabel}", ARROW_ORANGE),
+            Triple("5", "${copy.clickPrefix} ${appStrings.authTabRegister}", ARROW_EMERALD),
         )
         drawArrowLegendStrip(c, regArrowLegend, MARGIN + 12f, cy, leftW)
         cy += 42f
@@ -624,9 +644,9 @@ object GoatGuidePdfGenerator {
         dy += 44f
 
         val dailySteps = listOf(
-            Triple(1, appStrings.navTasks, ARROW_CORAL),
-            Triple(2, appStrings.tabDailyTasks, ARROW_GOLD),
-            Triple(3, appStrings.claimCta, ARROW_EMERALD),
+            Triple(1, "${copy.clickPrefix} ${appStrings.navTasks}", ARROW_CORAL),
+            Triple(2, "${copy.clickPrefix} ${appStrings.tabDailyTasks}", ARROW_GOLD),
+            Triple(3, "${copy.clickPrefix} ${appStrings.claimCta}", ARROW_EMERALD),
         )
         dy = drawNumberedStepRows(
             c = c,
@@ -688,10 +708,12 @@ object GoatGuidePdfGenerator {
     // =========================================================================
     // PAGE 4: Share APK & How Gift Bonus Is Sent & Received (2 Dedicated Screenshots)
     // =========================================================================
+    // PAGE 4: Share APK & Code (User's 3 Images, Arrows 1-4) + Gift Send & Receive (+5 Coins)
+    // =========================================================================
     private fun drawPage4ShareApkAndGiftFlow(
         doc: PdfDocument,
         copy: GoatGuideCopy,
-        giftShareScreenshot: GuideScreenshotAsset?,
+        shareStepBitmaps: List<Bitmap?>,
         giftRedeemScreenshot: GuideScreenshotAsset?,
     ) {
         val page = doc.startPage(PdfDocument.PageInfo.Builder(PAGE_W, PAGE_H, 4).create())
@@ -703,47 +725,113 @@ object GoatGuidePdfGenerator {
         var y = 38f
         y = drawSectionHeader(c, copy.sec5Title, y, copy.isRtl)
 
-        // TOP HALF: Share APK & Personal Inviter Code (Inviter Side) — 3 Arrows
-        val shareCardH = 312f
+        // TOP HALF: 3 User Screenshots for Share APK & Code (Numbered Arrows 1-4) + Clear 2x2 Instructions
+        val shareCardH = 344f
         val shareRect = RectF(MARGIN, y, MARGIN + CONTENT_W, y + shareCardH)
         drawElevatedCard(c, shareRect, CARD_WHITE, GOLD_DEEP)
 
-        val sPhoneW = 162f
-        val sPhoneH = 286f
-        if (giftShareScreenshot != null && !giftShareScreenshot.bitmap.isRecycled) {
-            drawPhoneScreenshotFrame(
-                c = c,
-                asset = giftShareScreenshot,
-                frameRect = RectF(MARGIN + 12f, y + 12f, MARGIN + 12f + sPhoneW, y + 12f + sPhoneH),
-                badgeText = "SHARE APK & CODE",
-                arrows = listOf(
-                    ScreenshotCalloutArrow(1, appStrings.navWallet, 0.875f, 0.945f, 0.46f, 0.82f, ARROW_CORAL),
-                    ScreenshotCalloutArrow(2, appStrings.walletTabGift, 0.86f, 0.13f, 0.45f, 0.25f, ARROW_GOLD),
-                    ScreenshotCalloutArrow(3, appStrings.shareApkAndCodeCta, 0.64f, 0.72f, 0.46f, 0.56f, ARROW_EMERALD),
+        val sPhoneW = 128f
+        val sPhoneH = 240f
+        val sFlowGap = 36f
+        val totalPhonesW = sPhoneW * 3f + sFlowGap * 2f
+        val startPhonesX = shareRect.centerX() - totalPhonesW / 2f
+        val sPhoneTop = y + 10f
+
+        val sharePanels = listOf(
+            Triple(
+                shareStepBitmaps.getOrNull(0),
+                "STEP 1 • ${appStrings.walletTabGift.uppercase()}",
+                listOf(
+                    ArrowNumberBadge(1, 0.585f, 0.802f),
+                    ArrowNumberBadge(2, 0.783f, 0.352f),
                 ),
-            )
+            ),
+            Triple(
+                shareStepBitmaps.getOrNull(1),
+                "STEP 2 • SHARE APK",
+                listOf(
+                    ArrowNumberBadge(3, 0.617f, 0.227f),
+                ),
+            ),
+            Triple(
+                shareStepBitmaps.getOrNull(2),
+                "STEP 3 • SEND APP",
+                listOf(
+                    ArrowNumberBadge(4, 0.574f, 0.759f),
+                ),
+            ),
+        )
+
+        sharePanels.forEachIndexed { idx, (bmp, badgeText, arrowBadges) ->
+            val pLeft = startPhonesX + idx * (sPhoneW + sFlowGap)
+            if (bmp != null && !bmp.isRecycled) {
+                drawNumberedArrowPhoneFrame(
+                    c = c,
+                    screenshot = bmp,
+                    frameRect = RectF(pLeft, sPhoneTop, pLeft + sPhoneW, sPhoneTop + sPhoneH),
+                    badgeText = badgeText,
+                    arrowNumbers = arrowBadges,
+                )
+            }
+            // Draw crisp flow arrow between phones (1 -> 2 -> 3)
+            if (idx < 2) {
+                val ax1 = pLeft + sPhoneW + 7f
+                val ax2 = pLeft + sPhoneW + sFlowGap - 7f
+                val ay = sPhoneTop + sPhoneH * 0.50f
+                val arrowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = GOLD_DEEP
+                    strokeWidth = 2.6f
+                    strokeCap = Paint.Cap.ROUND
+                }
+                c.drawLine(ax1, ay, ax2 - 4f, ay, arrowPaint)
+                val headPath = Path().apply {
+                    moveTo(ax2, ay)
+                    lineTo(ax2 - 7f, ay - 5f)
+                    lineTo(ax2 - 7f, ay + 5f)
+                    close()
+                }
+                c.drawPath(headPath, fillPaint(GOLD_DEEP))
+            }
         }
 
-        val sRightX = MARGIN + sPhoneW + 26f
-        val sRightW = shareRect.right - sRightX - 14f
-        var sy = y + 14f
-        val hIntro = drawWrappedText(c, copy.inviteIntro, sRightX, sy, sRightW, 9f, NAVY_DARK, bold = true, isRtl = copy.isRtl)
-        sy += hIntro + 12f
+        // Full-width 2x2 Clear Action Instruction Strip underneath the 3 phones
+        val stripTop = sPhoneTop + sPhoneH + 9f
+        val stripRect = RectF(MARGIN + 10f, stripTop, shareRect.right - 10f, shareRect.bottom - 9f)
+        c.drawRoundRect(stripRect, 8f, 8f, fillPaint(GOLD_SOFT_BG))
+        c.drawRoundRect(stripRect, 8f, 8f, strokePaint(GOLD_DEEP, 0.9f))
 
-        sy = drawNumberedStepRows(
-            c = c,
-            startX = sRightX,
-            startY = sy,
-            width = sRightW,
-            items = listOf(
-                Triple(1, appStrings.navWallet, "${appStrings.navWallet} → ${appStrings.walletTabGift}"),
-                Triple(2, copy.inviteStep1Title, copy.inviteStep1Body),
-                Triple(3, "${appStrings.copyCodeCta} / ${appStrings.shareApkAndCodeCta}", appStrings.officialApkDownloadReadyNote),
-            ),
-            colors = listOf(ARROW_CORAL, GOLD_DEEP, EMERALD),
-            isRtl = copy.isRtl,
+        val sSteps = copy.shareApkArrowSteps
+        val shareLegend = listOf(
+            1 to (sSteps.getOrNull(0) ?: "${copy.clickPrefix} ${appStrings.navWallet}"),
+            2 to (sSteps.getOrNull(1) ?: "${copy.clickPrefix} ${appStrings.walletTabGift}"),
+            3 to (sSteps.getOrNull(2) ?: "${copy.clickPrefix} ${appStrings.shareApkAndCodeCta}"),
+            4 to (sSteps.getOrNull(3) ?: "${copy.clickPrefix} Telegram / WhatsApp"),
         )
-        y += shareCardH + 14f
+        val colW = (stripRect.width() - 24f) / 2f
+        val rowH = (stripRect.height() - 12f) / 2f
+        shareLegend.forEachIndexed { idx, (num, text) ->
+            val col = idx % 2
+            val row = idx / 2
+            val ix = stripRect.left + 8f + col * (colW + 8f)
+            val iy = stripRect.top + 6f + row * rowH
+            val cx = ix + 8.5f
+            val cy = iy + 10f
+            c.drawCircle(cx, cy, 8f, fillPaint(ARROW_GOLD))
+            c.drawCircle(cx, cy, 8f, strokePaint(NAVY_DARK, 1.1f))
+            drawCenteredSingleLine(c, "$num", cx, cy + 2.8f, 7.6f, NAVY_DARK, bold = true)
+            drawWrappedText(
+                c,
+                text,
+                ix + 21f,
+                iy + 3f,
+                colW - 21f,
+                7.6f,
+                TEXT_DARK,
+                bold = true,
+                isRtl = copy.isRtl,
+            )
+        }
+        y += shareCardH + 12f
 
         // BOTTOM HALF: How Gift Is Sent by Friend & Received by Inviter (+5 GOAT Coins) — 3 Arrows
         val redeemCardRect = RectF(MARGIN, y, MARGIN + CONTENT_W, 792f)
@@ -869,31 +957,31 @@ object GoatGuidePdfGenerator {
         ey += 32f
 
         val exchangeLegend = listOf(
-            1 to appStrings.navWallet,
-            2 to appStrings.walletTabExchange,
-            3 to "${appStrings.sellCoinsMode("ETB")} / ${appStrings.buyCoinsMode("ETB")}",
-            4 to appStrings.amountToConvertLabel,
-            5 to appStrings.executeExchangeCta,
+            1 to (copy.exchangeArrowSteps.getOrNull(0) ?: "${copy.clickPrefix} ${appStrings.navWallet}"),
+            2 to (copy.exchangeArrowSteps.getOrNull(1) ?: "${copy.clickPrefix} ${appStrings.walletTabExchange}"),
+            3 to (copy.exchangeArrowSteps.getOrNull(2) ?: "${copy.clickPrefix} ${appStrings.sellCoinsMode("ETB")}"),
+            4 to (copy.exchangeArrowSteps.getOrNull(3) ?: "${copy.enterPrefix} ${appStrings.amountToConvertLabel}"),
+            5 to (copy.exchangeArrowSteps.getOrNull(4) ?: "${copy.clickPrefix} ${appStrings.executeExchangeCta}"),
         )
         exchangeLegend.forEach { (num, label) ->
-            if (ey < exRect.bottom - 52f) {
+            if (ey < exRect.bottom - 50f) {
                 val cx = eRightX + 8.5f
-                val cy = ey + 8f
-                c.drawCircle(cx, cy, 8.2f, fillPaint(ARROW_GOLD))
-                c.drawCircle(cx, cy, 8.2f, strokePaint(NAVY_DARK, 1.1f))
-                drawCenteredSingleLine(c, "$num", cx, cy + 2.8f, 7.8f, NAVY_DARK, bold = true)
+                val cy = ey + 7.5f
+                c.drawCircle(cx, cy, 8f, fillPaint(ARROW_GOLD))
+                c.drawCircle(cx, cy, 8f, strokePaint(NAVY_DARK, 1.1f))
+                drawCenteredSingleLine(c, "$num", cx, cy + 2.8f, 7.6f, NAVY_DARK, bold = true)
                 val h = drawWrappedText(
                     c,
                     label,
-                    eRightX + 21f,
-                    ey + 2f,
-                    eRightW - 21f,
-                    7.8f,
+                    eRightX + 20f,
+                    ey + 1f,
+                    eRightW - 20f,
+                    7.3f,
                     TEXT_DARK,
                     bold = true,
                     isRtl = copy.isRtl,
                 )
-                ey += maxOf(h, 16f) + 9f
+                ey += maxOf(h, 15f) + 7f
             }
         }
 
@@ -948,9 +1036,9 @@ object GoatGuidePdfGenerator {
             startY = ty,
             width = tLeftW,
             items = listOf(
-                Triple(1, "${appStrings.navWallet} → ${appStrings.walletTabTransfer}", copy.vipTransferTitle),
-                Triple(2, appStrings.transferSendMoneyTab, copy.vipTransferBody),
-                Triple(3, appStrings.transferReceiveMoneyTab, appStrings.transferReceiveMoneySubtitle),
+                Triple(1, "${copy.clickPrefix} ${appStrings.navWallet} → ${appStrings.walletTabTransfer}", copy.vipTransferTitle),
+                Triple(2, "${copy.clickPrefix} ${appStrings.transferSendMoneyTab}", copy.vipTransferBody),
+                Triple(3, "${copy.clickPrefix} ${appStrings.transferReceiveMoneyTab}", appStrings.transferReceiveMoneySubtitle),
             ),
             colors = listOf(ARROW_CORAL, GOLD_DEEP, ROYAL_BLUE),
             isRtl = copy.isRtl,
@@ -1037,6 +1125,7 @@ object GoatGuidePdfGenerator {
             val legendItems: List<Pair<Int, String>>,
         )
 
+        val rSteps = copy.rechargeArrowSteps
         val panels = listOf(
             // Screen 1: Wallet (1) -> Recharge (2)
             RechargePanelSpec(
@@ -1048,8 +1137,8 @@ object GoatGuidePdfGenerator {
                     ArrowNumberBadge(2, 0.389f, 0.105f),
                 ),
                 legendItems = listOf(
-                    1 to appStrings.navWallet,
-                    2 to "${appStrings.walletTabRecharge} (${appStrings.rechargeNowTab})",
+                    1 to (rSteps.getOrNull(0) ?: "${copy.clickPrefix} ${appStrings.navWallet}"),
+                    2 to (rSteps.getOrNull(1) ?: "${copy.clickPrefix} ${appStrings.walletTabRecharge}"),
                 ),
             ),
             // Screen 2: Select Commercial Bank of Ethiopia (3)
@@ -1061,7 +1150,7 @@ object GoatGuidePdfGenerator {
                     ArrowNumberBadge(3, 0.529f, 0.610f),
                 ),
                 legendItems = listOf(
-                    3 to "CBE (${appStrings.rechargeRuleTitle("500 ETB")})",
+                    3 to (rSteps.getOrNull(2) ?: "${copy.clickPrefix} Commercial Bank of Ethiopia (CBE)"),
                 ),
             ),
             // Screen 3: Amount (4) -> FT Code (5) -> Upload Receipt (6) -> Submit (7)
@@ -1076,10 +1165,10 @@ object GoatGuidePdfGenerator {
                     ArrowNumberBadge(7, 0.419f, 0.789f),
                 ),
                 legendItems = listOf(
-                    4 to appStrings.rechargeAmountLabel("ETB"),
-                    5 to "FT Code / Ref ID",
-                    6 to "Receipt Screenshot",
-                    7 to appStrings.rechargeStep2Title,
+                    4 to (rSteps.getOrNull(3) ?: "${copy.enterPrefix} ${appStrings.rechargeAmountLabel("ETB")}"),
+                    5 to (rSteps.getOrNull(4) ?: "${copy.enterPrefix} Bank Reference / FT Code"),
+                    6 to (rSteps.getOrNull(5) ?: "${copy.clickPrefix} Upload Receipt Screenshot"),
+                    7 to (rSteps.getOrNull(6) ?: "${copy.clickPrefix} Submit for Approval"),
                 ),
             ),
             // Screen 4: Pending (8) -> Verification Code XXXXX-XXXXX (9) -> Approve (10)
@@ -1093,9 +1182,9 @@ object GoatGuidePdfGenerator {
                     ArrowNumberBadge(10, 0.719f, 0.714f),
                 ),
                 legendItems = listOf(
-                    8 to appStrings.walletSubTabPending,
-                    9 to "Code (XXXXX-XXXXX)",
-                    10 to appStrings.purchaseWalletRechargeOnlyNote,
+                    8 to (rSteps.getOrNull(7) ?: "${copy.clickPrefix} ${appStrings.walletSubTabPending}"),
+                    9 to (rSteps.getOrNull(8) ?: "${copy.enterPrefix} Verification Code (XXXXX-XXXXX)"),
+                    10 to (rSteps.getOrNull(9) ?: "${copy.clickPrefix} Approve"),
                 ),
             ),
         )
@@ -1131,8 +1220,10 @@ object GoatGuidePdfGenerator {
             val pillRect = RectF(textX, ty, textX + textW, ty + 18f)
             c.drawRoundRect(pillRect, 6f, 6f, fillPaint(NAVY_DARK))
             drawCenteredSingleLine(c, spec.badgeText, pillRect.centerX(), pillRect.centerY() + 2.5f, 6.8f, GOLD, bold = true)
-            ty += 25f
+            ty += 24f
 
+            val stepGap = if (spec.legendItems.size >= 4) 6f else 8f
+            val stepFont = if (spec.legendItems.size >= 4) 7.1f else 7.4f
             spec.legendItems.forEach { (num, desc) ->
                 if (ty < cardRect.bottom - 16f) {
                     val cx = textX + 8.5f
@@ -1143,15 +1234,15 @@ object GoatGuidePdfGenerator {
                     val h = drawWrappedText(
                         c,
                         desc,
-                        textX + 21f,
+                        textX + 20f,
                         ty + 1f,
-                        textW - 21f,
-                        7.4f,
+                        textW - 20f,
+                        stepFont,
                         TEXT_DARK,
                         bold = true,
                         isRtl = copy.isRtl,
                     )
-                    ty += maxOf(h, 15f) + 8f
+                    ty += maxOf(h, 15f) + stepGap
                 }
             }
 
