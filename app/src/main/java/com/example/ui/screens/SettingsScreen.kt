@@ -65,6 +65,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -82,10 +83,12 @@ import com.example.localization.LocalStrings
 import com.example.ui.BirrTapUiState
 import com.example.ui.components.GoatGuidePdfHelper
 import com.example.ui.components.GoatGuidePdfViewerDialog
+import com.example.ui.components.GoatGuideStrings
 import com.example.ui.components.ProviderMonogramBadge
 import com.example.ui.components.UserAvatarCircle
 import com.example.ui.components.formatWholeNumber
 import com.example.ui.theme.LocalBirrTapColors
+import kotlinx.coroutines.launch
 
 private val AvatarColorOptions = listOf(
     0xFFF5B700L, // Ethiopian Gold
@@ -125,11 +128,13 @@ fun SettingsScreen(
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
+    val coroutineScope = rememberCoroutineScope()
     val strings = LocalStrings.current
     val extended = LocalBirrTapColors.current
     val profile = uiState.profile
     val prefs = uiState.preferences
     val country = uiState.activeCountry
+    val guideCopy = remember(prefs.language) { GoatGuideStrings.forLanguage(prefs.language) }
 
     var showEditProfileDialog by remember { mutableStateOf(false) }
     var showGuidePdfViewer by remember { mutableStateOf(false) }
@@ -731,9 +736,9 @@ fun SettingsScreen(
                 )
             }
 
-            // Help & Complete App Guide (PDF) Card — accessible to all users
+            // Help & Complete App Guide (PDF) Card — accessible to all users in their language
             item(key = "app_guide_pdf_card") {
-                SectionHeader(title = "How GOAT Works (PDF Guide)")
+                SectionHeader(title = guideCopy.settingsSectionTitle)
                 Spacer(modifier = Modifier.height(8.dp))
                 Card(
                     shape = RoundedCornerShape(22.dp),
@@ -767,13 +772,13 @@ fun SettingsScreen(
                             }
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = "GOAT Complete Guide (PDF)",
+                                    text = guideCopy.settingsCardTitle,
                                     style = MaterialTheme.typography.titleSmall,
                                     fontWeight = FontWeight.Bold,
                                     color = MaterialTheme.colorScheme.onSurface,
                                 )
                                 Text(
-                                    text = "Step-by-step manual covering Registration, Tap-Tap, Games, VIP Levels, Invitation & Gift Bonus, Wallet, and Withdrawal.",
+                                    text = guideCopy.settingsCardSubtitle,
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
@@ -802,7 +807,7 @@ fun SettingsScreen(
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(
-                                    text = "Read Guide PDF",
+                                    text = guideCopy.readPdfCta,
                                     style = MaterialTheme.typography.labelLarge,
                                     fontWeight = FontWeight.ExtraBold,
                                     maxLines = 1,
@@ -810,7 +815,11 @@ fun SettingsScreen(
                                 )
                             }
                             OutlinedButton(
-                                onClick = { GoatGuidePdfHelper.shareGuidePdf(context) },
+                                onClick = {
+                                    coroutineScope.launch {
+                                        GoatGuidePdfHelper.shareGuidePdf(context, prefs.language)
+                                    }
+                                },
                                 shape = RoundedCornerShape(14.dp),
                                 border = BorderStroke(1.5.dp, extended.emeraldText),
                                 modifier = Modifier
@@ -826,7 +835,7 @@ fun SettingsScreen(
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(
-                                    text = "Share PDF",
+                                    text = guideCopy.sharePdfCta,
                                     style = MaterialTheme.typography.labelLarge,
                                     fontWeight = FontWeight.Bold,
                                     color = extended.emeraldText,
@@ -1058,6 +1067,7 @@ fun SettingsScreen(
 
     if (showGuidePdfViewer) {
         GoatGuidePdfViewerDialog(
+            initialLanguage = prefs.language,
             onDismiss = { showGuidePdfViewer = false },
         )
     }

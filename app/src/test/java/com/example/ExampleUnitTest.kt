@@ -756,5 +756,103 @@ class ExampleUnitTest {
         assertEquals(50, afterTypedAgain.first)
         assertEquals(25, afterTypedAgain.second)
     }
+
+    @Test
+    fun guidePdfStrings_allEightLanguagesTranslatedAndExcludeTaxAndLeaderboard() {
+        val enCopy = com.example.ui.components.GoatGuideStrings.forLanguage(AppLanguage.ENGLISH)
+        val forbiddenTerms = listOf(
+            "tax",
+            "12%",
+            "leaderboard",
+            "ranking",
+            "ታክስ",
+            "ግብር",
+            "መሪ ሰሌዳ",
+            "የደረጃ ሰንጠረዥ",
+            "ضريبة",
+            "الترتيب",
+            "المتصدرين",
+            "classement",
+            "impôt",
+            "ushuru",
+            "orodha ya washindi",
+            "canshuur",
+            "gibira",
+        )
+
+        AppLanguage.entries.forEach { lang ->
+            val copy = com.example.ui.components.GoatGuideStrings.forLanguage(lang)
+            assertEquals(lang, copy.language)
+            assertTrue("Cover title must not be blank for $lang", copy.coverTitle.isNotBlank())
+            assertTrue("Settings CTA must not be blank for $lang", copy.readPdfCta.isNotBlank())
+            assertTrue("Invitation title must not be blank for $lang", copy.sec5Title.isNotBlank())
+            assertTrue("Withdrawal title must not be blank for $lang", copy.sec7Title.isNotBlank())
+
+            if (lang != AppLanguage.ENGLISH) {
+                assertTrue(
+                    "PDF cover subtitle must be translated for $lang",
+                    copy.coverSubtitle != enCopy.coverSubtitle,
+                )
+                assertTrue(
+                    "PDF settings card title must be translated for $lang",
+                    copy.settingsCardTitle != enCopy.settingsCardTitle,
+                )
+                assertTrue(
+                    "PDF invitation intro must be translated for $lang",
+                    copy.inviteIntro != enCopy.inviteIntro,
+                )
+            }
+
+            val allText = buildString {
+                appendLine(copy.settingsSectionTitle)
+                appendLine(copy.settingsCardTitle)
+                appendLine(copy.settingsCardSubtitle)
+                appendLine(copy.coverTitle)
+                appendLine(copy.coverSubtitle)
+                appendLine(copy.coverTagline)
+                appendLine(copy.roadmapHeading)
+                copy.roadmapSteps.forEach { appendLine(it) }
+                appendLine(copy.sec1Title)
+                copy.sec1Items.forEach { appendLine(it.first); appendLine(it.second) }
+                appendLine(copy.passkeyBadge)
+                appendLine(copy.sec2Title)
+                copy.sec2TapBullets.forEach { appendLine(it) }
+                appendLine(copy.boostTableTitle)
+                appendLine(copy.boostOneTimeNote)
+                appendLine(copy.sec3Title)
+                copy.sec3WheelBullets.forEach { appendLine(it) }
+                appendLine(copy.sec4Title)
+                appendLine(copy.streakTitle)
+                appendLine(copy.missionsSummary)
+                appendLine(copy.vipTableTitle)
+                appendLine(copy.sec5Title)
+                appendLine(copy.inviteIntro)
+                appendLine(copy.inviteStep1Title); appendLine(copy.inviteStep1Body)
+                appendLine(copy.inviteStep2Title); appendLine(copy.inviteStep2Body)
+                appendLine(copy.inviteStep3Title); appendLine(copy.inviteStep3Body)
+                appendLine(copy.inviteRulesTitle)
+                copy.inviteRules.forEach { appendLine(it) }
+                appendLine(copy.sec6Title)
+                appendLine(copy.wallet1Title); appendLine(copy.wallet1Body)
+                appendLine(copy.wallet2Title); appendLine(copy.wallet2Body)
+                appendLine(copy.wallet3Title); appendLine(copy.wallet3Body)
+                appendLine(copy.rechargeTitle); appendLine(copy.rechargeBody)
+                appendLine(copy.vipTransferTitle); appendLine(copy.vipTransferBody)
+                appendLine(copy.sec7Title)
+                copy.withdrawBadges.forEach { appendLine(it) }
+                copy.withdrawSteps.forEach { appendLine(it.first); appendLine(it.second) }
+                appendLine(copy.sec8Title)
+                copy.sec8Bullets.forEach { appendLine(it) }
+                appendLine(copy.footerText)
+            }.lowercase()
+
+            forbiddenTerms.forEach { term ->
+                assertFalse(
+                    "PDF guide for $lang must NOT contain forbidden term '$term'",
+                    allText.contains(term.lowercase()),
+                )
+            }
+        }
+    }
 }
 

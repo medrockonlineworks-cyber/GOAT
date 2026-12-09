@@ -11,6 +11,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,6 +19,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -25,10 +27,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.PictureAsPdf
 import androidx.compose.material.icons.rounded.Share
@@ -44,6 +49,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -58,79 +64,84 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.FileProvider
+import com.example.localization.AppLanguage
 import com.example.ui.theme.LocalBirrTapColors
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
-import java.io.FileOutputStream
 
 object GoatGuidePdfHelper {
-    const val ASSET_FILE_NAME = "GOAT_APK_Complete_Guide.pdf"
 
-    fun prepareGuidePdfFile(context: Context): File? = runCatching {
-        val guidesDir = File(context.cacheDir, "guides").apply { mkdirs() }
-        val outFile = File(guidesDir, ASSET_FILE_NAME)
-        val assetBytes = context.assets.open(ASSET_FILE_NAME).use { it.readBytes() }
-        if (!outFile.exists() || outFile.length() != assetBytes.size.toLong()) {
-            FileOutputStream(outFile).use { fos ->
-                fos.write(assetBytes)
-                fos.flush()
-            }
-        }
-        outFile
-    }.getOrNull()
+    suspend fun prepareGuidePdfFile(
+        context: Context,
+        language: AppLanguage,
+    ): File? = GoatGuidePdfGenerator.generateGuidePdf(context, language)
 
-    fun shareGuidePdf(context: Context): Boolean = runCatching {
-        val pdfFile = prepareGuidePdfFile(context) ?: return false
-        val uri = FileProvider.getUriForFile(
-            context,
-            "${context.packageName}.fileprovider",
-            pdfFile,
-        )
-        val shareIntent = Intent(Intent.ACTION_SEND).apply {
-            type = "application/pdf"
-            putExtra(Intent.EXTRA_STREAM, uri)
-            putExtra(Intent.EXTRA_SUBJECT, "GOAT APK — Complete Guide (PDF)")
-            putExtra(
-                Intent.EXTRA_TEXT,
-                "GOAT APK Complete Guide: Registration, Tapping, Games, VIP Levels, Invitation & Gift Bonus, Wallet, and Withdrawal.",
-            )
-            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    suspend fun shareGuidePdf(
+        context: Context,
+        language: AppLanguage,
+    ): Boolean {
+        val pdfFile = prepareGuidePdfFile(context, language) ?: return false
+        val copy = GoatGuideStrings.forLanguage(language)
+        return withContext(Dispatchers.Main) {
+            runCatching {
+                val uri = FileProvider.getUriForFile(
+                    context,
+                    "${context.packageName}.fileprovider",
+                    pdfFile,
+                )
+                val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                    type = "application/pdf"
+                    putExtra(Intent.EXTRA_STREAM, uri)
+                    putExtra(Intent.EXTRA_SUBJECT, "${copy.viewerTitle} (${language.nativeLabel})")
+                    putExtra(Intent.EXTRA_TEXT, copy.settingsCardSubtitle)
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }
+                val chooser = Intent.createChooser(shareIntent, copy.sharePdfCta).apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }
+                context.startActivity(chooser)
+                true
+            }.getOrDefault(false)
         }
-        val chooser = Intent.createChooser(shareIntent, "Share or Save GOAT Guide PDF").apply {
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        }
-        context.startActivity(chooser)
-        true
-    }.getOrDefault(false)
-
-    fun openGuidePdfExternally(context: Context): Boolean {
-        val opened = runCatching {
-            val pdfFile = prepareGuidePdfFile(context) ?: return false
-            val uri = FileProvider.getUriForFile(
-                context,
-                "${context.packageName}.fileprovider",
-                pdfFile,
-            )
-            val viewIntent = Intent(Intent.ACTION_VIEW).apply {
-                setDataAndType(uri, "application/pdf")
-                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            }
-            context.startActivity(viewIntent)
-            true
-        }.getOrDefault(false)
-        return if (opened) true else shareGuidePdf(context)
     }
 
-    suspend fun renderPdfPages(context: Context): List<Bitmap> = withContext(Dispatchers.IO) {
-        val pdfFile = prepareGuidePdfFile(context) ?: return@withContext emptyList()
+    suspend fun openGuidePdfExternally(
+        context: Context,
+        language: AppLanguage,
+    ): Boolean {
+        val pdfFile = prepareGuidePdfFile(context, language) ?: return false
+        val opened = withContext(Dispatchers.Main) {
+            runCatching {
+                val uri = FileProvider.getUriForFile(
+                    context,
+                    "${context.packageName}.fileprovider",
+                    pdfFile,
+                )
+                val viewIntent = Intent(Intent.ACTION_VIEW).apply {
+                    setDataAndType(uri, "application/pdf")
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                context.startActivity(viewIntent)
+                true
+            }.getOrDefault(false)
+        }
+        return if (opened) true else shareGuidePdf(context, language)
+    }
+
+    suspend fun renderPdfPages(
+        context: Context,
+        language: AppLanguage,
+    ): List<Bitmap> = withContext(Dispatchers.IO) {
+        val pdfFile = prepareGuidePdfFile(context, language) ?: return@withContext emptyList()
         val rendered = mutableListOf<Bitmap>()
         runCatching {
             ParcelFileDescriptor.open(pdfFile, ParcelFileDescriptor.MODE_READ_ONLY).use { pfd ->
                 PdfRenderer(pfd).use { renderer ->
-                    val targetWidth = 1280
+                    val targetWidth = 1320
                     for (index in 0 until renderer.pageCount) {
                         renderer.openPage(index).use { page ->
                             val scale = targetWidth.toFloat() / page.width.coerceAtLeast(1).toFloat()
@@ -151,19 +162,29 @@ object GoatGuidePdfHelper {
 
 @Composable
 fun GoatGuidePdfViewerDialog(
+    initialLanguage: AppLanguage,
     onDismiss: () -> Unit,
 ) {
     val context = LocalContext.current
     val extended = LocalBirrTapColors.current
+    val coroutineScope = rememberCoroutineScope()
+
+    var selectedLanguage by remember(initialLanguage) { mutableStateOf(initialLanguage) }
+    val copy = remember(selectedLanguage) { GoatGuideStrings.forLanguage(selectedLanguage) }
+
     var pages by remember { mutableStateOf<List<Bitmap>>(emptyList()) }
     var isLoading by remember { mutableStateOf(true) }
     var loadError by remember { mutableStateOf(false) }
 
-    LaunchedEffect(Unit) {
+    LaunchedEffect(selectedLanguage) {
         isLoading = true
         loadError = false
-        val rendered = GoatGuidePdfHelper.renderPdfPages(context)
+        val previousPages = pages
+        val rendered = GoatGuidePdfHelper.renderPdfPages(context, selectedLanguage)
         pages = rendered
+        previousPages.forEach { bmp ->
+            if (!bmp.isRecycled) bmp.recycle()
+        }
         loadError = rendered.isEmpty()
         isLoading = false
     }
@@ -199,63 +220,128 @@ fun GoatGuidePdfViewerDialog(
                     tonalElevation = 4.dp,
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                 ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 8.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        IconButton(
-                            onClick = onDismiss,
-                            modifier = Modifier.testTag("guide_pdf_close_button"),
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 8.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
+                            IconButton(
+                                onClick = onDismiss,
+                                modifier = Modifier.testTag("guide_pdf_close_button"),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Close,
+                                    contentDescription = "Close PDF Guide",
+                                    tint = MaterialTheme.colorScheme.onSurface,
+                                )
+                            }
                             Icon(
-                                imageVector = Icons.Rounded.Close,
-                                contentDescription = "Close PDF Guide",
-                                tint = MaterialTheme.colorScheme.onSurface,
+                                imageVector = Icons.Rounded.PictureAsPdf,
+                                contentDescription = null,
+                                tint = extended.gold,
+                                modifier = Modifier.size(22.dp),
                             )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = copy.viewerTitle,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                Text(
+                                    text = if (pages.isNotEmpty()) {
+                                        "${selectedLanguage.nativeLabel} • ${pages.size} PDF"
+                                    } else {
+                                        selectedLanguage.nativeLabel
+                                    },
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                            IconButton(
+                                onClick = {
+                                    coroutineScope.launch {
+                                        GoatGuidePdfHelper.openGuidePdfExternally(context, selectedLanguage)
+                                    }
+                                },
+                                modifier = Modifier.testTag("guide_pdf_open_external_button"),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.OpenInNew,
+                                    contentDescription = "Open in PDF App",
+                                    tint = extended.emeraldText,
+                                )
+                            }
+                            IconButton(
+                                onClick = {
+                                    coroutineScope.launch {
+                                        GoatGuidePdfHelper.shareGuidePdf(context, selectedLanguage)
+                                    }
+                                },
+                                modifier = Modifier.testTag("guide_pdf_share_button"),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Share,
+                                    contentDescription = copy.sharePdfCta,
+                                    tint = extended.goldText,
+                                )
+                            }
                         }
-                        Icon(
-                            imageVector = Icons.Rounded.PictureAsPdf,
-                            contentDescription = null,
-                            tint = extended.gold,
-                            modifier = Modifier.size(22.dp),
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "GOAT Complete Guide",
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onSurface,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            Text(
-                                text = if (pages.isNotEmpty()) "${pages.size} Pages • PDF Document" else "PDF Guide",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                        IconButton(
-                            onClick = { GoatGuidePdfHelper.openGuidePdfExternally(context) },
-                            modifier = Modifier.testTag("guide_pdf_open_external_button"),
+
+                        // Multilingual PDF Language Switcher Bar (all 8 supported languages)
+                        LazyRow(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(bottom = 10.dp),
+                            contentPadding = PaddingValues(horizontal = 14.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Icon(
-                                imageVector = Icons.Rounded.OpenInNew,
-                                contentDescription = "Open in PDF App",
-                                tint = extended.emeraldText,
-                            )
-                        }
-                        IconButton(
-                            onClick = { GoatGuidePdfHelper.shareGuidePdf(context) },
-                            modifier = Modifier.testTag("guide_pdf_share_button"),
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Share,
-                                contentDescription = "Share Guide PDF",
-                                tint = extended.goldText,
-                            )
+                            item(key = "lang_icon") {
+                                Icon(
+                                    imageVector = Icons.Rounded.Language,
+                                    contentDescription = null,
+                                    tint = extended.goldText,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            }
+                            items(AppLanguage.entries, key = { it.code }) { lang ->
+                                val isSelected = lang == selectedLanguage
+                                Surface(
+                                    shape = RoundedCornerShape(50),
+                                    color = if (isSelected) extended.gold else MaterialTheme.colorScheme.surface,
+                                    border = BorderStroke(
+                                        width = if (isSelected) 1.5.dp else 1.dp,
+                                        color = if (isSelected) extended.gold else MaterialTheme.colorScheme.outlineVariant,
+                                    ),
+                                    modifier = Modifier
+                                        .defaultMinSize(minHeight = 36.dp)
+                                        .clip(RoundedCornerShape(50))
+                                        .clickable { selectedLanguage = lang }
+                                        .testTag("guide_pdf_lang_${lang.code}"),
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                    ) {
+                                        Text(
+                                            text = lang.nativeLabel,
+                                            style = MaterialTheme.typography.labelMedium,
+                                            fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.SemiBold,
+                                            color = if (isSelected) extended.onGold else MaterialTheme.colorScheme.onSurface,
+                                            maxLines = 1,
+                                        )
+                                    }
+                                }
+                            }
                         }
                     }
                 }
@@ -276,7 +362,7 @@ fun GoatGuidePdfViewerDialog(
                             ) {
                                 CircularProgressIndicator(color = extended.gold)
                                 Text(
-                                    text = "Opening GOAT Guide PDF...",
+                                    text = copy.viewerLoading,
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
@@ -318,7 +404,7 @@ fun GoatGuidePdfViewerDialog(
                                         ) {
                                             Image(
                                                 bitmap = bitmap.asImageBitmap(),
-                                                contentDescription = "GOAT Guide PDF Page ${index + 1}",
+                                                contentDescription = "${copy.viewerTitle} ${copy.pageLabel(index + 1, pages.size)}",
                                                 contentScale = ContentScale.FillWidth,
                                                 modifier = Modifier
                                                     .fillMaxWidth()
@@ -327,7 +413,7 @@ fun GoatGuidePdfViewerDialog(
                                         }
                                         Spacer(modifier = Modifier.height(6.dp))
                                         Text(
-                                            text = "Page ${index + 1} of ${pages.size}",
+                                            text = copy.pageLabel(index + 1, pages.size),
                                             style = MaterialTheme.typography.labelSmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         )
