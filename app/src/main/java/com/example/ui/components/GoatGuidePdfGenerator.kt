@@ -45,7 +45,7 @@ object GoatGuidePdfGenerator {
     private const val TOTAL_PAGES = 7
     private const val MARGIN = 32f
     private const val CONTENT_W = PAGE_W - (MARGIN * 2f)
-    private const val GUIDE_PDF_VERSION = 12
+    private const val GUIDE_PDF_VERSION = 13
 
     private data class ScreenshotCalloutArrow(
         val stepNumber: Int,
@@ -114,11 +114,12 @@ object GoatGuidePdfGenerator {
             )
         }.getOrDefault(emptyMap())
 
-        // WALLET_RECHARGE, WALLET_EXCHANGE & GIFT_SHARE use the official annotated step screenshots bundled in drawable-nodpi
+        // WALLET_RECHARGE, WALLET_EXCHANGE, GIFT_SHARE & GIFT_REDEEM use the official annotated step screenshots bundled in drawable-nodpi
         val missingKeys = GuideScreenShotKey.entries.filterTo(LinkedHashSet()) {
             it != GuideScreenShotKey.WALLET_RECHARGE &&
                 it != GuideScreenShotKey.WALLET_EXCHANGE &&
                 it != GuideScreenShotKey.GIFT_SHARE &&
+                it != GuideScreenShotKey.GIFT_REDEEM &&
                 it !in githubScreenshots
         }
         val liveCaptures = if (missingKeys.isNotEmpty()) {
@@ -155,6 +156,7 @@ object GoatGuidePdfGenerator {
             val rechargeStepBitmaps = loadRechargeStepBitmaps(context)
             val exchangeStepBitmaps = loadExchangeStepBitmaps(context)
             val shareStepBitmaps = loadShareApkStepBitmaps(context)
+            val giftUseStepBitmaps = loadGiftUseStepBitmaps(context)
             try {
                 runCatching {
                     val copy = GoatGuideStrings.forLanguage(language)
@@ -177,7 +179,7 @@ object GoatGuidePdfGenerator {
                             doc,
                             copy,
                             shareStepBitmaps,
-                            screenshots[GuideScreenShotKey.GIFT_REDEEM],
+                            giftUseStepBitmaps,
                         )
                         drawPage5ExchangeAndTransfer(
                             doc,
@@ -225,6 +227,9 @@ object GoatGuidePdfGenerator {
                 shareStepBitmaps.forEach { bmp ->
                     if (bmp != null && !bmp.isRecycled) bmp.recycle()
                 }
+                giftUseStepBitmaps.forEach { bmp ->
+                    if (bmp != null && !bmp.isRecycled) bmp.recycle()
+                }
             }
         }
     }
@@ -264,6 +269,20 @@ object GoatGuidePdfGenerator {
             R.drawable.guide_share_1,
             R.drawable.guide_share_2,
             R.drawable.guide_share_3,
+        )
+        val opts = BitmapFactory.Options().apply {
+            inPreferredConfig = Bitmap.Config.ARGB_8888
+            inScaled = false
+        }
+        return resIds.map { resId ->
+            runCatching { BitmapFactory.decodeResource(context.resources, resId, opts) }.getOrNull()
+        }
+    }
+
+    private fun loadGiftUseStepBitmaps(context: Context): List<Bitmap?> {
+        val resIds = listOf(
+            R.drawable.guide_gift_use_1,
+            R.drawable.guide_gift_use_2,
         )
         val opts = BitmapFactory.Options().apply {
             inPreferredConfig = Bitmap.Config.ARGB_8888
@@ -714,7 +733,7 @@ object GoatGuidePdfGenerator {
         doc: PdfDocument,
         copy: GoatGuideCopy,
         shareStepBitmaps: List<Bitmap?>,
-        giftRedeemScreenshot: GuideScreenshotAsset?,
+        giftUseStepBitmaps: List<Bitmap?>,
     ) {
         val page = doc.startPage(PdfDocument.PageInfo.Builder(PAGE_W, PAGE_H, 4).create())
         val c = page.canvas
@@ -833,57 +852,97 @@ object GoatGuidePdfGenerator {
         }
         y += shareCardH + 12f
 
-        // BOTTOM HALF: How Gift Is Sent by Friend & Received by Inviter (+5 GOAT Coins) — 3 Arrows
+        // BOTTOM HALF: Use Inviter Code & Redeem Gift Code (User's 2 Images, Numbered Arrows 1-6)
         val redeemCardRect = RectF(MARGIN, y, MARGIN + CONTENT_W, 792f)
         drawElevatedCard(c, redeemCardRect, CARD_WHITE, EMERALD)
 
-        val rPhoneW = 162f
-        val rPhoneH = (redeemCardRect.height() - 24f).coerceAtMost(298f)
-        val rPhoneLeft = redeemCardRect.right - rPhoneW - 12f
-        if (giftRedeemScreenshot != null && !giftRedeemScreenshot.bitmap.isRecycled) {
-            drawPhoneScreenshotFrame(
+        val rPhoneW = 142f
+        val rPhoneH = 282f
+        val rPhone1Left = MARGIN + 10f
+        val rPhoneTop = y + 10f
+        val gBmp1 = giftUseStepBitmaps.getOrNull(0)
+        if (gBmp1 != null && !gBmp1.isRecycled) {
+            drawNumberedArrowPhoneFrame(
                 c = c,
-                asset = giftRedeemScreenshot,
-                frameRect = RectF(rPhoneLeft, y + 12f, rPhoneLeft + rPhoneW, y + 12f + rPhoneH),
-                badgeText = "SEND & RECEIVE GIFT",
-                arrows = listOf(
-                    ScreenshotCalloutArrow(1, copy.inviteStep2Title.take(14), 0.50f, 0.30f, 0.50f, 0.16f, ARROW_CYAN),
-                    ScreenshotCalloutArrow(2, appStrings.redeemGiftBoxTitle, 0.50f, 0.66f, 0.50f, 0.52f, ARROW_GOLD),
-                    ScreenshotCalloutArrow(3, "+5 COINS", 0.50f, 0.80f, 0.50f, 0.90f, ARROW_EMERALD),
+                screenshot = gBmp1,
+                frameRect = RectF(rPhone1Left, rPhoneTop, rPhone1Left + rPhoneW, rPhoneTop + rPhoneH),
+                badgeText = "STEP 1 • INVITER CODE",
+                arrowNumbers = listOf(
+                    ArrowNumberBadge(1, 0.690f, 0.814f),
+                    ArrowNumberBadge(2, 0.807f, 0.559f),
+                    ArrowNumberBadge(3, 0.869f, 0.702f),
                 ),
             )
         }
 
-        val rLeftX = MARGIN + 14f
-        val rLeftW = rPhoneLeft - rLeftX - 14f
-        var ry = y + 14f
-        ry = drawNumberedStepRows(
-            c = c,
-            startX = rLeftX,
-            startY = ry,
-            width = rLeftW,
-            items = listOf(
-                Triple(1, copy.inviteStep2Title, copy.inviteStep2Body),
-                Triple(2, copy.inviteStep3Title, copy.inviteStep3Body),
-            ),
-            colors = listOf(ROYAL_BLUE, EMERALD),
-            isRtl = copy.isRtl,
-        )
+        val rPhone2Left = rPhone1Left + rPhoneW + 10f
+        val gBmp2 = giftUseStepBitmaps.getOrNull(1)
+        if (gBmp2 != null && !gBmp2.isRecycled) {
+            drawNumberedArrowPhoneFrame(
+                c = c,
+                screenshot = gBmp2,
+                frameRect = RectF(rPhone2Left, rPhoneTop, rPhone2Left + rPhoneW, rPhoneTop + rPhoneH),
+                badgeText = "STEP 2 • REDEEM +5 COINS",
+                arrowNumbers = listOf(
+                    ArrowNumberBadge(4, 0.633f, 0.824f),
+                    ArrowNumberBadge(5, 0.843f, 0.553f),
+                    ArrowNumberBadge(6, 0.857f, 0.688f),
+                ),
+            )
+        }
 
-        // Golden Rules Box
-        val rulesTop = (ry + 4f).coerceAtMost(redeemCardRect.bottom - 108f)
-        val rulesRect = RectF(rLeftX, rulesTop, rLeftX + rLeftW, redeemCardRect.bottom - 12f)
-        c.drawRoundRect(rulesRect, 8f, 8f, fillPaint(GOLD_SOFT_BG))
-        c.drawRoundRect(rulesRect, 8f, 8f, strokePaint(GOLD_DEEP, 1f))
-        var rby = rulesRect.top + 8f
-        val rtH = drawWrappedText(c, copy.inviteRulesTitle, rulesRect.left + 10f, rby, rulesRect.width() - 20f, 8.2f, Color.parseColor("#6B4700"), bold = true, isRtl = copy.isRtl)
-        rby += rtH + 4f
-        copy.inviteRules.forEach { rule ->
-            if (rby < rulesRect.bottom - 12f) {
-                val rh = drawWrappedText(c, "• $rule", rulesRect.left + 10f, rby, rulesRect.width() - 20f, 7.6f, Color.parseColor("#2B2314"), bold = false, isRtl = copy.isRtl)
-                rby += rh + 3f
+        val rRightX = rPhone2Left + rPhoneW + 11f
+        val rRightW = redeemCardRect.right - rRightX - 10f
+        var ry = y + 12f
+
+        // Header pill for Inviter & Gift Code steps
+        val giftPill = RectF(rRightX, ry, rRightX + rRightW, ry + 20f)
+        c.drawRoundRect(giftPill, 6f, 6f, fillPaint(NAVY_DARK))
+        c.drawRoundRect(giftPill, 6f, 6f, strokePaint(EMERALD, 0.9f))
+        drawCenteredSingleLine(c, "+5 GOAT COINS • INVITER & GIFT CODE", giftPill.centerX(), giftPill.centerY() + 2.6f, 6.8f, GOLD, bold = true)
+        ry += 27f
+
+        val gSteps = copy.giftCodeArrowSteps
+        val giftLegend = listOf(
+            1 to (gSteps.getOrNull(0) ?: "${copy.clickPrefix} ${appStrings.navWallet} → ${appStrings.walletTabGift}"),
+            2 to (gSteps.getOrNull(1) ?: "${copy.enterPrefix} GOAT-INV-..."),
+            3 to (gSteps.getOrNull(2) ?: "${copy.clickPrefix} Verify & Generate Gift Code"),
+            4 to (gSteps.getOrNull(3) ?: "${copy.clickPrefix} ${appStrings.navWallet} → ${appStrings.walletTabGift}"),
+            5 to (gSteps.getOrNull(4) ?: "${copy.enterPrefix} GOAT-GIFT-..."),
+            6 to (gSteps.getOrNull(5) ?: "${copy.clickPrefix} Claim +5 GOAT Coins"),
+        )
+        giftLegend.forEach { (num, text) ->
+            if (ry < rPhoneTop + rPhoneH - 8f) {
+                val cx = rRightX + 8f
+                val cy = ry + 7f
+                c.drawCircle(cx, cy, 7.6f, fillPaint(ARROW_GOLD))
+                c.drawCircle(cx, cy, 7.6f, strokePaint(NAVY_DARK, 1.0f))
+                drawCenteredSingleLine(c, "$num", cx, cy + 2.6f, 7.3f, NAVY_DARK, bold = true)
+                val h = drawWrappedText(
+                    c,
+                    text,
+                    rRightX + 19f,
+                    ry + 1f,
+                    rRightW - 19f,
+                    7.1f,
+                    TEXT_DARK,
+                    bold = true,
+                    isRtl = copy.isRtl,
+                )
+                ry += maxOf(h, 14f) + 6f
             }
         }
+
+        // Full-width Golden Rules Box at bottom of card
+        val rulesTop = (rPhoneTop + rPhoneH + 8f).coerceAtMost(redeemCardRect.bottom - 66f)
+        val rulesRect = RectF(MARGIN + 10f, rulesTop, redeemCardRect.right - 10f, redeemCardRect.bottom - 9f)
+        c.drawRoundRect(rulesRect, 8f, 8f, fillPaint(GOLD_SOFT_BG))
+        c.drawRoundRect(rulesRect, 8f, 8f, strokePaint(GOLD_DEEP, 0.9f))
+        var rby = rulesRect.top + 6f
+        val rtH = drawWrappedText(c, copy.inviteRulesTitle, rulesRect.left + 9f, rby, rulesRect.width() - 18f, 7.6f, Color.parseColor("#6B4700"), bold = true, isRtl = copy.isRtl)
+        rby += rtH + 2.5f
+        val rulesLine = copy.inviteRules.joinToString("  •  ")
+        drawWrappedText(c, "• $rulesLine", rulesRect.left + 9f, rby, rulesRect.width() - 18f, 7.0f, Color.parseColor("#2B2314"), bold = false, isRtl = copy.isRtl)
 
         drawFooter(c, copy, 4, TOTAL_PAGES)
         doc.finishPage(page)
