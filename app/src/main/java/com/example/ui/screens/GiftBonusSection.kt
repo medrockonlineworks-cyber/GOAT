@@ -78,6 +78,7 @@ import com.example.domain.BirrTapConfig
 import com.example.domain.SupportedCountry
 import com.example.localization.LocalStrings
 import com.example.ui.components.ReceiptImageUtils
+import com.example.ui.components.guideAnchor
 import com.example.ui.components.formatWholeNumber
 import com.example.ui.theme.LocalBirrTapColors
 import kotlinx.coroutines.Dispatchers
@@ -338,7 +339,9 @@ fun RechargeRuleCard(
                 shape = RoundedCornerShape(12.dp),
                 color = MaterialTheme.colorScheme.surface,
                 border = BorderStroke(1.dp, Color(0xFF229ED9).copy(alpha = 0.45f)),
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .guideAnchor("recharge_cs_link"),
             ) {
                 Row(
                     modifier = Modifier

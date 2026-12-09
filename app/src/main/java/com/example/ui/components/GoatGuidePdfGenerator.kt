@@ -43,7 +43,7 @@ object GoatGuidePdfGenerator {
     private const val TOTAL_PAGES = 7
     private const val MARGIN = 32f
     private const val CONTENT_W = PAGE_W - (MARGIN * 2f)
-    private const val GUIDE_PDF_VERSION = 7
+    private const val GUIDE_PDF_VERSION = 8
 
     private data class ScreenshotCalloutArrow(
         val stepNumber: Int,
@@ -122,9 +122,17 @@ object GoatGuidePdfGenerator {
 
         val screenshots = LinkedHashMap<GuideScreenShotKey, GuideScreenshotAsset>().apply {
             putAll(githubScreenshots)
-            liveCaptures.forEach { (k, bmp) ->
+            liveCaptures.forEach { (k, captured) ->
                 if (k !in this) {
-                    put(k, GuideScreenshotAsset(bitmap = bmp, fromGithub = false, skipAutoArrows = false))
+                    put(
+                        k,
+                        GuideScreenshotAsset(
+                            bitmap = captured.bitmap,
+                            fromGithub = false,
+                            skipAutoArrows = false,
+                            measuredAnchors = captured.measuredAnchors,
+                        ),
+                    )
                 }
             }
         }
@@ -895,16 +903,54 @@ object GoatGuidePdfGenerator {
         val phoneTop = y + 14f
 
         if (rechargeScreenshot != null && !rechargeScreenshot.bitmap.isRecycled) {
+            val anchors = rechargeScreenshot.measuredAnchors
+            val (navX, navY) = anchors["nav_wallet"] ?: (0.875f to 0.968f)
+            val (recX, recY) = anchors["wallet_mode_recharge"] ?: (0.13f to 0.095f)
+            val (csX, csY) = anchors["recharge_cs_link"] ?: (0.48f to 0.50f)
+            val (cbeX, cbeY) = anchors["provider_recharge_cbe"] ?: (0.50f to 0.83f)
+
             drawPhoneScreenshotFrame(
                 c = c,
                 asset = rechargeScreenshot,
                 frameRect = RectF(phoneLeft, phoneTop, phoneLeft + phoneW, phoneTop + phoneH),
                 badgeText = "GOAT • RECHARGE",
                 arrows = listOf(
-                    ScreenshotCalloutArrow(1, appStrings.navWallet, 0.875f, 0.955f, 0.46f, 0.86f, ARROW_CORAL),
-                    ScreenshotCalloutArrow(2, appStrings.walletTabRecharge, 0.14f, 0.11f, 0.54f, 0.08f, ARROW_GOLD),
-                    ScreenshotCalloutArrow(3, "CBE • 500+ ETB", 0.50f, 0.78f, 0.50f, 0.64f, ARROW_EMERALD),
-                    ScreenshotCalloutArrow(4, appStrings.walletSubTabPending, 0.50f, 0.19f, 0.56f, 0.31f, ARROW_CYAN),
+                    ScreenshotCalloutArrow(
+                        stepNumber = 1,
+                        label = appStrings.navWallet,
+                        targetX = navX,
+                        targetY = navY,
+                        labelX = 0.42f,
+                        labelY = (navY - 0.065f).coerceIn(0.84f, 0.91f),
+                        accentColor = ARROW_CORAL,
+                    ),
+                    ScreenshotCalloutArrow(
+                        stepNumber = 2,
+                        label = appStrings.walletTabRecharge,
+                        targetX = recX,
+                        targetY = recY,
+                        labelX = 0.58f,
+                        labelY = (recY + 0.060f).coerceIn(0.12f, 0.20f),
+                        accentColor = ARROW_GOLD,
+                    ),
+                    ScreenshotCalloutArrow(
+                        stepNumber = 3,
+                        label = copy.rechargeCustomerServiceLabel,
+                        targetX = csX,
+                        targetY = csY,
+                        labelX = 0.50f,
+                        labelY = (csY - 0.095f).coerceIn(0.28f, 0.58f),
+                        accentColor = ARROW_CYAN,
+                    ),
+                    ScreenshotCalloutArrow(
+                        stepNumber = 4,
+                        label = "CBE • 500+ ETB",
+                        targetX = cbeX,
+                        targetY = cbeY,
+                        labelX = 0.50f,
+                        labelY = (cbeY - 0.095f).coerceIn(0.64f, 0.78f),
+                        accentColor = ARROW_EMERALD,
+                    ),
                 ),
             )
         }
@@ -913,29 +959,40 @@ object GoatGuidePdfGenerator {
         val rightW = recCardRect.right - rightX - 14f
         var ry = y + 14f
 
-        // Official CBE Deposit Account Highlight Card
-        val bankBox = RectF(rightX, ry, rightX + rightW, ry + 78f)
+        // Customer Service Deposit Account Highlight Card (STRICTLY NO HARDCODED BANK ACCOUNT!)
+        val bankBox = RectF(rightX, ry, rightX + rightW, ry + 86f)
         c.drawRoundRect(bankBox, 10f, 10f, fillPaint(NAVY_DARK))
         c.drawRoundRect(bankBox, 10f, 10f, strokePaint(GOLD, 1.3f))
-        drawCenteredSingleLine(c, "COMMERCIAL BANK OF ETHIOPIA (CBE)", bankBox.centerX(), bankBox.top + 18f, 8.2f, GOLD, bold = true)
-        drawCenteredSingleLine(c, "GOAT Digital Platform PLC", bankBox.centerX(), bankBox.top + 36f, 9.2f, Color.WHITE, bold = true)
-        drawCenteredSingleLine(c, "1000548291734", bankBox.centerX(), bankBox.top + 56f, 13.5f, ARROW_EMERALD, bold = true)
-        drawCenteredSingleLine(c, appStrings.rechargeRuleTitle("500 ETB"), bankBox.centerX(), bankBox.top + 70f, 7.6f, Color.parseColor("#CBD5E1"), bold = true)
-        ry += 92f
+        drawCenteredSingleLine(c, "COMMERCIAL BANK OF ETHIOPIA (CBE)", bankBox.centerX(), bankBox.top + 17f, 8.0f, GOLD, bold = true)
+        drawWrappedText(
+            c,
+            copy.rechargeCustomerServiceNotice,
+            bankBox.left + 12f,
+            bankBox.top + 23f,
+            bankBox.width() - 24f,
+            8.2f,
+            Color.WHITE,
+            bold = true,
+            align = Layout.Alignment.ALIGN_CENTER,
+            isRtl = copy.isRtl,
+        )
+        drawCenteredSingleLine(c, ReceiptImageUtils.SUPPORT_TELEGRAM_URL, bankBox.centerX(), bankBox.top + 61f, 9.5f, ARROW_CYAN, bold = true)
+        drawCenteredSingleLine(c, appStrings.rechargeRuleTitle("500 ETB"), bankBox.centerX(), bankBox.top + 76f, 7.6f, Color.parseColor("#CBD5E1"), bold = true)
+        ry += 98f
 
-        // 4 Numbered Recharge Steps Matching the 4 Screenshot Arrows
+        // 4 Numbered Recharge Steps Matching the 4 Screenshot Arrows 1-to-1
         ry = drawNumberedStepRows(
             c = c,
             startX = rightX,
             startY = ry,
             width = rightW,
             items = listOf(
-                Triple(1, "${appStrings.navWallet} → ${appStrings.walletTabRecharge}", appStrings.rechargeNowTab),
-                Triple(2, appStrings.rechargeStep1Title, appStrings.rechargeStep1Sub),
-                Triple(3, appStrings.rechargeStep2Title, copy.rechargeBody),
-                Triple(4, appStrings.walletSubTabPending, appStrings.purchaseWalletRechargeOnlyNote),
+                Triple(1, appStrings.navWallet, "${appStrings.navWallet} → ${appStrings.walletTabRecharge}"),
+                Triple(2, appStrings.walletTabRecharge, "${appStrings.rechargeNowTab} • ${appStrings.rechargeRuleTitle("500 ETB")}"),
+                Triple(3, copy.rechargeCustomerServiceLabel, "${copy.rechargeCustomerServiceNotice} (${ReceiptImageUtils.SUPPORT_TELEGRAM_URL})"),
+                Triple(4, "CBE • ${appStrings.rechargeStep2Title}", copy.rechargeBody),
             ),
-            colors = listOf(ARROW_CORAL, GOLD_DEEP, EMERALD, ROYAL_BLUE),
+            colors = listOf(ARROW_CORAL, GOLD_DEEP, ROYAL_BLUE, EMERALD),
             isRtl = copy.isRtl,
         )
 

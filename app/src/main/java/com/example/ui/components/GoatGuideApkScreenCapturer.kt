@@ -45,6 +45,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -52,6 +53,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.ViewCompositionStrategy
@@ -97,6 +100,27 @@ enum class GuideScreenShotKey {
     WALLET_WITHDRAW,
 }
 
+data class CapturedGuideScreen(
+    val bitmap: Bitmap,
+    val measuredAnchors: Map<String, Pair<Float, Float>> = emptyMap(),
+)
+
+/**
+ * Optional anchor collector active ONLY during off-screen PDF screenshot capture.
+ * Records exact normalized (0..1) center coordinates of tagged UI targets so PDF callout arrows
+ * always point directly to the exact tab/button/card regardless of language text wrapping.
+ */
+val LocalGuideAnchorRecorder = compositionLocalOf<((String, Float, Float) -> Unit)?> { null }
+
+@Composable
+fun Modifier.guideAnchor(id: String): Modifier {
+    val recorder = LocalGuideAnchorRecorder.current ?: return this
+    return this.onGloballyPositioned { coords ->
+        val center = coords.boundsInRoot().center
+        recorder(id, center.x, center.y)
+    }
+}
+
 private data class CaptureSpec(
     val key: GuideScreenShotKey,
     val heightDp: Float = 640f,
@@ -122,14 +146,14 @@ object GoatGuideApkScreenCapturer {
         language: AppLanguage,
         sharedSoundEngine: TapSoundEngine? = null,
         keysToCapture: Set<GuideScreenShotKey> = GuideScreenShotKey.entries.toSet(),
-    ): Map<GuideScreenShotKey, Bitmap> = withContext(Dispatchers.Main) {
+    ): Map<GuideScreenShotKey, CapturedGuideScreen> = withContext(Dispatchers.Main) {
         if (keysToCapture.isEmpty()) return@withContext emptyMap()
         val activity = context.findActivity() ?: return@withContext emptyMap()
         val contentRoot = activity.window?.decorView?.findViewById<ViewGroup>(android.R.id.content)
             ?: return@withContext emptyMap()
 
         val sampleState = buildSampleUiState(language)
-        val result = LinkedHashMap<GuideScreenShotKey, Bitmap>()
+        val result = LinkedHashMap<GuideScreenShotKey, CapturedGuideScreen>()
 
         val specs = listOf(
             // 1. Registration Screen (tall viewport 360x820dp so all 5 fields + Register CTA are visible)
@@ -305,10 +329,10 @@ object GoatGuideApkScreenCapturer {
                     )
                 }
             },
-            // 10. How to Recharge (Wallet -> Recharge tab, tall 760dp so CBE deposit card is visible)
+            // 10. How to Recharge (Wallet -> Recharge tab, tall 940dp so Recharge tab, Customer Service link, AND CBE bank card are all fully visible)
             CaptureSpec(
                 key = GuideScreenShotKey.WALLET_RECHARGE,
-                heightDp = 760f,
+                heightDp = 940f,
             ) {
                 GuidePhoneChromeShell(activeTabIndex = 3, language = language) {
                     WalletScreen(
@@ -364,7 +388,7 @@ object GoatGuideApkScreenCapturer {
 
         for (spec in specs) {
             if (spec.key !in keysToCapture) continue
-            val bmp = captureSingleComposable(
+            val captured = captureSingleComposable(
                 activity = activity,
                 contentRoot = contentRoot,
                 language = language,
@@ -372,8 +396,8 @@ object GoatGuideApkScreenCapturer {
                 heightDp = spec.heightDp,
                 content = spec.content,
             )
-            if (bmp != null) {
-                result[spec.key] = bmp
+            if (captured != null) {
+                result[spec.key] = captured
             }
         }
         result
@@ -487,8 +511,16 @@ object GoatGuideApkScreenCapturer {
             ) {
                 tabs.forEachIndexed { idx, (label, selectedIcon, unselectedIcon) ->
                     val isSelected = idx == activeTabIndex
+                    val navAnchorId = when (idx) {
+                        0 -> "nav_tap"
+                        1 -> "nav_games"
+                        2 -> "nav_tasks"
+                        else -> "nav_wallet"
+                    }
                     Column(
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier
+                            .weight(1f)
+                            .guideAnchor(navAnchorId),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center,
                     ) {
@@ -528,9 +560,10 @@ object GoatGuideApkScreenCapturer {
         sharedSoundEngine: TapSoundEngine?,
         heightDp: Float,
         content: @Composable () -> Unit,
-    ): Bitmap? {
+    ): CapturedGuideScreen? {
         val widthPx = (CAPTURE_DP_W * CAPTURE_DENSITY).toInt()
         val heightPx = (heightDp * CAPTURE_DENSITY).toInt()
+        val recordedAnchors = LinkedHashMap<String, Pair<Float, Float>>()
 
         val host = FrameLayout(activity).apply {
             translationX = 100_000f
@@ -546,6 +579,13 @@ object GoatGuideApkScreenCapturer {
                     LocalStrings provides localizedStrings,
                     LocalTapSoundEngine provides sharedSoundEngine,
                     LocalDensity provides Density(density = CAPTURE_DENSITY, fontScale = 1f),
+                    LocalGuideAnchorRecorder provides { id, cx, cy ->
+                        if (widthPx > 0 && heightPx > 0) {
+                            val nx = (cx / widthPx.toFloat()).coerceIn(0.04f, 0.96f)
+                            val ny = (cy / heightPx.toFloat()).coerceIn(0.03f, 0.97f)
+                            recordedAnchors[id] = nx to ny
+                        }
+                    },
                 ) {
                     BirrTapTheme(
                         darkTheme = true,
@@ -574,7 +614,7 @@ object GoatGuideApkScreenCapturer {
             host.layout(0, 0, widthPx, heightPx)
 
             withFrameNanos {}
-            delay(28L)
+            delay(36L)
             host.measure(wSpec, hSpec)
             host.layout(0, 0, widthPx, heightPx)
             withFrameNanos {}
@@ -583,7 +623,10 @@ object GoatGuideApkScreenCapturer {
             val canvas = Canvas(bitmap)
             canvas.drawColor(android.graphics.Color.parseColor("#080E1A"))
             composeView.draw(canvas)
-            bitmap
+            CapturedGuideScreen(
+                bitmap = bitmap,
+                measuredAnchors = HashMap(recordedAnchors),
+            )
         } catch (_: Throwable) {
             null
         } finally {

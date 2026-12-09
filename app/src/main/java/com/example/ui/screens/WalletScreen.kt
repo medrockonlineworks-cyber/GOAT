@@ -105,6 +105,7 @@ import com.example.ui.components.ReceiptImagePreviewDialog
 import com.example.ui.components.UniversalOfflineCodeVerifyCard
 import com.example.ui.components.formatUsd
 import com.example.ui.components.formatWholeNumber
+import com.example.ui.components.guideAnchor
 import com.example.ui.theme.LocalBirrTapColors
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -707,6 +708,7 @@ fun WalletScreen(
                                 onClick = { walletMode = WalletMode.RECHARGE },
                                 modifier = Modifier
                                     .weight(1f)
+                                    .guideAnchor("wallet_mode_recharge")
                                     .testTag("wallet_mode_recharge"),
                             )
                             WalletModeTab(
@@ -1838,6 +1840,7 @@ private fun RechargeWithdrawSubTabBar(
                 onClick = { onSelectSubTab(RechargeWithdrawSubTab.PENDING) },
                 modifier = Modifier
                     .weight(1f)
+                    .guideAnchor("${prefix}_subtab_pending")
                     .testTag("${prefix}_subtab_pending"),
             )
             SubTabButton(
@@ -2741,6 +2744,13 @@ private fun WalletProviderCard(
         ),
         modifier = Modifier
             .fillMaxWidth()
+            .then(
+                if (isRecharge && provider.id == "cbe") {
+                    Modifier.guideAnchor("provider_recharge_cbe")
+                } else {
+                    Modifier
+                },
+            )
             .testTag("provider_${if (isRecharge) "recharge" else "withdraw"}_${provider.id}"),
     ) {
         Row(

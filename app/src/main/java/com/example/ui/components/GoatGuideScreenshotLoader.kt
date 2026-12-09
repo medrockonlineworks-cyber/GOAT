@@ -20,6 +20,7 @@ data class GuideScreenshotAsset(
     val bitmap: Bitmap,
     val fromGithub: Boolean = false,
     val skipAutoArrows: Boolean = false,
+    val measuredAnchors: Map<String, Pair<Float, Float>> = emptyMap(),
 )
 
 /**

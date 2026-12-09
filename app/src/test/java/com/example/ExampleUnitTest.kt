@@ -839,6 +839,7 @@ class ExampleUnitTest {
                 appendLine(copy.wallet2Title); appendLine(copy.wallet2Body)
                 appendLine(copy.wallet3Title); appendLine(copy.wallet3Body)
                 appendLine(copy.rechargeTitle); appendLine(copy.rechargeBody)
+                appendLine(copy.rechargeCustomerServiceLabel); appendLine(copy.rechargeCustomerServiceNotice)
                 appendLine(copy.vipTransferTitle); appendLine(copy.vipTransferBody)
                 appendLine(copy.sec7Title)
                 copy.withdrawBadges.forEach { appendLine(it) }
@@ -847,6 +848,15 @@ class ExampleUnitTest {
                 copy.sec8Bullets.forEach { appendLine(it) }
                 appendLine(copy.footerText)
             }.lowercase()
+
+            assertFalse(
+                "PDF guide for $lang must NOT expose any hardcoded CBE bank account number",
+                allText.contains("1000548291734") || allText.contains("goat digital platform"),
+            )
+            assertTrue(
+                "PDF guide for $lang must direct users to Customer Service for deposit account",
+                copy.rechargeBody.contains("t.me/GOATSupportOfficial") && copy.rechargeCustomerServiceNotice.isNotBlank(),
+            )
 
             forbiddenTerms.forEach { term ->
                 assertFalse(
