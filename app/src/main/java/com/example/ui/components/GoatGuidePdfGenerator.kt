@@ -42,10 +42,10 @@ import kotlin.math.sin
 object GoatGuidePdfGenerator {
     private const val PAGE_W = 595
     private const val PAGE_H = 842
-    private const val TOTAL_PAGES = 7
+    private const val TOTAL_PAGES = 8
     private const val MARGIN = 32f
     private const val CONTENT_W = PAGE_W - (MARGIN * 2f)
-    private const val GUIDE_PDF_VERSION = 13
+    private const val GUIDE_PDF_VERSION = 16
 
     private data class ScreenshotCalloutArrow(
         val stepNumber: Int,
@@ -114,12 +114,14 @@ object GoatGuidePdfGenerator {
             )
         }.getOrDefault(emptyMap())
 
-        // WALLET_RECHARGE, WALLET_EXCHANGE, GIFT_SHARE & GIFT_REDEEM use the official annotated step screenshots bundled in drawable-nodpi
+        // AUTH, WALLET_RECHARGE, WALLET_EXCHANGE, GIFT_SHARE, GIFT_REDEEM & WALLET_WITHDRAW use bundled annotated screenshots
         val missingKeys = GuideScreenShotKey.entries.filterTo(LinkedHashSet()) {
-            it != GuideScreenShotKey.WALLET_RECHARGE &&
+            it != GuideScreenShotKey.AUTH &&
+                it != GuideScreenShotKey.WALLET_RECHARGE &&
                 it != GuideScreenShotKey.WALLET_EXCHANGE &&
                 it != GuideScreenShotKey.GIFT_SHARE &&
                 it != GuideScreenShotKey.GIFT_REDEEM &&
+                it != GuideScreenShotKey.WALLET_WITHDRAW &&
                 it !in githubScreenshots
         }
         val liveCaptures = if (missingKeys.isNotEmpty()) {
@@ -153,16 +155,19 @@ object GoatGuidePdfGenerator {
         }
 
         return withContext(Dispatchers.IO) {
+            val registerBitmap = loadRegisterBitmap(context)
+            val passkeyStepBitmaps = loadPasskeyStepBitmaps(context)
             val rechargeStepBitmaps = loadRechargeStepBitmaps(context)
             val exchangeStepBitmaps = loadExchangeStepBitmaps(context)
             val shareStepBitmaps = loadShareApkStepBitmaps(context)
             val giftUseStepBitmaps = loadGiftUseStepBitmaps(context)
+            val withdrawStepBitmaps = loadWithdrawStepBitmaps(context)
             try {
                 runCatching {
                     val copy = GoatGuideStrings.forLanguage(language)
                     val doc = PdfDocument()
                     try {
-                        drawPage1CoverAndRegistration(doc, copy, screenshots[GuideScreenShotKey.AUTH])
+                        drawPage1CoverAndRegistration(doc, copy, registerBitmap)
                         drawPage2TapBoostAndGames(
                             doc,
                             copy,
@@ -192,10 +197,15 @@ object GoatGuidePdfGenerator {
                             copy,
                             rechargeStepBitmaps,
                         )
-                        drawPage7WithdrawAndSettings(
+                        drawPage7WithdrawGuide(
                             doc,
                             copy,
-                            screenshots[GuideScreenShotKey.WALLET_WITHDRAW],
+                            withdrawStepBitmaps,
+                        )
+                        drawPage8PasskeyAndSettings(
+                            doc,
+                            copy,
+                            passkeyStepBitmaps,
                         )
 
                         // Clean up older cached versions for this language before writing
@@ -230,7 +240,38 @@ object GoatGuidePdfGenerator {
                 giftUseStepBitmaps.forEach { bmp ->
                     if (bmp != null && !bmp.isRecycled) bmp.recycle()
                 }
+                withdrawStepBitmaps.forEach { bmp ->
+                    if (bmp != null && !bmp.isRecycled) bmp.recycle()
+                }
+                if (registerBitmap != null && !registerBitmap.isRecycled) registerBitmap.recycle()
+                passkeyStepBitmaps.forEach { bmp ->
+                    if (bmp != null && !bmp.isRecycled) bmp.recycle()
+                }
             }
+        }
+    }
+
+    private fun loadRegisterBitmap(context: Context): Bitmap? {
+        val opts = BitmapFactory.Options().apply {
+            inPreferredConfig = Bitmap.Config.ARGB_8888
+            inScaled = false
+        }
+        return runCatching {
+            BitmapFactory.decodeResource(context.resources, R.drawable.guide_register_1, opts)
+        }.getOrNull()
+    }
+
+    private fun loadPasskeyStepBitmaps(context: Context): List<Bitmap?> {
+        val resIds = listOf(
+            R.drawable.guide_passkey_1,
+            R.drawable.guide_passkey_2,
+        )
+        val opts = BitmapFactory.Options().apply {
+            inPreferredConfig = Bitmap.Config.ARGB_8888
+            inScaled = false
+        }
+        return resIds.map { resId ->
+            runCatching { BitmapFactory.decodeResource(context.resources, resId, opts) }.getOrNull()
         }
     }
 
@@ -293,13 +334,28 @@ object GoatGuidePdfGenerator {
         }
     }
 
+    private fun loadWithdrawStepBitmaps(context: Context): List<Bitmap?> {
+        val resIds = listOf(
+            R.drawable.guide_withdraw_1,
+            R.drawable.guide_withdraw_2,
+            R.drawable.guide_withdraw_3,
+        )
+        val opts = BitmapFactory.Options().apply {
+            inPreferredConfig = Bitmap.Config.ARGB_8888
+            inScaled = false
+        }
+        return resIds.map { resId ->
+            runCatching { BitmapFactory.decodeResource(context.resources, resId, opts) }.getOrNull()
+        }
+    }
+
     // =========================================================================
     // PAGE 1: Hero Cover + 4 KPIs + 5-Step Journey + Detailed Registration (5 Arrows)
     // =========================================================================
     private fun drawPage1CoverAndRegistration(
         doc: PdfDocument,
         copy: GoatGuideCopy,
-        authScreenshot: GuideScreenshotAsset?,
+        registerBitmap: Bitmap?,
     ) {
         val page = doc.startPage(PdfDocument.PageInfo.Builder(PAGE_W, PAGE_H, 1).create())
         val c = page.canvas
@@ -373,109 +429,88 @@ object GoatGuidePdfGenerator {
         }
         y += roadH + 12f
 
-        // Section 1: Detailed Step-by-Step Registration + 5-Arrow Live APK Screenshot
+        // Section 1: Detailed Step-by-Step Registration + User's Annotated Screenshot (Numbered Arrows 1-5)
         y = drawSectionHeader(c, copy.sec1Title, y, copy.isRtl)
         val authCardTop = y
         val authCardRect = RectF(MARGIN, authCardTop, MARGIN + CONTENT_W, 792f)
         drawElevatedCard(c, authCardRect, CARD_WHITE, BORDER_LIGHT)
 
-        val hasShot = authScreenshot != null && !authScreenshot.bitmap.isRecycled
-        val phoneW = 166f
+        val hasShot = registerBitmap != null && !registerBitmap.isRecycled
+        val phoneW = 176f
         val phoneH = 358f
         val phoneLeft = authCardRect.right - phoneW - 12f
         val phoneTop = authCardTop + 12f
 
         if (hasShot) {
-            drawPhoneScreenshotFrame(
+            drawNumberedArrowPhoneFrame(
                 c = c,
-                asset = authScreenshot!!,
+                screenshot = registerBitmap!!,
                 frameRect = RectF(phoneLeft, phoneTop, phoneLeft + phoneW, phoneTop + phoneH),
                 badgeText = "GOAT • REGISTER",
-                arrows = listOf(
-                    ScreenshotCalloutArrow(
-                        stepNumber = 1,
-                        label = appStrings.languageSection,
-                        targetX = 0.82f,
-                        targetY = 0.045f,
-                        labelX = 0.34f,
-                        labelY = 0.08f,
-                        accentColor = ARROW_GOLD,
-                    ),
-                    ScreenshotCalloutArrow(
-                        stepNumber = 2,
-                        label = appStrings.authFullNameOptionalLabel,
-                        targetX = 0.45f,
-                        targetY = 0.49f,
-                        labelX = 0.48f,
-                        labelY = 0.37f,
-                        accentColor = ARROW_CYAN,
-                    ),
-                    ScreenshotCalloutArrow(
-                        stepNumber = 3,
-                        label = appStrings.authPhoneLabel,
-                        targetX = 0.45f,
-                        targetY = 0.58f,
-                        labelX = 0.72f,
-                        labelY = 0.51f,
-                        accentColor = ARROW_GOLD,
-                    ),
-                    ScreenshotCalloutArrow(
-                        stepNumber = 4,
-                        label = appStrings.authPasswordLabel,
-                        targetX = 0.45f,
-                        targetY = 0.71f,
-                        labelX = 0.72f,
-                        labelY = 0.64f,
-                        accentColor = ARROW_ORANGE,
-                    ),
-                    ScreenshotCalloutArrow(
-                        stepNumber = 5,
-                        label = appStrings.authTabRegister,
-                        targetX = 0.50f,
-                        targetY = 0.91f,
-                        labelX = 0.50f,
-                        labelY = 0.81f,
-                        accentColor = ARROW_EMERALD,
-                    ),
+                arrowNumbers = listOf(
+                    ArrowNumberBadge(1, 0.218f, 0.221f),
+                    ArrowNumberBadge(2, 0.185f, 0.390f),
+                    ArrowNumberBadge(3, 0.860f, 0.473f),
+                    ArrowNumberBadge(4, 0.875f, 0.660f),
+                    ArrowNumberBadge(5, 0.870f, 0.777f),
                 ),
             )
         } else {
             drawSecurityPadlockGraphic(c, cx = authCardRect.right - 46f, cy = authCardTop + 48f)
         }
 
-        val leftW = if (hasShot) (phoneLeft - MARGIN - 26f) else (CONTENT_W - 110f)
+        val leftW = if (hasShot) (phoneLeft - MARGIN - 24f) else (CONTENT_W - 110f)
         var cy = authCardTop + 14f
 
-        // Step-by-step Registration Key Matching the 5 Screenshot Arrows
-        val regArrowLegend = listOf(
-            Triple("1", "${copy.clickPrefix} ${appStrings.languageSection}", ARROW_GOLD),
-            Triple("2", "${copy.enterPrefix} ${appStrings.authFullNameOptionalLabel}", ARROW_CYAN),
-            Triple("3", "${copy.enterPrefix} ${appStrings.authPhoneLabel}", ARROW_GOLD),
-            Triple("4", "${copy.enterPrefix} ${appStrings.authPasswordLabel}", ARROW_ORANGE),
-            Triple("5", "${copy.clickPrefix} ${appStrings.authTabRegister}", ARROW_EMERALD),
+        // Clear 5-Step Action Instructions Matching Arrows 1-5 on the Registration Screenshot
+        val regSteps = copy.registerArrowSteps
+        val regLegend = listOf(
+            1 to (regSteps.getOrNull(0) ?: "${copy.enterPrefix} ${appStrings.authFullNameOptionalLabel}"),
+            2 to (regSteps.getOrNull(1) ?: "${copy.enterPrefix} ${appStrings.authPhoneLabel}"),
+            3 to (regSteps.getOrNull(2) ?: "${copy.enterPrefix} ${appStrings.authPasswordLabel}"),
+            4 to (regSteps.getOrNull(3) ?: "${copy.enterPrefix} Confirm Password"),
+            5 to (regSteps.getOrNull(4) ?: "${copy.clickPrefix} ${appStrings.authTabRegister}"),
         )
-        drawArrowLegendStrip(c, regArrowLegend, MARGIN + 12f, cy, leftW)
-        cy += 42f
+        regLegend.forEach { (num, text) ->
+            if (cy < 640f) {
+                val cx = MARGIN + 20f
+                val circleY = cy + 8f
+                c.drawCircle(cx, circleY, 8.2f, fillPaint(ARROW_GOLD))
+                c.drawCircle(cx, circleY, 8.2f, strokePaint(NAVY_DARK, 1.1f))
+                drawCenteredSingleLine(c, "$num", cx, circleY + 2.8f, 7.8f, NAVY_DARK, bold = true)
+                val h = drawWrappedText(
+                    c,
+                    text,
+                    MARGIN + 33f,
+                    cy + 2f,
+                    leftW - 22f,
+                    8.3f,
+                    TEXT_DARK,
+                    bold = true,
+                    isRtl = copy.isRtl,
+                )
+                cy += maxOf(h, 16f) + 9f
+            }
+        }
 
-        copy.sec1Items.forEachIndexed { idx, (lead, body) ->
-            if (cy < 712f) {
-                c.drawCircle(MARGIN + 20f, cy + 7f, 8f, fillPaint(EMERALD_SOFT_BG))
-                c.drawCircle(MARGIN + 20f, cy + 7f, 8f, strokePaint(EMERALD, 1f))
-                drawCenteredSingleLine(c, "${idx + 1}", MARGIN + 20f, cy + 10f, 7.6f, EMERALD, bold = true)
-                val h1 = drawWrappedText(c, lead, MARGIN + 33f, cy, leftW - 22f, 9f, NAVY_DARK, bold = true, isRtl = copy.isRtl)
-                val h2 = drawWrappedText(c, body, MARGIN + 33f, cy + h1 + 1.5f, leftW - 22f, 8f, TEXT_MUTED, bold = false, isRtl = copy.isRtl)
-                cy += h1 + h2 + 10f
+        // Sign In & Passkey Recovery summary items below the 5 registration steps
+        cy += 4f
+        copy.sec1Items.drop(1).forEach { (lead, body) ->
+            if (cy < 720f) {
+                val h1 = drawWrappedText(c, "• $lead", MARGIN + 12f, cy, leftW, 8.3f, NAVY_DARK, bold = true, isRtl = copy.isRtl)
+                val h2 = drawWrappedText(c, body, MARGIN + 20f, cy + h1 + 1.5f, leftW - 8f, 7.5f, TEXT_MUTED, bold = false, isRtl = copy.isRtl)
+                cy += h1 + h2 + 7f
             }
         }
 
         // Passkey 20-Min Security Reminder Callout Box (Left column bottom)
-        val badgeRect = RectF(MARGIN + 12f, (cy + 4f).coerceIn(authCardTop + 296f, 728f), MARGIN + 12f + leftW, 780f)
+        val badgeRect = RectF(MARGIN + 12f, (cy + 4f).coerceIn(authCardTop + 312f, 734f), MARGIN + 12f + leftW, 780f)
         c.drawRoundRect(badgeRect, 8f, 8f, fillPaint(GOLD_SOFT_BG))
         c.drawRoundRect(badgeRect, 8f, 8f, strokePaint(GOLD_DEEP, 1f))
         c.drawRoundRect(RectF(badgeRect.left, badgeRect.top, badgeRect.left + 4.5f, badgeRect.bottom), 3f, 3f, fillPaint(GOLD))
         drawWrappedText(
             c, copy.passkeyBadge, badgeRect.left + 11f, badgeRect.top + 7f,
-            badgeRect.width() - 18f, 7.7f, Color.parseColor("#6B4700"), bold = true, isRtl = copy.isRtl
+            badgeRect.width() - 18f, 7.5f, Color.parseColor("#6B4700"), bold = true, isRtl = copy.isRtl
         )
 
         drawFooter(c, copy, 1, TOTAL_PAGES)
@@ -1347,11 +1382,12 @@ object GoatGuidePdfGenerator {
         frameRect: RectF,
         badgeText: String,
         arrowNumbers: List<ArrowNumberBadge>,
+        showPhoneChrome: Boolean = true,
     ) {
-        val outerRadius = 13f
+        val outerRadius = if (showPhoneChrome) 13f else 10f
         val bezel = 3.8f
-        val topBezel = 9.5f
-        val bottomBezel = 9f
+        val topBezel = if (showPhoneChrome) 9.5f else 3.8f
+        val bottomBezel = if (showPhoneChrome) 9f else 3.8f
 
         c.drawRoundRect(
             RectF(frameRect.left + 2f, frameRect.top + 3f, frameRect.right + 2f, frameRect.bottom + 3f),
@@ -1362,11 +1398,13 @@ object GoatGuidePdfGenerator {
         c.drawRoundRect(frameRect, outerRadius, outerRadius, fillPaint(Color.parseColor("#0D1524")))
         c.drawRoundRect(frameRect, outerRadius, outerRadius, strokePaint(GOLD, 1.2f))
 
-        val speakerW = frameRect.width() * 0.24f
-        c.drawRoundRect(
-            RectF(frameRect.centerX() - speakerW / 2f, frameRect.top + 3.6f, frameRect.centerX() + speakerW / 2f, frameRect.top + 5.8f),
-            1.8f, 1.8f, fillPaint(Color.parseColor("#2B3B54")),
-        )
+        if (showPhoneChrome) {
+            val speakerW = frameRect.width() * 0.24f
+            c.drawRoundRect(
+                RectF(frameRect.centerX() - speakerW / 2f, frameRect.top + 3.6f, frameRect.centerX() + speakerW / 2f, frameRect.top + 5.8f),
+                1.8f, 1.8f, fillPaint(Color.parseColor("#2B3B54")),
+            )
+        }
 
         val screenRect = RectF(
             frameRect.left + bezel,
@@ -1374,8 +1412,9 @@ object GoatGuidePdfGenerator {
             frameRect.right - bezel,
             frameRect.bottom - bottomBezel,
         )
+        val innerRadius = if (showPhoneChrome) 9f else 7f
         val screenPath = Path().apply {
-            addRoundRect(screenRect, 9f, 9f, Path.Direction.CW)
+            addRoundRect(screenRect, innerRadius, innerRadius, Path.Direction.CW)
         }
 
         val bmpW = screenshot.width.coerceAtLeast(1)
@@ -1398,7 +1437,7 @@ object GoatGuidePdfGenerator {
         arrowNumbers.forEach { badge ->
             val bx = drawRect.left + drawRect.width() * badge.normX
             val by = drawRect.top + drawRect.height() * badge.normY
-            val r = (drawRect.width() * 0.082f).coerceIn(8.5f, 11.2f)
+            val r = (minOf(drawRect.width(), drawRect.height()) * 0.082f).coerceIn(8.5f, 11.8f)
             // Subtle drop shadow + high-contrast white ring + bright gold circle + crisp navy digit
             c.drawCircle(bx + 1f, by + 1.4f, r + 1.4f, fillPaint(Color.argb(145, 0, 0, 0)))
             c.drawCircle(bx, by, r + 1.5f, fillPaint(Color.WHITE))
@@ -1409,23 +1448,24 @@ object GoatGuidePdfGenerator {
         }
         c.restore()
 
-        c.drawRoundRect(screenRect, 9f, 9f, strokePaint(Color.argb(80, 255, 255, 255), 0.6f))
+        c.drawRoundRect(screenRect, innerRadius, innerRadius, strokePaint(Color.argb(80, 255, 255, 255), 0.6f))
 
-        val homeW = frameRect.width() * 0.30f
-        c.drawRoundRect(
-            RectF(frameRect.centerX() - homeW / 2f, frameRect.bottom - 5.0f, frameRect.centerX() + homeW / 2f, frameRect.bottom - 3.0f),
-            1.4f, 1.4f, fillPaint(Color.parseColor("#556A8A")),
-        )
+        if (showPhoneChrome) {
+            val homeW = frameRect.width() * 0.30f
+            c.drawRoundRect(
+                RectF(frameRect.centerX() - homeW / 2f, frameRect.bottom - 5.0f, frameRect.centerX() + homeW / 2f, frameRect.bottom - 3.0f),
+                1.4f, 1.4f, fillPaint(Color.parseColor("#556A8A")),
+            )
+        }
     }
 
     // =========================================================================
-    // PAGE 7: How to Withdraw (3 Arrows, 0-72h — ZERO Tax!) + Notifications & Settings
-    //         (STRICTLY NO TAX PAYMENT & NO LEADERBOARD!)
+    // PAGE 7: How to Withdraw (User's 3 Images, Numbered Arrows 1-7) + Summary Steps
     // =========================================================================
-    private fun drawPage7WithdrawAndSettings(
+    private fun drawPage7WithdrawGuide(
         doc: PdfDocument,
         copy: GoatGuideCopy,
-        withdrawScreenshot: GuideScreenshotAsset?,
+        withdrawStepBitmaps: List<Bitmap?>,
     ) {
         val page = doc.startPage(PdfDocument.PageInfo.Builder(PAGE_W, PAGE_H, 7).create())
         val c = page.canvas
@@ -1434,74 +1474,344 @@ object GoatGuidePdfGenerator {
         drawSubPageHeader(c, copy)
 
         var y = 38f
-        // Section 7: Withdrawals (0-72 Hours — ZERO tax!) + 3-Arrow Screenshot
+        // Section 7: Withdrawals (0-72 Hours) with User's 3 Annotated Screenshots (Arrows 1-7)
         y = drawSectionHeader(c, copy.sec7Title, y, copy.isRtl)
         val wdCardTop = y
-        val wdCardH = 408f
+        val wdCardH = 516f
         val wdRect = RectF(MARGIN, wdCardTop, MARGIN + CONTENT_W, wdCardTop + wdCardH)
         drawElevatedCard(c, wdRect, CARD_WHITE, EMERALD)
 
-        val wPhoneW = 190f
-        val wPhoneH = 368f
-        val wPhoneLeft = wdRect.right - wPhoneW - 14f
-        if (withdrawScreenshot != null && !withdrawScreenshot.bitmap.isRecycled) {
-            drawPhoneScreenshotFrame(
-                c = c,
-                asset = withdrawScreenshot,
-                frameRect = RectF(wPhoneLeft, wdCardTop + 16f, wPhoneLeft + wPhoneW, wdCardTop + 16f + wPhoneH),
-                badgeText = "GOAT • WITHDRAW",
-                arrows = listOf(
-                    ScreenshotCalloutArrow(1, appStrings.navWallet, 0.875f, 0.945f, 0.46f, 0.82f, ARROW_CORAL),
-                    ScreenshotCalloutArrow(2, appStrings.walletTabWithdraw, 0.68f, 0.13f, 0.44f, 0.25f, ARROW_GOLD),
-                    ScreenshotCalloutArrow(3, appStrings.withdrawNowTab, 0.50f, 0.60f, 0.50f, 0.46f, ARROW_EMERALD),
-                ),
-            )
-        }
-
-        val wdLeftW = wPhoneLeft - MARGIN - 26f
+        // Top Payout Channel Badges Row
         val badgeColors = listOf(
             Color.parseColor("#009FE3"),
             Color.parseColor("#6B2D8B"),
             Color.parseColor("#1F3C88"),
             Color.parseColor("#00897B"),
         )
-        var wy = wdCardTop + 16f
-        val cols = 2
         val bGap = 8f
-        val bW = (wdLeftW - bGap) / cols
+        val bCount = copy.withdrawBadges.size.coerceAtLeast(1)
+        val bW = (CONTENT_W - 24f - bGap * (bCount - 1)) / bCount
+        val bTop = wdCardTop + 10f
         copy.withdrawBadges.forEachIndexed { idx, name ->
-            val col = idx % cols
-            val row = idx / cols
-            val bx = MARGIN + 14f + col * (bW + bGap)
-            val by = wy + row * 30f
-            val br = RectF(bx, by, bx + bW, by + 24f)
-            c.drawRoundRect(br, 8f, 8f, fillPaint(badgeColors[idx % badgeColors.size]))
-            drawCenteredSingleLine(c, name, br.centerX(), br.centerY() + 3f, 8.4f, Color.WHITE, bold = true)
+            val bx = MARGIN + 12f + idx * (bW + bGap)
+            val br = RectF(bx, bTop, bx + bW, bTop + 21f)
+            c.drawRoundRect(br, 7f, 7f, fillPaint(badgeColors[idx % badgeColors.size]))
+            drawCenteredSingleLine(c, name, br.centerX(), br.centerY() + 2.8f, 8.0f, Color.WHITE, bold = true)
         }
-        wy += 72f
 
-        copy.withdrawSteps.forEachIndexed { idx, (stepTitle, stepBody) ->
-            c.drawCircle(MARGIN + 24f, wy + 8f, 9.5f, fillPaint(NAVY_DARK))
-            drawCenteredSingleLine(c, "${idx + 1}", MARGIN + 24f, wy + 11.4f, 8.4f, GOLD, bold = true)
-            val sh1 = drawWrappedText(c, stepTitle, MARGIN + 40f, wy, wdLeftW - 30f, 9.4f, NAVY_DARK, bold = true, isRtl = copy.isRtl)
-            val sh2 = drawWrappedText(c, stepBody, MARGIN + 40f, wy + sh1 + 2.5f, wdLeftW - 30f, 8.4f, TEXT_MUTED, bold = false, isRtl = copy.isRtl)
-            wy += sh1 + sh2 + 16f
-        }
-        y = wdCardTop + wdCardH + 18f
+        // 3 User Withdraw Screenshots with Numbered Badges (1-7) + Connecting Flow Arrows
+        val wPhoneW = 142f
+        val wPhoneH = 286f
+        val wFlowGap = 28f
+        val totalPhonesW = wPhoneW * 3f + wFlowGap * 2f
+        val startPhonesX = wdRect.centerX() - totalPhonesW / 2f
+        val wPhoneTop = bTop + 30f
 
-        // Section 8: Notifications, 8 Languages & In-App Updates (NO Leaderboard!)
-        y = drawSectionHeader(c, copy.sec8Title, y, copy.isRtl)
-        val s8Rect = RectF(MARGIN, y, MARGIN + CONTENT_W, 792f)
-        drawElevatedCard(c, s8Rect, NAVY_DARK, GOLD)
-        var s8y = y + 18f
-        copy.sec8Bullets.forEach { b ->
-            if (s8y < s8Rect.bottom - 16f) {
-                val bh = drawWrappedText(c, "★  $b", MARGIN + 16f, s8y, CONTENT_W - 32f, 9f, Color.parseColor("#EEF3FA"), bold = false, isRtl = copy.isRtl)
-                s8y += bh + 12f
+        val withdrawPanels = listOf(
+            Triple(
+                withdrawStepBitmaps.getOrNull(0),
+                "STEP 1 • ${appStrings.walletTabWithdraw.uppercase()}",
+                listOf(
+                    ArrowNumberBadge(1, 0.576f, 0.794f),
+                    ArrowNumberBadge(2, 0.592f, 0.379f),
+                ),
+            ),
+            Triple(
+                withdrawStepBitmaps.getOrNull(1),
+                "STEP 2 • BANK",
+                listOf(
+                    ArrowNumberBadge(3, 0.644f, 0.127f),
+                ),
+            ),
+            Triple(
+                withdrawStepBitmaps.getOrNull(2),
+                "STEP 3 • REQUEST",
+                listOf(
+                    ArrowNumberBadge(4, 0.308f, 0.264f),
+                    ArrowNumberBadge(5, 0.321f, 0.420f),
+                    ArrowNumberBadge(6, 0.203f, 0.500f),
+                    ArrowNumberBadge(7, 0.843f, 0.768f),
+                ),
+            ),
+        )
+
+        withdrawPanels.forEachIndexed { idx, (bmp, badgeText, arrowBadges) ->
+            val pLeft = startPhonesX + idx * (wPhoneW + wFlowGap)
+            if (bmp != null && !bmp.isRecycled) {
+                drawNumberedArrowPhoneFrame(
+                    c = c,
+                    screenshot = bmp,
+                    frameRect = RectF(pLeft, wPhoneTop, pLeft + wPhoneW, wPhoneTop + wPhoneH),
+                    badgeText = badgeText,
+                    arrowNumbers = arrowBadges,
+                )
+            }
+            if (idx < 2) {
+                val ax1 = pLeft + wPhoneW + 5f
+                val ax2 = pLeft + wPhoneW + wFlowGap - 5f
+                val ay = wPhoneTop + wPhoneH * 0.50f
+                val arrowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = EMERALD
+                    strokeWidth = 2.6f
+                    strokeCap = Paint.Cap.ROUND
+                }
+                c.drawLine(ax1, ay, ax2 - 4f, ay, arrowPaint)
+                val headPath = Path().apply {
+                    moveTo(ax2, ay)
+                    lineTo(ax2 - 7f, ay - 5f)
+                    lineTo(ax2 - 7f, ay + 5f)
+                    close()
+                }
+                c.drawPath(headPath, fillPaint(EMERALD))
             }
         }
 
+        // Full-width 2-Column Clear Action Instruction Box (Steps 1-7)
+        val stripTop = wPhoneTop + wPhoneH + 10f
+        val stripRect = RectF(MARGIN + 10f, stripTop, wdRect.right - 10f, wdRect.bottom - 10f)
+        c.drawRoundRect(stripRect, 8f, 8f, fillPaint(EMERALD_SOFT_BG))
+        c.drawRoundRect(stripRect, 8f, 8f, strokePaint(EMERALD, 0.9f))
+
+        val wSteps = copy.withdrawArrowSteps
+        val leftItems = listOf(
+            1 to (wSteps.getOrNull(0) ?: "${copy.clickPrefix} ${appStrings.navWallet}"),
+            2 to (wSteps.getOrNull(1) ?: "${copy.clickPrefix} ${appStrings.walletTabWithdraw}"),
+            3 to (wSteps.getOrNull(2) ?: "${copy.clickPrefix} Telebirr / CBE / Dashen / Coop"),
+            4 to (wSteps.getOrNull(3) ?: "${copy.enterPrefix} ${appStrings.accountHolderLabel}"),
+        )
+        val rightItems = listOf(
+            5 to (wSteps.getOrNull(4) ?: "${copy.enterPrefix} ${appStrings.phoneNumberLabel}"),
+            6 to (wSteps.getOrNull(5) ?: "${copy.enterPrefix} ${appStrings.currencyToWithdrawLabel("ETB")}"),
+            7 to (wSteps.getOrNull(6) ?: "${copy.clickPrefix} ${appStrings.confirmWithdrawalCta}"),
+        )
+
+        val colW = (stripRect.width() - 24f) / 2f
+        val leftX = stripRect.left + 8f
+        val rightX = leftX + colW + 8f
+
+        var ly = stripRect.top + 9f
+        leftItems.forEach { (num, text) ->
+            if (ly < stripRect.bottom - 14f) {
+                val cx = leftX + 8.5f
+                val cy = ly + 7.5f
+                c.drawCircle(cx, cy, 7.8f, fillPaint(ARROW_GOLD))
+                c.drawCircle(cx, cy, 7.8f, strokePaint(NAVY_DARK, 1.0f))
+                drawCenteredSingleLine(c, "$num", cx, cy + 2.7f, 7.5f, NAVY_DARK, bold = true)
+                val h = drawWrappedText(c, text, leftX + 20f, ly + 1f, colW - 20f, 7.5f, TEXT_DARK, bold = true, isRtl = copy.isRtl)
+                ly += maxOf(h, 15f) + 7f
+            }
+        }
+
+        var ry = stripRect.top + 9f
+        rightItems.forEach { (num, text) ->
+            if (ry < stripRect.bottom - 34f) {
+                val cx = rightX + 8.5f
+                val cy = ry + 7.5f
+                c.drawCircle(cx, cy, 7.8f, fillPaint(ARROW_GOLD))
+                c.drawCircle(cx, cy, 7.8f, strokePaint(NAVY_DARK, 1.0f))
+                drawCenteredSingleLine(c, "$num", cx, cy + 2.7f, 7.5f, NAVY_DARK, bold = true)
+                val h = drawWrappedText(c, text, rightX + 20f, ry + 1f, colW - 20f, 7.5f, TEXT_DARK, bold = true, isRtl = copy.isRtl)
+                ry += maxOf(h, 15f) + 7f
+            }
+        }
+
+        // Quick limits pill under step 7
+        val limitPillTop = (ry + 4f).coerceAtMost(stripRect.bottom - 30f)
+        if (limitPillTop < stripRect.bottom - 16f) {
+            val limitRect = RectF(rightX, limitPillTop, rightX + colW, stripRect.bottom - 8f)
+            c.drawRoundRect(limitRect, 6f, 6f, fillPaint(NAVY_DARK))
+            c.drawRoundRect(limitRect, 6f, 6f, strokePaint(GOLD, 0.9f))
+            drawCenteredSingleLine(
+                c,
+                "${copy.kpiWithdrawTitle}: ${copy.kpiWithdrawVal}  •  0–72h",
+                limitRect.centerX(),
+                limitRect.centerY() + 2.6f,
+                7.4f,
+                GOLD,
+                bold = true,
+            )
+        }
+        y = wdCardTop + wdCardH + 14f
+
+        // Bottom 3-Column Withdrawal Quick Reference Cards (Exchange -> Channel -> 0-72h Tracking)
+        val sumCardTop = y
+        val sumCardH = (792f - sumCardTop).coerceAtLeast(110f)
+        val sumGap = 9f
+        val sumCount = copy.withdrawSteps.size.coerceAtLeast(1)
+        val sumW = (CONTENT_W - sumGap * (sumCount - 1)) / sumCount
+        val sumAccents = listOf(GOLD_DEEP, ROYAL_BLUE, EMERALD)
+        copy.withdrawSteps.forEachIndexed { idx, (sTitle, sBody) ->
+            val sx = MARGIN + idx * (sumW + sumGap)
+            val sr = RectF(sx, sumCardTop, sx + sumW, sumCardTop + sumCardH)
+            val accent = sumAccents[idx % sumAccents.size]
+            drawElevatedCard(c, sr, CARD_WHITE, BORDER_LIGHT)
+            c.drawRoundRect(RectF(sx, sumCardTop, sx + sumW, sumCardTop + 22f), 8f, 8f, fillPaint(accent))
+            drawCenteredSingleLine(c, sTitle, sr.centerX(), sumCardTop + 14f, 7.7f, Color.WHITE, bold = true)
+            drawWrappedText(
+                c,
+                sBody,
+                sx + 8f,
+                sumCardTop + 29f,
+                sumW - 16f,
+                7.6f,
+                TEXT_DARK,
+                bold = false,
+                isRtl = copy.isRtl,
+            )
+        }
+
         drawFooter(c, copy, 7, TOTAL_PAGES)
+        doc.finishPage(page)
+    }
+
+    // =========================================================================
+    // PAGE 8: How to Add Device Passkey Recovery (User's 2 Images, Arrows 1-2) + Notifications & Support
+    // =========================================================================
+    private fun drawPage8PasskeyAndSettings(
+        doc: PdfDocument,
+        copy: GoatGuideCopy,
+        passkeyStepBitmaps: List<Bitmap?>,
+    ) {
+        val page = doc.startPage(PdfDocument.PageInfo.Builder(PAGE_W, PAGE_H, 8).create())
+        val c = page.canvas
+        val appStrings = stringsFor(copy.language)
+        drawPageBackground(c)
+        drawSubPageHeader(c, copy)
+
+        var y = 38f
+        // Section 8A: How to Add Device Passkey Recovery (User's 2 Annotated Screenshots, Arrows 1 & 2)
+        y = drawSectionHeader(c, copy.passkeySectionTitle, y, copy.isRtl)
+        val pkCardTop = y
+        val pkCardH = 480f
+        val pkRect = RectF(MARGIN, pkCardTop, MARGIN + CONTENT_W, pkCardTop + pkCardH)
+        drawElevatedCard(c, pkRect, CARD_WHITE, GOLD)
+
+        val pad = 12f
+        val leftColX = MARGIN + pad
+        val leftColW = 248f
+        val rightPhoneW = 232f
+        val rightPhoneH = pkCardH - (pad * 2f)
+        val rightPhoneLeft = pkRect.right - pad - rightPhoneW
+        val rightPhoneTop = pkCardTop + pad
+
+        // Left-Top: Step 1 Cropped Top-Bar Image (720x484) with ONLY numbered badge (1) on red arrow shaft
+        val step1H = 172f
+        val step1Rect = RectF(leftColX, rightPhoneTop, leftColX + leftColW, rightPhoneTop + step1H)
+        val bmp1 = passkeyStepBitmaps.getOrNull(0)
+        if (bmp1 != null && !bmp1.isRecycled) {
+            drawNumberedArrowPhoneFrame(
+                c = c,
+                screenshot = bmp1,
+                frameRect = step1Rect,
+                badgeText = "STEP 1 • ${appStrings.settingsTitle.uppercase()}",
+                arrowNumbers = listOf(
+                    ArrowNumberBadge(1, 0.668f, 0.650f),
+                ),
+                showPhoneChrome = false,
+            )
+        }
+
+        // Right Column: Step 2 Full Settings Passkey Screen (720x1410) with ONLY numbered badge (2) on red arrow shaft
+        val bmp2 = passkeyStepBitmaps.getOrNull(1)
+        if (bmp2 != null && !bmp2.isRecycled) {
+            drawNumberedArrowPhoneFrame(
+                c = c,
+                screenshot = bmp2,
+                frameRect = RectF(rightPhoneLeft, rightPhoneTop, rightPhoneLeft + rightPhoneW, rightPhoneTop + rightPhoneH),
+                badgeText = "STEP 2 • PASSKEY",
+                arrowNumbers = listOf(
+                    ArrowNumberBadge(2, 0.605f, 0.600f),
+                ),
+                showPhoneChrome = true,
+            )
+        }
+
+        // Gold Flow Arrow Connecting Image 1 -> Image 2
+        val flowX1 = step1Rect.right + 5f
+        val flowX2 = rightPhoneLeft - 5f
+        val flowY = step1Rect.centerY()
+        val flowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = GOLD_DEEP
+            strokeWidth = 2.8f
+            strokeCap = Paint.Cap.ROUND
+        }
+        c.drawLine(flowX1, flowY, flowX2 - 5f, flowY, flowPaint)
+        val flowHead = Path().apply {
+            moveTo(flowX2, flowY)
+            lineTo(flowX2 - 7.5f, flowY - 5.2f)
+            lineTo(flowX2 - 7.5f, flowY + 5.2f)
+            close()
+        }
+        c.drawPath(flowHead, fillPaint(GOLD_DEEP))
+
+        // Left-Bottom: Numbered Steps (1 & 2) + Recovery Explanation + 20-Min Security Alert Box
+        var ly = step1Rect.bottom + 14f
+        val pSteps = copy.passkeyArrowSteps
+        val passkeyLegend = listOf(
+            1 to (pSteps.getOrNull(0) ?: "${copy.clickPrefix} ${appStrings.settingsTitle}"),
+            2 to (pSteps.getOrNull(1) ?: "${copy.clickPrefix} Device Passkey Recovery"),
+        )
+        passkeyLegend.forEach { (num, desc) ->
+            val cx = leftColX + 9.5f
+            val cy = ly + 9f
+            c.drawCircle(cx, cy, 8.8f, fillPaint(ARROW_GOLD))
+            c.drawCircle(cx, cy, 8.8f, strokePaint(NAVY_DARK, 1.1f))
+            drawCenteredSingleLine(c, "$num", cx, cy + 3f, 8.2f, NAVY_DARK, bold = true)
+            val h = drawWrappedText(
+                c,
+                desc,
+                leftColX + 24f,
+                ly + 1f,
+                leftColW - 24f,
+                8.5f,
+                TEXT_DARK,
+                bold = true,
+                isRtl = copy.isRtl,
+            )
+            ly += maxOf(h, 18f) + 12f
+        }
+
+        // Passkey Password Recovery Benefit Note
+        val recoveryItem = copy.sec1Items.getOrNull(2)
+        if (recoveryItem != null && ly < pkRect.bottom - 90f) {
+            val hLead = drawWrappedText(c, "• ${recoveryItem.first}", leftColX + 2f, ly + 2f, leftColW - 4f, 8.4f, NAVY_DARK, bold = true, isRtl = copy.isRtl)
+            val hBody = drawWrappedText(c, recoveryItem.second, leftColX + 10f, ly + hLead + 4f, leftColW - 12f, 7.8f, TEXT_MUTED, bold = false, isRtl = copy.isRtl)
+            ly += hLead + hBody + 12f
+        }
+
+        // Gold 20-Minute Security Reminder Box
+        val alertTop = ly.coerceIn(pkRect.bottom - 76f, pkRect.bottom - 58f)
+        val alertRect = RectF(leftColX, alertTop, leftColX + leftColW, pkRect.bottom - pad)
+        c.drawRoundRect(alertRect, 8f, 8f, fillPaint(GOLD_SOFT_BG))
+        c.drawRoundRect(alertRect, 8f, 8f, strokePaint(GOLD_DEEP, 1f))
+        c.drawRoundRect(RectF(alertRect.left, alertRect.top, alertRect.left + 4.5f, alertRect.bottom), 3f, 3f, fillPaint(GOLD))
+        drawWrappedText(
+            c,
+            copy.passkeyBadge,
+            alertRect.left + 11f,
+            alertRect.top + 7f,
+            alertRect.width() - 17f,
+            7.6f,
+            Color.parseColor("#6B4700"),
+            bold = true,
+            isRtl = copy.isRtl,
+        )
+
+        y = pkCardTop + pkCardH + 14f
+
+        // Section 8B: Notifications, 8 Languages & In-App Updates (NO Leaderboard!)
+        y = drawSectionHeader(c, copy.sec8Title, y, copy.isRtl)
+        val s8Rect = RectF(MARGIN, y, MARGIN + CONTENT_W, 792f)
+        drawElevatedCard(c, s8Rect, NAVY_DARK, GOLD)
+        var s8y = y + 14f
+        copy.sec8Bullets.forEach { b ->
+            if (s8y < s8Rect.bottom - 14f) {
+                val bh = drawWrappedText(c, "★  $b", MARGIN + 14f, s8y, CONTENT_W - 28f, 8.6f, Color.parseColor("#EEF3FA"), bold = false, isRtl = copy.isRtl)
+                s8y += bh + 10f
+            }
+        }
+
+        drawFooter(c, copy, 8, TOTAL_PAGES)
         doc.finishPage(page)
     }
 
