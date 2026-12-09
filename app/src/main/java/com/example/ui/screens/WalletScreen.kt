@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -206,6 +207,7 @@ fun WalletScreen(
     onDismissReceipt: () -> Unit,
     modifier: Modifier = Modifier,
     initialWalletModeName: String = "RECHARGE",
+    initialScrollIndex: Int = 0,
 ) {
     val context = LocalContext.current
     val strings = LocalStrings.current
@@ -355,7 +357,9 @@ fun WalletScreen(
             .background(MaterialTheme.colorScheme.background),
         contentAlignment = Alignment.TopCenter,
     ) {
+        val listState = rememberLazyListState(initialFirstVisibleItemIndex = initialScrollIndex)
         LazyColumn(
+            state = listState,
             modifier = Modifier
                 .widthIn(max = 640.dp)
                 .fillMaxSize(),
