@@ -1,0 +1,12 @@
+{
+  "name": "goat-web-platform",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Official GOAT Android APK Download Portal hosted on Cloudflare Workers",
+  "scripts": {
+    "build": "node scripts/build-web.mjs",
+    "test": "node --test scripts/web-portal.test.mjs",
+    "deploy": "wrangler deploy"
+  }
+}
